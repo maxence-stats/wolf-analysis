@@ -151,9 +151,49 @@ async function wolfFacts(){
 function tierData(){
   const store = (typeof tierListStore !== 'undefined' && tierListStore) || {};
   const rows = ['S', 'A', 'B', 'C', 'D', 'F'].map(k => [k, Object.keys(store).filter(n => store[n] === k)]);
-  return rows.map(([k, noms]) => [k, noms.map(nom => { const h = (typeof companies !== 'undefined' && companies[nom]) || [], last = h[h.length - 1] || {};
-    const sym = last.tvSymbol || (String(last.ticker || '').includes(':') ? last.ticker : null); return { sym, name: nom }; })]);
+  // logos : ceux trouvés par l'onglet Tier list (tierListLogos, ex. TSMC ajoutée par la recherche TradingView), sinon la fiche suivie
+  const LG = (typeof tierListLogos !== 'undefined' && tierListLogos) || {};
+  return rows.map(([k, noms]) => [k, noms.map(nom => { const h = (typeof companies !== 'undefined' && companies[nom]) || [], last = h[h.length - 1] || {}, m = LG[nom] || {};
+    const sym = last.tvSymbol || (String(last.ticker || '').includes(':') ? last.ticker : null) || m.sym || null; return { sym, name: tierClean(nom), logoid: m.logoid || null }; })]);
 }
+// nom lisible (« Taiwan Semiconductor Manufacturing Co Ltd ADR Cert… » -> « Taiwan Semiconductor Manufacturing »)
+const tierClean = n => String(n || '').replace(/\s+(Shs|ADR|ADS|Cert|Sponsored|Unsponsored|American Depositary|Canadian Depositary|Depository)\b.*$/i, '').replace(/\s+(Co\.?\s+)?(Ltd\.?|Inc\.?|Corp\.?|Corporation|plc|S\.?A\.?|SE|AG|N\.?V\.?)$/i, '').trim() || String(n || '');
+const TIER_L = ['S', 'A', 'B', 'C', 'D', 'F'];
+// Tier list de la miniature : celle modifiée dans le panneau (s.tier) ou, à défaut, la Tier list de l'onglet Screener
+const tierOf = s => s && s.tier ? TIER_L.map(L => [L, (s.tier[L] || []).slice()]) : tierData();
+function tierEditorHtml(s, l){
+  const rows = tierOf(s), C = { S: '#FF7F7F', A: '#FFBF7F', B: '#FFDF7F', C: '#BFFF7F', D: '#7FBFFF', F: '#BF7FBF' }, rep = ui.tierRep;
+  const chip = (it, L, i, n) => { const q = it && it.k === 'Q', on = rep && rep.L === L && rep.i === i;
+    return `<span class="sd-chip ${on ? 'on' : ''}" ${on ? 'style="outline:2px solid #F2C43D"' : ''}>${q ? '<i style="background:#EEFF41;color:#000">?</i>' : logoUrl(it) ? `<img src="${esc(logoUrl(it))}" alt="">` : '<i>' + esc(up(nameOf(it)).slice(0, 1)) + '</i>'}${esc(q ? (it.was ? '? (' + nameOf(it.was) + ')' : '?') : nameOf(it))}`
+      + `<button type="button" data-sd-tr="q|${L}|${i}" title="${q ? 'Remettre le logo' : 'Remplacer par un point d’interrogation'}" aria-label="Point d’interrogation">${q ? '↺' : '?'}</button>`
+      + `<button type="button" data-sd-tr="rep|${L}|${i}" title="Remplacer par une autre entreprise" aria-label="Changer">⇄</button>`
+      + `<button type="button" data-sd-tr="mv|${L}|${i}|-1" title="Avancer" aria-label="Avancer" ${i ? '' : 'disabled'}>‹</button><button type="button" data-sd-tr="mv|${L}|${i}|1" title="Reculer" aria-label="Reculer" ${i < n - 1 ? '' : 'disabled'}>›</button>`
+      + `<button type="button" data-sd-tr="up|${L}|${i}" title="Monter d’un rang" aria-label="Monter" ${L === 'S' ? 'disabled' : ''}>▲</button><button type="button" data-sd-tr="dn|${L}|${i}" title="Descendre d’un rang" aria-label="Descendre" ${L === 'F' ? 'disabled' : ''}>▼</button>`
+      + `<button type="button" data-sd-tr="rm|${L}|${i}" title="Retirer" aria-label="Retirer">✕</button></span>`; };
+  return `<div class="sd-grp"><span>${esc(l)}${s.tier ? ' · modifiée pour cette miniature' : ' · ta Tier list (Screener)'}</span>
+    ${s.tier ? '<button type="button" class="sd-clear" data-sd-tr="reset">↺ Reprendre ma Tier list</button>' : '<p class="sd-sub">Toute modification ici ne touche que cette miniature, jamais ta Tier list.</p>'}
+    ${rows.map(([L, ks]) => `<div style="display:flex;gap:8px;align-items:flex-start;margin:8px 0"><b style="flex:0 0 34px;height:34px;border-radius:6px;background:${C[L]};color:#111;display:grid;place-items:center;font-family:Anton,Impact,sans-serif;font-size:20px">${L}</b>
+      <div style="flex:1;min-width:0"><div class="sd-chips">${ks.map((it, i) => chip(it, L, i, ks.length)).join('') || '<span class="sd-sub">vide</span>'}</div>
+      <div style="display:flex;gap:6px"><input class="sd-search" data-sd-q="tierrow" data-sd-slot="${L}" placeholder="${rep && rep.L === L ? 'Remplacer « ' + esc(nameOf(ks[rep.i]) || '?') + ' » par…' : '＋ Ajouter en ' + L + ' (TradingView)…'}" autocomplete="off" style="flex:1">
+      <button type="button" data-sd-tr="addq|${L}" title="Ajouter un point d’interrogation">＋ ?</button>${rep && rep.L === L ? '<button type="button" data-sd-tr="norep">Annuler</button>' : ''}</div>
+      <div class="sd-sugg" id="sdSugg_tierrow_${L}"></div></div></div>`).join('')}</div>`;
+}
+// actions de l'éditeur : la première modification copie la Tier list dans la miniature (s.tier)
+function tierAct(a){
+  const [op, L, i0, d] = a.split('|'), i = +i0, s = ui.st;
+  if (op === 'reset'){ s.tier = null; ui.tierRep = null; return; }
+  if (op === 'norep'){ ui.tierRep = null; return; }
+  if (!s.tier){ s.tier = {}; tierData().forEach(([k, ks]) => { s.tier[k] = JSON.parse(JSON.stringify(ks)); }); }
+  const row = s.tier[L] = s.tier[L] || [], it = row[i];
+  if (op === 'addq'){ row.push(K_('Q')); return; }
+  if (op === 'q'){ if (!it) return; row[i] = it.k === 'Q' ? (it.was || null) : Object.assign(K_('Q'), { was: it }); if (!row[i]) row.splice(i, 1); return; }
+  if (op === 'rep'){ ui.tierRep = ui.tierRep && ui.tierRep.L === L && ui.tierRep.i === i ? null : { L, i }; return; }
+  if (op === 'rm'){ row.splice(i, 1); if (ui.tierRep && ui.tierRep.L === L) ui.tierRep = null; return; }
+  if (op === 'mv'){ const j = i + +d; if (j < 0 || j >= row.length) return; [row[i], row[j]] = [row[j], row[i]]; return; }
+  if (op === 'up' || op === 'dn'){ const t = TIER_L[TIER_L.indexOf(L) + (op === 'up' ? -1 : 1)]; if (!t) return; row.splice(i, 1); (s.tier[t] = s.tier[t] || []).push(it); ui.tierRep = null; }
+}
+function tierPick(L, it){ const s = ui.st; if (!s.tier){ s.tier = {}; tierData().forEach(([k, ks]) => { s.tier[k] = JSON.parse(JSON.stringify(ks)); }); } const row = s.tier[L] = s.tier[L] || [], rep = ui.tierRep;
+  if (rep && rep.L === L && row[rep.i]) row[rep.i] = it; else row.push(it); ui.tierRep = null; }
 
 /* ======================= DESSIN ======================= */
 let x;
@@ -169,6 +209,7 @@ function tile(it, X, Yy, s, o = {}){
   x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 18; x.shadowOffsetY = 6; rr(X, Yy, s, s, s * 0.2); x.fillStyle = '#fff'; x.fill(); x.restore();
   x.save(); rr(X + s * 0.07, Yy + s * 0.07, s * 0.86, s * 0.86, s * 0.16); x.clip();
   const k = it && it.k;
+  if (k === 'Q'){ x.restore(); qtile(X, Yy, s); return; }
   if (k === 'EUR' || k === 'CAC' || k === 'SPX'){ x.fillStyle = '#14161a'; x.fillRect(X, Yy, s, s); const t = k === 'EUR' ? '€' : k === 'CAC' ? 'CAC' : 'S&P';
     x.fillStyle = Y; x.font = `400 ${s * (k === 'EUR' ? 0.62 : 0.36)}px ${AF}`; x.textAlign = 'center'; x.fillText(t, X + s / 2, Yy + s * (k === 'EUR' ? 0.72 : 0.62)); x.textAlign = 'left'; }
   else { const im = imgNow(logoUrl(it));
@@ -264,7 +305,7 @@ const T = [
      ['D', 'Courbe en fond, sans cadre', s => { const p = OV(s, 'p', sgn(drop(s.logo[0], s.yrs).v)); const c = chart(s.logo[0], s.yrs, 20, 150, 640, 430, { bare: 1 }); tile(s.logo[0], 40, 30, 130); ybox(s.l1, 195, 140, 110, { max: 440 });
       if (c && c.s[c.l] < c.s[c.im] * 0.97){ arrow(c.px(c.im) + 30, c.py(c.s[c.im]) - 10, c.px(c.l) - 6, c.py(c.s[c.l]) - 26, -0.35); } pct(p, 40, 680, 130, { max: 420 }); }]] },
  { id: 'tier', name: 'Tier list', vid: 'Tier list', pose: 'question', need: [NEED.tier], note: 'Rempli avec ta Tier list (Screener > Tier List).',
-  f: [['l0', 'Thème (jaune)', 'y'], ['l1', 'Question', 't'], ['l2', 'Question (jaune)', 'y']], d: { l0: 'Luxe', l1: 'Qui est', l2: 'en F ?' },
+  f: [['l0', 'Thème (jaune)', 'y'], ['l1', 'Question', 't'], ['l2', 'Question (jaune)', 'y'], ['tier', 'Entreprises de la Tier list', 'tier']], d: { l0: 'Luxe', l1: 'Qui est', l2: 'en F ?', tier: null },
   v: [['A', 'Grand classement', (s, c) => { mixed([['Tier list', 0], [s.l0, 1]], 40, 100, 96); tierRows(c.tier, 40, 128, 560, 90); }],
      ['B', 'Question en grand', (s, c) => { txt(s.l1, 40, 120, 110); ybox(s.l2, 40, 250, 115); tierRows(c.tier, 40, 285, 520, 70); }],
      ['C', 'En colonnes', (s, c) => { mixed([['Tier list', 0], [s.l0, 1]], 40, 100, 96); const CC = { S: '#FF7F7F', A: '#FFBF7F', B: '#FFDF7F', C: '#BFFF7F', D: '#7FBFFF', F: '#BF7FBF' }, mx = Math.min(4, Math.max(1, ...c.tier.map(r => r[1].length)));
@@ -473,7 +514,7 @@ async function prep(t, s){
   t.f.forEach(([k, , ty]) => { if (ty === 'L' && Array.isArray(s[k])) items.push(...s[k]); });
   if (t.id === 'resultat' || t.id === 'portefeuille') items.push(K_('WOLF'));
   if (t.prog || t.progOpt){ const pr = progOf(s); ctx.prog = pr; if (t.prog && (!pr || !((pr.watch || []).length + (pr.port || []).length))) ctx.err = 'Programme vide : compose-le dans l’onglet « 🗓 Sommaire hebdo » (watchlist + portefeuille).'; else if (pr) items.push(...(pr.watch || []), ...(pr.port || [])); }
-  if ((t.need || []).includes(NEED.tier)){ ctx.tier = tierData(); ctx.tier.forEach(r => items.push(...r[1])); if (!ctx.tier.some(r => r[1].length)) ctx.err = 'Ta Tier list est vide : classe tes entreprises dans Screener > Tier List, elles apparaîtront ici.'; }
+  if ((t.need || []).includes(NEED.tier)){ ctx.tier = tierOf(s); ctx.tier.forEach(r => items.push(...r[1])); if (!s.tier && !ctx.tier.some(r => r[1].length)) ctx.err = 'Ta Tier list est vide : classe tes entreprises dans Screener > Tier List, elles apparaîtront ici.'; }
   await Promise.all(items.map(it => ensureLogo(it).catch(() => {})));
   items.forEach(it => { const u = logoUrl(it); if (u) jobs.push(img(u)); });
   if ((t.need || []).includes(NEED.hist)) t.f.forEach(([k, , ty]) => { if (ty === 'L' && s[k] && s[k][0] && s[k][0].sym) jobs.push(history(s[k][0].sym).catch(() => null)); });
@@ -596,6 +637,7 @@ async function galThumbs(){
   }
 }
 function fieldHtml(t, s, [k, l, ty, n, o]){
+  if (ty === 'tier') return tierEditorHtml(s, l);
   if (ty === 'prog'){ const L = typeof PROG !== 'undefined' ? PROG.list() : [], lab = q => (q.sem || q.titre || 'Programme') + ' · ' + ((q.watch || []).length + (q.port || []).length) + ' entreprises';
     return `<label class="sd-f">${esc(l)} (onglet « 🗓 Sommaire hebdo »)<select id="sdf_${k}" data-sd-k="${k}"><option value="">Le plus récent${L[0] ? ' (' + esc(lab(L[0])) + ')' : ' (aucun)'}</option>${L.map(q => `<option value="${esc(q.id)}" ${s[k] === q.id ? 'selected' : ''}>${esc(lab(q))}</option>`).join('')}</select></label>`; }
   if (ty === 'L' && o && o.slots){ const list = s[k] || [], L = typeof PROG !== 'undefined' ? PROG.list() : [];
@@ -702,6 +744,8 @@ document.addEventListener('click', e => {
   if (ds.sdRm){ const [k, i] = ds.sdRm.split('|'); ui.st[k].splice(+i, 1); panel(); draw(); return; }
   if (ds.sdMv){ const [k, i, d] = ds.sdMv.split('|'), a = ui.st[k], j = +i + +d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; panel(); draw(); return; }
   if (ds.sdPre){ const [k, p] = ds.sdPre.split('|'); addItem(k, K_(p)); return; }
+  if (ds.sdTr){ tierAct(ds.sdTr); panel(); draw(); return; }
+  if (ds.sdPick && ds.sdPick.startsWith('tierrow_')){ const [bk, i] = ds.sdPick.split('|'), r = (ui.sugg[bk] || [])[+i]; if (r){ tierPick(bk.slice(8), S_(r.symbol, tierClean(r.name), r.logoid)); panel(); draw(); } return; }
   if (ds.sdPick){ const [bk, i] = ds.sdPick.split('|'), r = (ui.sugg[bk] || [])[+i], k = bk.replace(/_\d+$/, ''); if (r) addItem(k, S_(r.symbol, r.name, r.logoid)); return; }
   if (ds.sdClear){ ui.st[ds.sdClear] = []; panel(); draw(); return; }
   if (ds.sdFromprog){ const k = ds.sdFromprog, f = T[ui.cur].f.find(z => z[0] === k), n = f ? f[3] : 6, pr = PROG.get(($('sdProgPick_' + k) || {}).value || ''), src = ($('sdProgSrc_' + k) || {}).value || 'all';
