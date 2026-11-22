@@ -1,5 +1,5 @@
 /* ======================= 🎙 LE LIVE DU MARDI (2026-11-22) =======================
-   « Les Mal-Aimées du Loup » : une saison = une NICHE boudée (4 mardis, 1 entreprise par mardi, match final, gagnante suivie
+   « Le Loup à contre-courant » : une saison = une NICHE boudée (4 mardis, 1 entreprise par mardi, match final, gagnante suivie
    3 et 6 mois). Maquette validée : https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb
    - Faits préparés par ChatGPT (prompts dans docs/prompts-live-chatgpt.md, contrat « wolf-live/1 »), jugement EN DIRECT :
      les cases arrivent vides et se cochent pendant le live. Le verdict de ChatGPT reste caché jusqu'à la fin.
@@ -7,7 +7,7 @@
    - Wolf Score = grille du skill wolf-analyse (5 blocs /25 /25 /20 /20 /10, « ? » = moitié des points), rempli à l'étape 9.
    - Données = FICHIER data/mes-portefeuilles/live.json (store « live ») : items.<id> = saisons (kind « saison ») et
      entreprises (kind « entreprise ») ; le serveur refuse toute disparition d'un items.<id> non déclarée ; corbeille `trash`.
-   - Radar des mal-aimées : scanner public TradingView appelé depuis le navigateur (comme Listes TradingView). */
+   - Radar à contre-courant : scanner public TradingView appelé depuis le navigateur (comme Listes TradingView). */
 (function(){
 'use strict';
 const PAGE_ID = 'pageLive';
@@ -202,7 +202,7 @@ function stats(tv, spx){
 }
 let spxP = null; function spxWeekly(){ if (!spxP) spxP = (typeof loadTvWeeklyPricesRaw === 'function' ? loadTvWeeklyPricesRaw('SP:SPX') : Promise.resolve(null)).catch(() => null); return spxP; }
 
-/* ======================= RADAR DES MAL-AIMÉES (scanner public) ======================= */
+/* ======================= RADAR À CONTRE-COURANT (scanner public) ======================= */
 let radar = null, radarAt = 0, radarErr = null, radarBusy = false;
 const MARKETS = ['america', 'france', 'germany', 'italy', 'spain', 'netherlands', 'belgium', 'switzerland', 'uk', 'sweden', 'denmark', 'finland', 'norway', 'austria', 'portugal', 'ireland'];
 async function loadRadar(force){
@@ -216,6 +216,7 @@ async function loadRadar(force){
     const j = await r.json(); const g = {};
     (j.data || []).forEach(x => { const [name, desc, ind, sec, py, p3, close, h52, logoid, exch, country] = x.d;
       if (!ind || !isNum(py) || !isNum(close) || !isNum(h52) || h52 <= 0) return;
+      if (g[ind] && g[ind].cos.some(c => c.nom === (desc || name))) return;   // même société cotée deux fois (ex. Stellantis Paris + Milan)
       (g[ind] = g[ind] || { ind, sec, cos: [] }).cos.push({ sym: (exch || x.s.split(':')[0]) + ':' + name, sx: x.s, nom: desc || name, py, p3, h52: (close / h52 - 1) * 100, logoid, country }); });
     const med = a => { const s = a.filter(isNum).sort((p, q) => p - q); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
     radar = Object.values(g).filter(x => x.cos.length >= 6).map(x => ({ ind: x.ind, sec: x.sec, n: x.cos.length, py: med(x.cos.map(c => c.py)), h52: med(x.cos.map(c => c.h52)), p3: med(x.cos.map(c => c.p3)), cos: x.cos.sort((p, q) => p.py - q.py) }))
@@ -229,7 +230,7 @@ async function loadRadar(force){
 let prompts = null;
 async function loadPrompts(){
   if (prompts) return prompts;
-  try { const r = await fetch('docs/prompts-live-chatgpt.md', { cache: 'no-store' }); const t = await r.text(); const b = [...t.matchAll(/```\n([\s\S]*?)```/g)].map(m => m[1]); prompts = { saison: b[0] || '', live: b[1] || '' }; }
+  try { const r = await fetch('docs/prompts-live-chatgpt.md', { cache: 'no-store' }); const t = await r.text(); const b = [...t.replace(/\r\n/g, '\n').matchAll(/```\n([\s\S]*?)```/g)].map(m => m[1]); prompts = { saison: b[0] || '', live: b[1] || '' }; }
   catch(e){ prompts = { saison: '', live: '' }; }
   return prompts;
 }
@@ -238,10 +239,13 @@ async function copyText(t){
   catch(e){ modal('Copier le prompt', `<p class="lv-sub">Sélectionne tout (Ctrl+A) puis copie (Ctrl+C).</p><textarea class="lv-ta" readonly>${esc(t)}</textarea>`); }
 }
 async function promptSaison(s){
+  if (!radar) await loadRadar();
   const p = (await loadPrompts()).saison; const r = (radar || []).find(x => x.ind === s.industrie);
-  return p.replace('[INDUSTRIE]', s.industrie || '(à choisir)')
-    .replace('[CHIFFRES]', r ? `${sgn(r.py)} sur 1 an, ${sgn(r.h52)} sous le plus haut d'un an, ${sgn(r.p3)} sur 3 mois (${r.n} entreprises)` : '(non relevés)')
-    .replace('[LISTE]', r ? r.cos.slice(0, 15).map(c => `${c.nom} (${c.sym}, ${sgn(c.py)} sur 1 an)`).join(' ; ') : '(non relevée)');
+  // Le modèle (docs/prompts-live-chatgpt.md) est rempli ici : industrie, date, médianes et une ligne par entreprise (Radar).
+  const date = new Date().toLocaleDateString('fr-FR');
+  return p.split('[INDUSTRIE]').join(s.industrie || '(à choisir)').split('[DATE]').join(date)
+    .replace('[CHIFFRES]', r ? `${sgn(r.py)} sur 1 an, ${sgn(r.p3)} sur 3 mois, ${sgn(r.h52)} sous le plus haut d'un an (${r.n} entreprises)` : '(non relevés : lance le Radar avant de copier)')
+    .replace('[LISTE]', r ? r.cos.slice(0, 15).map(c => `- ${c.nom} (${c.sym}) : ${sgn(c.py)} sur 1 an, ${sgn(c.p3)} sur 3 mois, ${sgn(c.h52)} sous son plus haut d'un an.`).join('\n') : '(liste non relevée : lance le Radar avant de copier)');
 }
 async function promptLive(it){ const s = saisonOf(it); return (await loadPrompts()).live.replace('[ENTREPRISE]', it.nom).replace('[SYMBOLE TRADINGVIEW]', it.sym || '?').replace('[NICHE]', (s && s.niche) || '?'); }
 
@@ -318,7 +322,7 @@ function importInto(d, target){
 const ui = { view: 'home', saison: null, item: null, step: 1, range: 10, techRange: 2, radarOpen: null, showGpt: false, lastTrash: null, err: null, liveOpen: false, match: false, suivi: {} };
 function shell(){
   const page = $(PAGE_ID); if (!page) return;
-  page.innerHTML = `<div class="lv-wrap"><div class="lv-top"><div class="lv-brand">${wolf('accueil')}<div><div class="lv-kicker">LE LIVE DU MARDI</div><h2>Les Mal-Aimées du Loup</h2></div></div><span class="lv-status"></span></div><div id="lvBody"></div></div>`;
+  page.innerHTML = `<div class="lv-wrap"><div class="lv-top"><div class="lv-brand">${wolf('accueil')}<div><div class="lv-kicker">LE LIVE DU MARDI</div><h2>Le Loup à contre-courant</h2></div></div><span class="lv-status"></span></div><div id="lvBody"></div></div>`;
   render(); status();
 }
 function render(){
@@ -361,7 +365,7 @@ function viewHome(){
         <span class="lv-logos">${es.map(e => logo(e, 34)).join('')}</span><span class="lv-sub">${es.length} entreprise(s) · ${es.filter(e => scoreOf(e).done).length} passée(s) au live${w ? ' · 👑 ' + esc(w.nom) : ''}</span></button>`; }).join('')}</div>`
       : `<p class="lv-sub">Aucune saison. Commence par le Radar ci-dessous : choisis une industrie boudée, puis « Créer une saison ».</p>`}
   </section>
-  <section class="lv-card"><div class="lv-row"><h3>🔎 Radar des mal-aimées</h3><span class="lv-sub">Industries TradingView classées par chute sur 1 an (médiane des entreprises de plus de 2 Md$, États-Unis + Europe, en direct).</span><span class="lv-grow"></span><button class="lv-btn" data-lv="radar">${radar ? '↻ Actualiser' : 'Lancer le radar'}</button></div>
+  <section class="lv-card"><div class="lv-row"><h3>🔎 Radar à contre-courant</h3><span class="lv-sub">Industries TradingView classées par chute sur 1 an (médiane des entreprises de plus de 2 Md$, États-Unis + Europe, en direct).</span><span class="lv-grow"></span><button class="lv-btn" data-lv="radar">${radar ? '↻ Actualiser' : 'Lancer le radar'}</button></div>
     ${radarBusy ? '<p class="lv-sub">Lecture du scanner TradingView…</p>' : radarErr ? `<p class="lv-err">⚠ ${esc(radarErr)}</p>` : radar ? radarHtml() : '<p class="lv-sub">Clique sur « Lancer le radar ».</p>'}
   </section>
   <section class="lv-card"><h3>👑 J'avais raison ? Le suivi des gagnantes</h3><div id="lvSuivi">${suiviRows()}</div></section>`;
@@ -397,7 +401,7 @@ function viewSaison(){
   return `<div class="lv-actions"><button class="lv-btn" data-lv="home">← Mes saisons</button><span class="lv-grow"></span>
     <button class="lv-btn" data-lv="copy-saison">📋 Copier le prompt SAISON</button><button class="lv-btn" data-lv="import">📥 Importer le dossier de la saison</button>
     <button class="lv-btn gold" data-lv="match" ${ranked.length >= 2 ? '' : 'disabled title="Il faut au moins 2 entreprises passées au live"'}>🏆 Le match final</button></div>
-  <section class="lv-card"><div class="lv-row"><div><div class="lv-kicker">${esc(s.industrie || 'Industrie à choisir')}</div>
+  <section class="lv-card"><div class="lv-row"><div><label class="lv-kicker">Industrie TradingView <input class="lv-ind-in" data-lvin="industrie" list="lvIndList" value="${esc(s.industrie || '')}" placeholder="choisis-la dans le Radar"></label><datalist id="lvIndList">${(radar || []).map(r => `<option value="${esc(r.ind)}">`).join('')}</datalist>
     <input class="lv-title-in" data-lvin="niche" value="${esc(s.niche)}" aria-label="Nom de la niche"></div><span class="lv-grow"></span>
     <button class="lv-btn danger sm" data-lv="trash" data-id="${s.id}">🗑 Mettre la saison à la corbeille</button></div>
     ${d ? `<p class="lv-big">${esc(d.en_une_phrase || '')}</p>
@@ -406,7 +410,7 @@ function viewSaison(){
       ${checkDossier(d).length ? `<div class="lv-warn">${checkDossier(d).map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}`
       : `<p class="lv-sub">Pas encore de dossier de saison. 1) « Copier le prompt SAISON » 2) colle-le dans ChatGPT 3) « Importer le dossier de la saison ».</p>`}
   </section>
-  <section class="lv-card"><h3>Les mal-aimées de la saison</h3>
+  <section class="lv-card"><h3>Les entreprises de la saison</h3>
     ${es.length ? `<div class="lv-grid">${es.map((e, i) => { const sc = scoreOf(e), ok = !!e.dossier;
       return `<div class="lv-co"><div class="lv-inl">${logo(e, 46)}<div><div class="lv-kicker">MARDI ${i + 1}</div><b>${esc(e.nom)}</b><div class="lv-sub">${esc(e.sym || 'symbole ?')}</div></div></div>
       <div class="lv-sub">${ok ? '✓ Dossier importé' : '✗ Pas de dossier'} · ${sc.done ? 'Wolf Score ' + fr(sc.tot, 1) + ' / 100' : 'pas encore au live'}</div>
@@ -497,7 +501,7 @@ async function renderStage(){
 }
 function stageHead(it){
   const s = saisonOf(it), idx = s ? (s.order || []).indexOf(it.id) + 1 : 0;
-  return `<div class="lv-shead"><span class="lv-sbrand">LES MAL-AIMÉES DU LOUP</span><span class="lv-sdim">${esc((s && s.niche) || '')}${idx ? ' · #' + idx + ' ' + esc(it.nom.toUpperCase()) : ''}</span><span class="lv-grow"></span>
+  return `<div class="lv-shead"><span class="lv-sbrand">LE LOUP À CONTRE-COURANT</span><span class="lv-sdim">${esc((s && s.niche) || '')}${idx ? ' · #' + idx + ' ' + esc(it.nom.toUpperCase()) : ''}</span><span class="lv-grow"></span>
     <span class="lv-dots">${STEPS.map(([n, t], i) => `<button class="${i <= stepIdx(ui.step) ? 'on' : ''}" data-lv="step" data-step="${n}" title="${esc(t)}" aria-label="Étape ${i + 1} : ${esc(t)}">${n === 10 ? '★' : i + 1}</button>`).join('')}</span></div>`;
 }
 function stageFoot(it){ const k = stepIdx(ui.step), nv = it ? imgsFor(it, ui.step).length : 0;
@@ -656,8 +660,8 @@ function matchHtml(){
   const s = D.items[ui.saison]; if (!s) return '';
   const es = entreprisesOf(s).map(e => ({ e, t: scoreOf(e) })).filter(x => x.t.done);
   const best = Math.max(...es.map(x => x.t.tot));
-  return `<div class="lv-shead"><span class="lv-sbrand">LES MAL-AIMÉES DU LOUP</span><span class="lv-sdim">${esc(s.niche)}</span></div>
-  ${title('LE MATCH FINAL', es.length + ' mal-aimées, une seule gagnante')}
+  return `<div class="lv-shead"><span class="lv-sbrand">LE LOUP À CONTRE-COURANT</span><span class="lv-sdim">${esc(s.niche)}</span></div>
+  ${title('LE MATCH FINAL', es.length + ' entreprises, une seule gagnante')}
   <div class="lv-g4 tall">${es.map(({ e, t }) => { const win = t.tot === best, v = VERDICTS[e.live.verdict], r = e.live.res;
     return `<div class="lv-panel ${win ? 'gold-b' : ''} lv-mcard">${win ? '<svg class="lv-crown" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 36 L10 6 L24 22 L32 2 L40 22 L54 6 L60 36 Z" fill="#F2C43D" stroke="#101216" stroke-width="2"/></svg>' : ''}
       <div class="lv-inl">${logo(e, 54)}<b class="lv-anton">${esc(e.nom.toUpperCase())}</b></div>
@@ -731,6 +735,7 @@ document.addEventListener('change', e => {
   const t = e.target; if (!t.closest || !t.closest('#' + PAGE_ID + ', #lvStage')) return;
   if (t.dataset.lvin){ const k = t.dataset.lvin;
     if (k === 'niche'){ const s = D.items[ui.saison]; if (s){ s.niche = t.value.trim() || s.niche; markDirty(); } return; }
+    if (k === 'industrie'){ const s = D.items[ui.saison]; if (s){ s.industrie = t.value.trim(); markDirty(); } return; }
     const it = D.items[ui.item]; if (!it) return;
     if (k === 'nom') it.nom = t.value.trim() || it.nom;
     else if (k === 'sym'){ it.sym = t.value.trim().toUpperCase(); delete TV[it.sym]; }

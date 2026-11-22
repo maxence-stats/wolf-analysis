@@ -1,10 +1,10 @@
-# Prompts ChatGPT pour le live du mardi « Les Mal-Aimées du Loup »
+# Prompts ChatGPT pour le live du mardi « Le Loup à contre-courant »
 
 ## L'organisation, en bref
 
 | Quand | Ce que tu fais | Ce que tu obtiens |
 |---|---|---|
-| **Avant le mardi 1 d'une saison** | Dans l'onglet 🎙 Le Live, le **Radar des mal-aimées** classe les industries par chute (chiffres TradingView en direct). Tu en choisis une, puis tu colles le **prompt SAISON** | La NICHE précise (ex. « chariots élévateurs », pas « l'industrie »), pourquoi elle est boudée, 6 candidates (tu en gardes 4) |
+| **Avant le mardi 1 d'une saison** | Dans l'onglet 🎙 Le Live, le **Radar à contre-courant** classe les industries par chute (chiffres TradingView en direct). Tu en choisis une, puis tu colles le **prompt SAISON** | La NICHE précise (ex. « chariots élévateurs », pas « l'industrie »), pourquoi elle est boudée, 6 candidates (tu en gardes 4) |
 | **Chaque semaine (chaque mardi)** | Tu colles le **prompt LIVE** avec le nom de l'entreprise de la semaine. Si tu as déjà fait ton analyse habituelle dans la conversation, il la reprend ; sinon il fait lui-même toutes les recherches | Le dossier du live (un bloc de texte à copier) |
 | Ensuite | Tu colles la réponse de ChatGPT à **Claude** en lui disant « complète les images du live ». Il cherche les vraies photos sur les sites officiels, les range dans l'appli et te rend un fichier `.json` | Un dossier complet, visuels compris |
 | Enfin | Onglet 🎙 Le Live › « 📥 Importer » › « 📂 Choisir un fichier » | Le mode préparation se remplit tout seul, images comprises |
@@ -20,39 +20,83 @@ Il donne seulement ce que TradingView n'a pas : le métier, les raisons, les dat
 
 ## Prompt SAISON (avant le mardi 1 de chaque saison)
 
-Copie tout ce qui est dans le cadre (l'onglet Le Live le prépare avec l'industrie et les chiffres du Radar déjà remplis) :
+C'est un MODÈLE : les crochets [ … ] sont remplis automatiquement par le bouton « 📋 Copier le prompt SAISON » de l'onglet
+🎙 Le Live (industrie choisie dans le Radar, chiffres TradingView du jour, date). Ne copie pas ce cadre à la main.
 
 ```
-Je prépare une saison de mon live YouTube « Les Mal-Aimées du Loup » (Wolf Academy Invest).
-Le principe : sur 4 mardis, une NICHE précise DÉLAISSÉE par les investisseurs (cours en forte baisse, personne
-n'en parle), et j'y cherche des entreprises solides qui pourraient remonter dans les 3 à 6 mois.
-Je ne veux PAS un grand secteur (« l'industrie ») : je veux une niche, un métier précis
-(ex. dans l'industrie : les compresseurs, les vannes, les chariots élévateurs, la gestion de l'énergie).
+PROMPT SAISON — LE LOUP À CONTRE-COURANT (live du mardi, Wolf Academy Invest)
 
-Industrie TradingView choisie : [INDUSTRIE]
-Chiffres TradingView du jour (médiane des entreprises de plus de 2 Md$, États-Unis + Europe) : [CHIFFRES]
-Entreprises de cette industrie qui ont le plus baissé : [LISTE]
+Je prépare une saison de mon live YouTube du mardi « Le Loup à contre-courant ».
+Le principe : sur quatre mardis, explorer une niche précise délaissée par les investisseurs. Je recherche des entreprises
+solides, dont les actions restent à des prix attractifs, avec un potentiel de retournement sur les 3 à 6 prochains mois.
 
-1. Découpe cette industrie en 4 à 8 niches (métiers précis). Pour chacune : ce qu'elle fabrique ou fait,
-   2 à 5 entreprises cotées, et si la niche est boudée en ce moment (avec un fait daté).
-2. Choisis la niche la plus intéressante pour ma saison : vraiment boudée, mais avec des entreprises solides.
-3. Remplis le bloc ci-dessous pour CETTE niche.
+Industrie de départ (classement TradingView) : [INDUSTRIE]
+Chiffres TradingView du [DATE] (médiane des entreprises de plus de 2 Md$, États-Unis + Europe) : [CHIFFRES]
 
-Règles :
-- Aucun chiffre inventé. Chaque fait a une source (nom du document ou du site, date). Si tu ne sais pas : « inconnu ».
-- N'invente aucun lien internet. Pour les vidéos, décris ce qu'il faut chercher (sur la chaîne officielle de l'entreprise de préférence).
-- Mots simples, phrases courtes (15 mots maximum par champ, sauf indiqué).
-- Actions cotées uniquement, capitalisation de plus de 2 milliards, Europe ou États-Unis de préférence.
+Mission 1 — Comprendre le secteur
+Découpe cette industrie en 4 à 8 niches économiques précises (un métier précis, pas un grand secteur).
+Pour chaque niche, explique : ce qu'elle fabrique et à qui elle vend, ses principaux producteurs cotés, ses avantages
+concurrentiels, ses coûts de production, ses facteurs cycliques, et si elle est actuellement délaissée par les investisseurs.
+Précise les différences entre les entreprises intégrées et les spécialistes.
 
-Réponds UNIQUEMENT avec ce bloc JSON rempli, sans texte autour :
+Mission 2 — Comprendre pourquoi les actions ont chuté
+Recherche les raisons concrètes des corrections boursières : prix de ce que la niche vend, coûts (énergie, matières
+premières), capacités de production et nouvelles usines, demande des clients, stocks, restrictions commerciales, logistique,
+marges et flux de trésorerie des producteurs.
+Distingue trois situations :
+1. Creux cyclique : les bénéfices sont temporairement faibles.
+2. Problème structurel : la rentabilité pourrait rester durablement dégradée.
+3. Retournement naissant : les fondamentaux commencent à s'améliorer.
+Chaque affirmation importante doit avoir une source datée.
+
+Mission 3 — Les prix en Bourse (chiffres TradingView du [DATE])
+Ne recherche pas les cours toi-même et ne modifie pas ces chiffres : ils viennent de TradingView.
+[LISTE]
+Sers-toi de ces chiffres pour juger qui est vraiment délaissé. Une industrie en baisse ne veut pas dire que toutes ses
+actions sont bon marché. Ne sélectionne pas une entreprise simplement parce que son secteur est cyclique. Tu peux proposer
+d'autres entreprises cotées que celles de cette liste (indique leur symbole TradingView, je vérifierai leurs cours moi-même).
+
+Mission 4 — Rechercher la qualité
+Pour chaque entreprise : position concurrentielle mondiale, avantages de coûts ou d'accès aux ressources, qualité des actifs,
+diversification géographique, endettement et échéances, investissements de maintenance, free cash-flow historique, capacité
+à survivre à un cycle défavorable, risques de dilution, qualité de la direction et de l'allocation du capital.
+Distingue les entreprises solides temporairement pénalisées des entreprises structurellement fragiles.
+
+Mission 5 — Première présélection de valorisation
+Ne réalise pas de DCF et ne donne pas les multiples actuels (mon application les lit en direct sur TradingView).
+Pour chaque candidate, recherche dans les rapports annuels : la dette nette, l'EBITDA et le free cash-flow des 7 derniers
+exercices, et les éléments qui faussent les comparaisons (cession, acquisition, banque intégrée, changement de périmètre).
+Ne conclus jamais qu'une entreprise est sous-valorisée uniquement parce que son action a chuté. Donnée absente : « inconnu ».
+
+Mission 6 — Choisir la niche de la saison
+Choisis la niche qui présente le meilleur équilibre entre : plusieurs entreprises cotées encore déprimées, des avantages
+concurrentiels défendables, des bilans suffisamment solides, une possibilité de reprise des bénéfices, des valorisations
+potentiellement attractives, et un sujet pédagogique intéressant pour quatre lives.
+La priorité est la qualité à bon prix, pas la baisse la plus spectaculaire.
+
+Règles impératives
+- Aucun chiffre inventé. Chaque fait important a une source et une date.
+- Priorité aux rapports annuels, résultats trimestriels et présentations investisseurs.
+- Vérifie les événements récents jusqu'au [DATE].
+- N'invente aucun lien internet. Pour les vidéos, décris ce qu'il faut chercher.
+- Actions cotées uniquement, capitalisation supérieure à 2 milliards sauf exception clairement justifiée.
+- Europe et États-Unis de préférence, sans exclure les leaders mondiaux.
+- N'invente pas l'éligibilité PEA : true si vérifiée, false si non éligible, "inconnu" sinon.
+- Mots simples et phrases courtes. Sépare les faits vérifiés des hypothèses.
+
+Format de sortie
+Écris d'abord ton analyse (missions 1 à 6), en français simple. Termine ensuite par ce bloc JSON rempli
+(15 mots maximum par champ du JSON) :
 
 {
   "contrat": "wolf-live/1",
   "type": "saison",
-  "industrie_tradingview": "",
-  "niches_etudiees": [ { "niche": "", "ce_qu_elle_fait": "", "entreprises": [""], "boudee": true, "fait_date": "" } ],
+  "industrie_tradingview": "[INDUSTRIE]",
+  "niches_etudiees": [
+    { "niche": "", "ce_qu_elle_fait": "", "entreprises": [""], "boudee": true, "fait_date": "" }
+  ],
   "secteur": "la niche choisie",
-  "en_une_phrase": "ce que fait ce secteur, pour quelqu'un qui n'y connaît rien",
+  "en_une_phrase": "ce que fait cette niche, pour quelqu'un qui n'y connaît rien",
   "pourquoi_boude": [
     { "fait": "", "chiffre": "", "source": "" }
   ],
@@ -60,7 +104,7 @@ Réponds UNIQUEMENT avec ce bloc JSON rempli, sans texte autour :
     { "maillon": "", "ce_qui_s_y_fait": "", "exemples_entreprises": [""] }
   ],
   "candidates": [
-    { "nom": "", "symbole_tradingview": "PLACE:CODE", "pays": "", "eligible_pea": true,
+    { "nom": "", "symbole_tradingview": "PLACE:CODE", "pays": "", "eligible_pea": "inconnu",
       "ce_qu_elle_fait": "", "pourquoi_elle_est_basse": "", "pourquoi_elle_peut_etre_solide": "" }
   ],
   "videos_decouverte": [
@@ -69,7 +113,9 @@ Réponds UNIQUEMENT avec ce bloc JSON rempli, sans texte autour :
   "a_verifier": ["ce dont tu n'es pas sûr"]
 }
 
-Donne 3 à 5 faits dans pourquoi_boude, 4 à 6 maillons, 6 candidates (j'en garderai 4), 3 vidéos.
+Contraintes : 4 à 8 niches étudiées ; 3 à 5 faits expliquant la désaffection du marché ; 4 à 6 maillons dans la chaîne de
+valeur ; 6 entreprises candidates (j'en retiendrai 4) ; 3 vidéos de découverte, de préférence issues des chaînes officielles.
+Compare objectivement toutes les entreprises : ne privilégie pas celles de la liste de la mission 3.
 ```
 
 ---

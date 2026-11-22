@@ -1045,7 +1045,7 @@ https://claude.ai/artifact/B4bfYADeVQL6G83Q4kJ6WX (17 modèles, 45 mises en page
   Maquettes de la suite (à coder) : Macro A v3 (graphiques actuels gardés en grand + rotation des flux 1m/3m/6m/1a), Analyse v3 (8 ratios,
   graphique cours + régression ±1σ ±2σ, graphique valorisation à zones, 8 historiques 3 par ligne), Valorisation (validée).
 
-### Onglet « 🎙 Le Live » — live YouTube du mardi « Les Mal-Aimées du Loup » (fait, 2026-11-22)
+### Onglet « 🎙 Le Live » — live YouTube du mardi « Le Loup à contre-courant » (fait, 2026-11-22)
 `#pageLive`, `js/live.js` (`window.LIVE_UI`), CSS `.lv-*` en fin de style.css, loups `data/live/loup_*.png`. Maquette validée :
 https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb. Une SAISON = une NICHE boudée (pas un grand secteur : « chariots élévateurs », pas
 « l'industrie »), 4 mardis, 1 entreprise par mardi, match final, gagnante couronnée puis suivie (« J'avais raison ? », perf vs S&P 500).
@@ -1054,7 +1054,7 @@ https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb. Une SAISON = une NICHE boudé
   blocs ``` du fichier, ne pas en ajouter avant eux). Réponse = JSON contrat `wolf-live/1` (type saison ou entreprise), collé dans
   « 📥 Importer » (`parseDossier` tolère ```json et texte autour ; `checkDossier` signale sans refuser : sources vides, liens, dates).
   Ancien dossier gardé dans `it.oldDossiers`. ChatGPT ne fournit JAMAIS cours ni ratios du jour.
-- **Radar des mal-aimées** : scanner public TradingView depuis le navigateur (US + Europe, > 2 Md$, cotation principale), médiane par
+- **Radar à contre-courant** : scanner public TradingView depuis le navigateur (US + Europe, > 2 Md$, cotation principale), médiane par
   `industry` (≥ 6 sociétés) : 1 an, sous le plus haut 1 an, 3 mois.
 - **Mode live** : scène 1600×900 mise à l'échelle (`#lvStageWrap`), 9 étapes + verdict (← → / Échap), stylo d'écran Alt+D par-dessus.
   Graphiques SVG maison (cours hebdo TradingView `loadTvWeeklyPricesRaw`, régression ±1σ ±2σ, MM 200 semaines), cours `tvFetchSnapshot`.
