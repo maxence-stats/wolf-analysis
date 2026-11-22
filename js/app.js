@@ -12537,12 +12537,105 @@ function wireFcfNorm(nom){
     // « Utiliser » = sur les 3 scénarios : les FCF propres à un scénario sont retirés
     SCENARIOS.forEach(s => { if (scenarioValues[s.key]) scenarioValues[s.key].fcf = null; });
     markScenarioEdited();
+    if (cyclicDetteFor(nom)){ activeValoDetteNetteParAction = 0; setCyclicActive(nom, null).then(() => renderCyclic(nom)).catch(() => {}); }
     applyFcfOverride(nom, fcfCtx.hist, fcfCtx.prixActuel, fcfCtx.fcfActuelAuto, +val.toFixed(4));
     const m = msg(); if (m) m.textContent = '✔ FCF des 3 scénarios = ' + fmtEUR(val) + ' (↺ dans une carte pour revenir au FCF actuel)';
   });
 }
+/* MÉTHODE CYCLIQUE (2026-11-22, méthode de l'utilisateur) : FCF normalisé 7 ans ajusté au CA actuel
+   = (Σ FCF 7 exercices ÷ Σ CA 7 exercices) × CA 12 mois ; puis × multiple = valeur d'entreprise, − dette nette, ÷ actions.
+   Chiffres TradingView en direct (séries _fy_h, CA 12 mois, dette nette, actions) ; moteur VALO_MULTIPLES.cyclicFcf7.
+   « Utiliser » = FCF normalisé par action dans les 3 scénarios ET dette nette par action déduite (multiples.json,
+   fcf[nom].cyclic.active) ; ↺ sur une carte ou l'autre « Utiliser » désactive la méthode. Même calcul dans 🎙 Le Live. */
+const cyclicCache = {};
+function cyclicDetteFor(nom){
+  if (valorisationMetric !== 'fcf' || !window.VALO_MULTIPLES) return 0;
+  const c = ((window.VALO_MULTIPLES.getFcfNorm(nom) || {}).cyclic) || null;
+  return c && c.active && typeof c.dettePS === 'number' && isFinite(c.dettePS) ? c.dettePS : 0;
+}
+async function setCyclicActive(nom, cyc){
+  const V = window.VALO_MULTIPLES; if (!V) return;
+  const h = V.getFcfNorm(nom) || { years: {} };
+  if (!cyc && !(h.cyclic && h.cyclic.active)) return;
+  await V.saveFcfNorm(nom, Object.assign({}, h, { cyclic: cyc ? Object.assign({ active: true, at: new Date().toISOString() }, cyc) : Object.assign({}, h.cyclic, { active: false }) }));
+}
+function loadCyclic(nom){
+  if (cyclicCache[nom]) return cyclicCache[nom].p;
+  const h = companies[nom] || [], last = h[h.length - 1] || {}, sym = last.tvSymbol || last.ticker;
+  const p = (async () => {
+    if (!sym || typeof tvFetchSnapshot !== 'function') return null;
+    const d = await tvFetchSnapshot(sym);
+    const shares = d.total_shares_outstanding_fundamental || d.total_shares_outstanding;
+    return window.VALO_MULTIPLES.cyclicFcf7({ fcfH: d.free_cash_flow_fy_h, caH: d.total_revenue_fy_h, fy: parseInt(d.fiscal_period_fy, 10), caActuel: d.total_revenue_ttm,
+      detteNette: typeof d.net_debt_fq === 'number' ? d.net_debt_fq : null, actions: shares });
+  })().catch(() => null);
+  cyclicCache[nom] = { p };
+  p.then(r => { cyclicCache[nom].r = r; });
+  return p;
+}
+function renderCyclic(nom){
+  const box = document.getElementById('voCyclic'); if (!box) return;
+  if (valorisationMetric !== 'fcf' || !window.VALO_MULTIPLES){ box.innerHTML = ''; return; }
+  const cc = cyclicCache[nom];
+  if (!cc){ box.innerHTML = '<div class="ev-hist-card fcf-norm-card"><b>Méthode cyclique</b> <span class="valo-intro">lecture TradingView…</span></div>'; loadCyclic(nom).then(() => { if (activeCompany === nom) renderCyclic(nom); }); return; }
+  if (!('r' in cc)){ cc.p.then(() => { if (activeCompany === nom) renderCyclic(nom); }); return; }
+  let c = cc.r; const hh0 = (window.VALO_MULTIPLES.getFcfNorm(nom) || {}), man = typeof hh0.cyclicDettePS === 'number' && isFinite(hh0.cyclicDettePS) ? hh0.cyclicDettePS : null;
+  const tvDettePS = c && c.dettePS;
+  if (c && man != null && c.actions) c = Object.assign({}, c, { dettePS: man, detteNette: man * c.actions });
+  const big = v => v == null ? '—' : Math.abs(v) >= 1e9 ? (v / 1e9).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Md' : (v / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' M';
+  const pct = v => v == null ? '—' : (v * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' %';
+  const h = (window.VALO_MULTIPLES.getFcfNorm(nom) || {}), act = !!(h.cyclic && h.cyclic.active);
+  if (!c || !c.rows || c.rows.length < 3){ box.innerHTML = `<div class="ev-hist-card fcf-norm-card"><b>Méthode cyclique : FCF normalisé 7 ans × CA actuel</b><p class="valo-intro">TradingView ne donne pas assez d'exercices avec FCF et chiffre d'affaires pour cette entreprise (${c ? c.rows.length : 0} sur 7).</p></div>`; return; }
+  const rea = (scenarioValues && scenarioValues.realiste && scenarioValues.realiste.multiple) || 12, ex = window.VALO_MULTIPLES.cyclicPrice(c, rea);
+  box.innerHTML = `<div class="ev-hist-card fcf-norm-card cyc-card">
+    <div class="ev-hist-head"><b>Méthode cyclique : FCF normalisé 7 ans, ajusté au CA actuel</b>${act ? '<span class="cyc-on">✓ utilisée dans les 3 scénarios</span>' : ''}</div>
+    <p class="valo-intro">Pour une entreprise cyclique : la marge de free cash-flow moyenne sur ${c.n} exercices, appliquée au chiffre d'affaires des 12 derniers mois. Le multiple donne une valeur d'entreprise, dont on retire la dette nette. Chiffres TradingView.${c.incomplet ? ' ⚠ Seulement ' + c.n + ' exercices disponibles.' : ''}</p>
+    <table class="cyc-table"><thead><tr><th>Exercice</th>${c.rows.map(r => `<th>${r.annee || ''}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+      <tr><td>Chiffre d'affaires</td>${c.rows.map(r => `<td>${big(r.ca)}</td>`).join('')}<td><b>${big(c.sommeCa)}</b></td></tr>
+      <tr><td>Free cash-flow</td>${c.rows.map(r => `<td class="${r.fcf < 0 ? 'neg' : ''}">${big(r.fcf)}</td>`).join('')}<td><b>${big(c.sommeFcf)}</b></td></tr>
+      <tr><td>Marge FCF</td>${c.rows.map(r => `<td class="${r.marge < 0 ? 'neg' : ''}">${pct(r.marge)}</td>`).join('')}<td><b>${pct(c.marge)}</b></td></tr></tbody></table>
+    <div class="cyc-steps">
+      <div><span>Marge FCF moyenne</span><b>${pct(c.marge)}</b></div><i>×</i>
+      <div><span>CA 12 mois</span><b>${big(c.caActuel)}</b></div><i>=</i>
+      <div class="hl"><span>FCF normalisé</span><b>${big(c.fcfNorm)}</b><em>${c.fcfNormPS != null ? fmtEUR(c.fcfNormPS) + ' par action' : ''}</em></div>
+    </div>
+    ${ex && c.fcfNormPS != null ? `<div class="cyc-steps sub"><div><span>FCF normalisé par action</span><b>${fmtEUR(c.fcfNormPS)}</b><em>${big(c.fcfNorm)} ÷ ${(c.actions / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M actions</em></div><i>×</i>
+      <div><span>Multiple (réaliste)</span><b>${rea.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</b></div><i>=</i>
+      <div><span>Valeur d'entreprise par action</span><b>${fmtEUR(c.fcfNormPS * rea)}</b></div><i>−</i>
+      <div><span>Dette nette par action</span><b>${c.dettePS != null ? fmtEUR(c.dettePS) : '—'}</b><em>${big(c.detteNette)} au total</em></div><i>=</i>
+      <div class="hl"><span>Prix juste (réaliste)</span><b>${ex.prix != null ? fmtEUR(ex.prix) : '—'}</b></div></div>
+      <p class="valo-intro">Sources TradingView : FCF et chiffre d'affaires de chaque exercice, chiffre d'affaires des 12 derniers mois, dette nette du dernier trimestre, nombre d'actions. Rien à saisir ; les scénarios pessimiste et optimiste changent seulement le multiple.</p>` : ''}
+    <label class="fcfn-label cyc-dette">Dette nette par action <input type="text" inputmode="decimal" id="cycDette" value="${man != null ? String(+man.toFixed(2)).replace('.', ',') : ''}" placeholder="${tvDettePS != null ? 'TradingView : ' + tvDettePS.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : 'inconnue'}"> <span class="valo-intro">vide = chiffre TradingView${man != null ? ' · corrigée à la main' : ''}</span></label>
+    ${ex && ex.capitauxPropres <= 0 ? `<p class="cyc-warn">⚠ La dette nette dépasse la valeur d'entreprise. Pour un groupe qui a sa propre banque (constructeurs auto, matériel agricole…), TradingView compte les crédits accordés aux clients : mets ici la dette nette INDUSTRIELLE (rapport annuel).</p>` : ''}
+    <div class="fcfn-bar"><span class="ev-hist-msg fcfn-msg" id="cycMsg"></span><span class="fcfn-btns">
+      ${act ? '<button type="button" class="fcfn-ghost" id="cycOff">Ne plus l’utiliser</button>' : ''}
+      <button type="button" class="fcfn-apply" id="cycApply" ${c.fcfNormPS == null ? 'disabled' : ''}>Utiliser dans les 3 scénarios (FCF ${c.fcfNormPS != null ? fmtEUR(c.fcfNormPS) : '—'}, dette nette déduite)</button></span></div></div>`;
+  const msg = t => { const m = document.getElementById('cycMsg'); if (m) m.textContent = t; };
+  document.getElementById('cycDette').addEventListener('change', async e => {
+    const t = e.target.value.trim().replace(/\s/g, '').replace(',', '.'), v = t === '' ? null : +t;
+    if (v != null && !isFinite(v)) return;
+    const h = window.VALO_MULTIPLES.getFcfNorm(nom) || { years: {} }, nh = Object.assign({}, h);
+    if (v == null) delete nh.cyclicDettePS; else nh.cyclicDettePS = v;
+    if (nh.cyclic && nh.cyclic.active){ const dps = v != null ? v : (tvDettePS != null ? tvDettePS : 0); nh.cyclic = Object.assign({}, nh.cyclic, { dettePS: dps }); activeValoDetteNetteParAction = dps; }
+    try { await window.VALO_MULTIPLES.saveFcfNorm(nom, nh); } catch(err){ msg('⚠ ' + err.message); return; }
+    if (nh.cyclic && nh.cyclic.active && fcfCtx && fcfCtx.nom === nom) SCENARIOS.forEach(s => updateScenarioCard(s, fcfCtx.hist, fcfCtx.prixActuel));
+    renderCyclic(nom);
+  });
+  document.getElementById('cycApply').addEventListener('click', async () => {
+    if (!fcfCtx || fcfCtx.nom !== nom || c.fcfNormPS == null) return;
+    try { await setCyclicActive(nom, { fcfPS: +c.fcfNormPS.toFixed(4), dettePS: c.dettePS != null ? +c.dettePS.toFixed(4) : 0 }); } catch(e){ msg('⚠ ' + e.message); return; }
+    SCENARIOS.forEach(s => { if (scenarioValues[s.key]) scenarioValues[s.key].fcf = null; });
+    markScenarioEdited();
+    activeValoDetteNetteParAction = cyclicDetteFor(nom);
+    applyFcfOverride(nom, fcfCtx.hist, fcfCtx.prixActuel, fcfCtx.fcfActuelAuto, +c.fcfNormPS.toFixed(4));
+    renderCyclic(nom);
+  });
+  const off = document.getElementById('cycOff');
+  if (off) off.addEventListener('click', async () => { try { await setCyclicActive(nom, null); } catch(e){} activeValoDetteNetteParAction = 0; if (fcfCtx && fcfCtx.nom === nom) applyFcfOverride(nom, fcfCtx.hist, fcfCtx.prixActuel, fcfCtx.fcfActuelAuto, null); renderCyclic(nom); });
+}
 function renderValoMetricHistory(nom){
   renderFcfNorm(nom);
+  renderCyclic(nom);
   const content = document.getElementById('voMetricHistoryContent');
   const label = document.getElementById('voMetricHistoryLabel');
   if (!content || !label) return;
@@ -12813,7 +12906,7 @@ function renderValorisation(nom){
   const { fcfActuel, fcfActuelAuto, cagrHist, medianeHist, mediane20 } = vInputs;
   const prixActuel = latest.prixActuel;
   const isMultMetric = valorisationMetric === 'ev' || valorisationMetric === 'pb';
-  activeValoDetteNetteParAction = isMultMetric ? (vInputs.detteNetteParAction || 0) : 0;
+  activeValoDetteNetteParAction = isMultMetric ? (vInputs.detteNetteParAction || 0) : cyclicDetteFor(nom);
   activeValoEvActuel = valorisationMetric === 'ev' && vInputs.actuel != null ? vInputs.actuel : null;
   // Le PER casse le raccourci "un seul label pour tout" utilisé par FCF/OCF : la
   // quantité fixe/qui croît est l'EPS, le multiple appliqué est le PER — deux libellés
@@ -13182,6 +13275,8 @@ function applyFcfOverride(nom, hist, prixActuel, fcfActuelAuto, newVal){
   if (newVal == null || isNaN(newVal)){
     delete valorisationFcfOverrides[nom][valorisationMetric];
     activeFcfActuel = fcfActuelAuto;
+    // retour au FCF actuel = la méthode cyclique (dette nette déduite) est abandonnée
+    if (valorisationMetric === 'fcf' && cyclicDetteFor(nom)){ activeValoDetteNetteParAction = 0; setCyclicActive(nom, null).then(() => renderCyclic(nom)).catch(() => {}); }
   } else {
     valorisationFcfOverrides[nom][valorisationMetric] = newVal;
     activeFcfActuel = newVal;

@@ -1045,6 +1045,39 @@ https://claude.ai/artifact/B4bfYADeVQL6G83Q4kJ6WX (17 modèles, 45 mises en page
   Maquettes de la suite (à coder) : Macro A v3 (graphiques actuels gardés en grand + rotation des flux 1m/3m/6m/1a), Analyse v3 (8 ratios,
   graphique cours + régression ±1σ ±2σ, graphique valorisation à zones, 8 historiques 3 par ligne), Valorisation (validée).
 
+### Onglet « 🎙 Le Live » — live YouTube du mardi « Les Mal-Aimées du Loup » (fait, 2026-11-22)
+`#pageLive`, `js/live.js` (`window.LIVE_UI`), CSS `.lv-*` en fin de style.css, loups `data/live/loup_*.png`. Maquette validée :
+https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb. Une SAISON = une NICHE boudée (pas un grand secteur : « chariots élévateurs », pas
+« l'industrie »), 4 mardis, 1 entreprise par mardi, match final, gagnante couronnée puis suivie (« J'avais raison ? », perf vs S&P 500).
+- **Faits préparés, jugement en direct** : ChatGPT fait les recherches CHAQUE SEMAINE avec les prompts de `docs/prompts-live-chatgpt.md`
+  (SAISON avant le mardi 1, LIVE chaque semaine ; l'onglet les copie avec l'industrie / l'entreprise déjà remplies : il lit les 2 premiers
+  blocs ``` du fichier, ne pas en ajouter avant eux). Réponse = JSON contrat `wolf-live/1` (type saison ou entreprise), collé dans
+  « 📥 Importer » (`parseDossier` tolère ```json et texte autour ; `checkDossier` signale sans refuser : sources vides, liens, dates).
+  Ancien dossier gardé dans `it.oldDossiers`. ChatGPT ne fournit JAMAIS cours ni ratios du jour.
+- **Radar des mal-aimées** : scanner public TradingView depuis le navigateur (US + Europe, > 2 Md$, cotation principale), médiane par
+  `industry` (≥ 6 sociétés) : 1 an, sous le plus haut 1 an, 3 mois.
+- **Mode live** : scène 1600×900 mise à l'échelle (`#lvStageWrap`), 9 étapes + verdict (← → / Échap), stylo d'écran Alt+D par-dessus.
+  Graphiques SVG maison (cours hebdo TradingView `loadTvWeeklyPricesRaw`, régression ±1σ ±2σ, MM 200 semaines), cours `tvFetchSnapshot`.
+  Valorisation « en gros » : type d'entreprise -> méthode (FCF / BPA moyen 5 ans × PER / EBITDA moyen 5 ans × EV/EBITDA − dette / P/B),
+  le chat fixe le multiple pessimiste, le loup le réaliste ; base et dette par action vérifiées en mode préparation (`it.prep`).
+  **Wolf Score = grille du skill wolf-analyse** (constante `WS`, 27 critères, « ? » = moitié), rempli à l'étape 9 seulement, preuves du
+  dossier en rappel ; notes proposées et verdict de ChatGPT cachés jusqu'au bouton « Révéler ». Prompteur = fenêtre à part (`a_dire`).
+- **Données = FICHIER** `data/mes-portefeuilles/live.json` (store `live`, serveur v=26) : `items.<id>` = saisons (`kind:'saison'`, `order`,
+  `dossier`, `winner:{id,date,cours}`) et entreprises (`kind:'entreprise'`, `dossier`, `prep`, `extraits`, `live` = tout ce qui est coché
+  en direct) ; disparition d'un item refusée sans `deleted` ; corbeille `trash` + « ↶ Annuler ». Testé le 2026-11-22 sur instance jetable
+  (`-StoreDir` temporaire, noms factices TESTCO).
+- **Visuels (2026-11-22)** : ChatGPT ne fait que DÉCRIRE les images (`visuels_a_trouver`, jamais de lien) ; Claude les trouve sur les
+  sites officiels avec le skill **`wolf-live-images`** (~/.claude/skills), les envoie au serveur (`POST /api/atelier/media`, en-tête
+  Origin du port local) et rend `dossier-complet-<date>.json` (ou un paquet `type:"images"`) dans `Desktop\Wolf Academy\LIVE\<saison>\<entreprise>\`,
+  importé par l'utilisateur (« 📂 Choisir un fichier »). `it.images = [{id, f, quoi, etape ('metier' ou n°), credit, page}]` ; `f` doit
+  être un nom de fichier rangé par le serveur (une adresse internet est ignorée). Écran « Ce qu'elle fait » (id `'metier'`, après le
+  pari d'entrée : mosaïque des 4 premières images `metier`), bouton « 🖼 Visuels (n) » + visionneuse sur les autres étapes, section
+  « 🖼 Les visuels » en préparation (fichiers, Ctrl+V, adresse via /api/atelier/fetch ; retirer = `imagesTrash`). Les étapes gardent
+  leur numéro (le prompt s'y réfère), l'affichage numérote par position (11 écrans).
+- **Loups du live** : un loup par écran (`LOUP_SLOTS`, helper `wolf(rôle)`), fichiers `data/live/loups/<rôle>.png` générés par
+  l'utilisateur avec ChatGPT (`docs/prompts-loups-live.md`) et rangés par Claude (« range les loups du live », skill `wolf-live-images`) ;
+  fichier absent = repli automatique sur les 4 loups des fiches thèse (`data/live/loup_*.png`).
+
 ### Onglet Portefeuille IA (fait, 2026-09-19)
 Sous-onglet de « 💼 Portefeuille » : 4 portefeuilles simulés (ChatGPT, Claude, Gemini, Grok, logos
 dans `data/ai-logos/`), 10 000 € chacun, l'utilisateur y enregistre à la main les achats/ventes que
@@ -1265,6 +1298,17 @@ champs déjà présents dans `companies` (aucune nouvelle colonne `COL` nécessa
   navigateur** (nécessiterait d'exposer des identifiants côté client — refusé
   explicitement après discussion des options avec l'utilisateur, voir aussi la contrainte
   "pas de backend" du projet).
+
+### Méthode cyclique : FCF normalisé 7 ans ajusté au CA actuel (fait, 2026-11-22, méthode de l'utilisateur)
+FCF normalisé = (Σ FCF 7 exercices ÷ Σ CA 7 exercices) × CA 12 mois ; × multiple = valeur d'entreprise ; − dette nette ; ÷ actions.
+Moteur pur `VALO_MULTIPLES.cyclicFcf7` / `cyclicPrice` (js/valo-multiples.js), données TradingView (`free_cash_flow_fy_h`,
+`total_revenue_fy_h` — un RAPPORT, donc la devise des séries annuelles importe peu —, `total_revenue_ttm`, `net_debt_fq`,
+`total_shares_outstanding_fundamental`). Onglet Valorisation (méthode FCF) : bloc `#voCyclic` (`renderCyclic`) sous le FCF normalisé,
+tableau des 7 exercices + étapes du calcul ; « Utiliser dans les 3 scénarios » = FCF normalisé par action ET dette nette par action
+déduite (`multiples.json` fcf[nom].cyclic.active, lue par `cyclicDetteFor` -> `activeValoDetteNetteParAction`) ; ↺ d'une carte ou l'autre
+« Utiliser » l'abandonne. Dette nette par action corrigeable (`fcf[nom].cyclicDettePS`) : TradingView compte les crédits clients des
+groupes à banque intégrée (Renault : 176 €/action) -> avertissement quand la dette dépasse la valeur d'entreprise. Même calcul dans
+🎙 Le Live, étape 5, type « Cyclique » (`TYPES_VALO.cyclique.auto`, dette corrigeable en préparation).
 
 ### Fiches thèse du loup dans Analyse › Vue d'ensemble (fait, 2026-11-15)
 Bloc « 📄 Mes fiches thèse » sous les graphiques Cours & régression / Valorisation (`#fichesThese`, `js/fiches-these.js`, CSS `.ft-*`,

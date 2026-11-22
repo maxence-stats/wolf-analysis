@@ -214,6 +214,36 @@
     evStore = body; evStore.revision = j.revision;
   }
 
-  window.VALO_MULTIPLES = { evHistoryStats, loadEvStore, getEvHistory, saveEvHistory, getFcfNorm, saveFcfNorm, fcfNormStats, calculateEvEbitdaFairValue, calculatePbFairValue, evEbitdaScenario, averageLastYears, parseMultipleInput, fromSnapshot,
+  /* ENTREPRISES CYCLIQUES (2026-11-22, méthode de l'utilisateur) : FCF NORMALISÉ 7 ANS AJUSTÉ AU CA ACTUEL.
+       FCF normalisé = (Σ FCF des 7 derniers exercices ÷ Σ CA des 7 mêmes exercices) × CA actuel (12 mois)
+       valeur d'entreprise = FCF normalisé × multiple ; capitaux propres = VE − dette nette ; prix = capitaux propres ÷ actions.
+     fcfH / caH : séries TradingView `_fy_h` (indice 0 = exercice `fy`, le plus récent). Seuls les exercices où FCF ET CA sont
+     connus comptent (les FCF négatifs comptent : c'est l'intérêt). La marge FCF est un RAPPORT : la devise des séries
+     annuelles n'a pas d'importance (livres / pence), seuls CA actuel, dette nette et nombre d'actions doivent être dans la
+     devise du cours. Moins de 7 exercices : calculé quand même (au moins 3) avec `incomplet: true`. */
+  function cyclicFcf7(o){
+    const n = o.n || 7, ok = v => typeof v === 'number' && isFinite(v);
+    const fcfH = Array.isArray(o.fcfH) ? o.fcfH : [], caH = Array.isArray(o.caH) ? o.caH : [];
+    const rows = [];
+    for (let i = 0; i < Math.max(fcfH.length, caH.length) && rows.length < n; i++){
+      if (ok(fcfH[i]) && ok(caH[i]) && caH[i] > 0) rows.push({ annee: ok(o.fy) ? o.fy - i : null, fcf: fcfH[i], ca: caH[i], marge: fcfH[i] / caH[i] });
+    }
+    if (rows.length < 3) return { ok: false, raison: 'moins de 3 exercices avec FCF et CA', rows };
+    const sFcf = rows.reduce((s, r) => s + r.fcf, 0), sCa = rows.reduce((s, r) => s + r.ca, 0), marge = sFcf / sCa;
+    const caActuel = ok(o.caActuel) && o.caActuel > 0 ? o.caActuel : null;
+    const fcfNorm = caActuel != null ? marge * caActuel : null;
+    const actions = ok(o.actions) && o.actions > 0 ? o.actions : null, dette = ok(o.detteNette) ? o.detteNette : null;
+    return { ok: caActuel != null, raison: caActuel == null ? 'chiffre d\'affaires actuel inconnu' : null, rows, n: rows.length, incomplet: rows.length < n,
+      sommeFcf: sFcf, sommeCa: sCa, marge, caActuel, fcfNorm, actions, detteNette: dette,
+      fcfNormPS: fcfNorm != null && actions ? fcfNorm / actions : null, dettePS: dette != null && actions ? dette / actions : null };
+  }
+  // Prix par action pour un multiple donné (même calcul qu'à la main : VE − dette nette, ÷ actions).
+  function cyclicPrice(c, multiple){
+    if (!c || c.fcfNorm == null || !(multiple > 0)) return null;
+    const ve = c.fcfNorm * multiple, cp = ve - (c.detteNette || 0);
+    return { ve, capitauxPropres: cp, prix: c.actions ? Math.max(0, cp / c.actions) : null };
+  }
+
+  window.VALO_MULTIPLES = { cyclicFcf7, cyclicPrice, evHistoryStats, loadEvStore, getEvHistory, saveEvHistory, getFcfNorm, saveFcfNorm, fcfNormStats, calculateEvEbitdaFairValue, calculatePbFairValue, evEbitdaScenario, averageLastYears, parseMultipleInput, fromSnapshot,
     cagrRecentFirst, getSaved, setSaved };
 })();
