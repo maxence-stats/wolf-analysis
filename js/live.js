@@ -33,20 +33,20 @@ function num(v, withUnit){
     if (/^(md|mds|milliard|bn|b\b|billion)/.test(rest)) n *= 1e9; else if (/^(m\b|m€|m\$|mn|million)/.test(rest) || /^m/.test(rest)) n *= 1e6; else if (/^(k|millier)/.test(rest)) n *= 1e3; }
   return n;
 }
-const sid = v => v === 'metier' ? 'metier' : num(v);
+const sid = v => ['metier', 'produits', 'process', 'acquisitions', 'management', 'solidite', 'histo', 'chaine', 'secteur', 'branches'].includes(v) ? v : num(v);
 const stepIdx = id => STEPS.findIndex(s => s[0] === id);
 const mediaUrl = f => '/api/atelier/media?f=' + encodeURIComponent(f);
 const LOUP = { loupe: 'data/live/loup_loupe.png', reflexion: 'data/live/loup_reflexion.png', fusee: 'data/live/loup_fusee.png', triste: 'data/live/loup_triste.png' };
 // Loups du live (2026-11-22) : un loup par écran, générés par l'utilisateur avec ChatGPT (prompts : docs/prompts-loups-live.md)
 // et rangés par Claude dans data/live/loups/<rôle>.png. Tant qu'un fichier manque, le loup de repli (4 loups des fiches thèse) s'affiche.
-const LOUP_SLOTS = { accueil: 'loupe', pari: 'loupe', metier: 'loupe', devine: 'reflexion', pourquoi: 'reflexion', fosse: 'loupe', valo: 'fusee', catalyseur: 'fusee',
+const LOUP_SLOTS = { accueil: 'loupe', pari: 'loupe', metier: 'loupe', produits: 'loupe', process: 'loupe', acquisitions: 'reflexion', management: 'loupe', solidite: 'loupe', histo: 'reflexion', devine: 'reflexion', pourquoi: 'reflexion', fosse: 'loupe', valo: 'fusee', catalyseur: 'fusee',
   risque: 'triste', technique: 'loupe', score: 'loupe', opportunite: 'fusee', a_surveiller: 'reflexion', piege: 'triste', chatgpt: 'reflexion', match: 'fusee' };
 const wolf = (slot, cls, alt) => `<img src="data/live/loups/${slot}.png" onerror="this.onerror=null;this.src='${LOUP[LOUP_SLOTS[slot] || 'loupe']}'" alt="${esc(alt || 'Le loup')}"${cls ? ` class="${cls}"` : ''}>`;
 const VERDICTS = { opportunite: ['Opportunité', '#4FD1A5', 'fusee'], a_surveiller: ['À surveiller', '#F2C43D', 'reflexion'], piege: ['Piège', '#E5636B', 'triste'] };
 // L'écran « Ce qu'elle fait » (id 'metier', 2026-11-22) se glisse après le pari d'entrée : on vote à l'instinct, PUIS on découvre
 // le métier en images. Les autres étapes gardent leur numéro (le prompt ChatGPT s'y réfère : a_dire, extraits).
 const STEPS = [
-  [1, "Le pari d'entrée"], ['metier', "Ce qu'elle fait"], [2, 'Devine le chiffre'], [3, "Pourquoi c'est bas ?"], [4, 'Le fossé'], [5, 'Combien elle vaut, en gros'],
+  ['branches', 'Le grand secteur'], ['secteur', 'Le secteur'], ['chaine', 'La chaîne de valeur'], [1, "Le pari d'entrée"], ['metier', "Ce qu'elle fait"], ['produits', "Ce qu'elle vend"], ['process', "Comment c'est fabriqué"], ['acquisitions', 'Ses acquisitions'], ['management', 'Qui la dirige, qui la possède'], ['solidite', 'Rentable et solide ?'], ['histo', 'Ses chiffres dans le temps'], [2, 'Devine le chiffre'], [3, "Pourquoi c'est bas ?"], [4, 'Le fossé'], [5, 'Combien elle vaut, en gros'],
   [6, 'Ce qui peut la faire remonter'], [7, 'Le risque n°1'], [8, 'Quand entrer ?'], [9, 'Wolf Score'], [10, 'Le verdict']
 ];
 // Grille du Wolf Score : skill wolf-analyse (étape 6), mêmes critères, mêmes points.
@@ -57,6 +57,20 @@ const WS = [
   { id: 'management_et_capital', nom: 'Management et capital', lines: [['Allocation du capital', 5], ['Rendement des investissements et acquisitions', 4], ['Discipline financière', 3], ['Alignement avec les actionnaires', 3], ['Gouvernance et transparence', 3], ['Vision stratégique', 2]] },
   { id: 'croissance_future', nom: 'Croissance future', lines: [['Marché adressable', 3], ['Réinvestissement rentable possible', 3], ['Tendances structurelles', 2], ['Durabilité du modèle', 2]] }
 ];
+// Grands secteurs FIXES (validés par l'utilisateur le 2026-11-22) : écran « Le grand secteur » du live. Ils passent avant le
+// « secteur_parent » proposé par ChatGPT. « cle » = mots qui rangent l'industrie / la niche de la saison dans la branche.
+const GRANDS_SECTEURS = [
+  { nom: 'Chimie', cle: /chimi|chemical|engrais|fertili|potass|phosphat|azot|gaz industriel|peinture|revetement|coating|arome|parfum|lithium|petrochim/,
+    branches: [
+      { branche: 'Chimie de base (pétrochimie)', ce_qu_elle_fait: 'Grands volumes à partir du pétrole et du gaz : éthylène, plastiques de base, soude.', exemples_entreprises: ['BASF', 'Dow', 'LyondellBasell'], cle: /petrochim|chimie de base|commodit|diversifi|ethylene|plastique|polyethyl/ },
+      { branche: 'Chimie de spécialités', ce_qu_elle_fait: 'Petites quantités à forte valeur : additifs, adhésifs, polymères techniques.', exemples_entreprises: ['Arkema', 'Croda', 'Evonik'], cle: /specialit|additif|adhesi|polymere/ },
+      { branche: 'Gaz industriels', ce_qu_elle_fait: 'Oxygène, azote, hydrogène livrés aux usines et aux hôpitaux.', exemples_entreprises: ['Air Liquide', 'Linde'], cle: /gaz industriel|industrial gas|hydrogene|oxygene/ },
+      { branche: 'Chimie agricole', ce_qu_elle_fait: 'Engrais (azote, potasse, phosphates) et produits phytosanitaires.', exemples_entreprises: ['Nutrien', 'Yara', 'Mosaic', 'Corteva'], cle: /agricol|engrais|fertili|potass|phosphat|azot|phyto|pesticid|culture/ },
+      { branche: 'Peintures et revêtements', ce_qu_elle_fait: "Peintures pour le bâtiment, l'automobile et l'industrie.", exemples_entreprises: ['Sherwin-Williams', 'Akzo Nobel', 'PPG'], cle: /peinture|revetement|coating|paint/ },
+      { branche: 'Arômes, parfums, ingrédients', ce_qu_elle_fait: 'Goûts, odeurs et ingrédients pour l’alimentation et la cosmétique.', exemples_entreprises: ['Givaudan', 'Symrise', 'DSM-Firmenich'], cle: /arome|parfum|ingredient|flavor|fragrance/ },
+      { branche: 'Chimie minérale et métaux de batterie', ce_qu_elle_fait: 'Lithium, brome, sel, carbonates.', exemples_entreprises: ['Albemarle', 'SQM', 'Solvay'], cle: /lithium|brome|mineral|batterie|carbonate|sel\b/ }
+    ] }
+];
 const RAISONS = { prix_matiere_premiere: 'Prix de la matière première', demande_chine: 'La Chine achète moins', resultats_rates: 'Résultats ratés', dette: 'Trop de dette', politique: 'Peur politique', acquisition: 'Grosse acquisition', secteur_oublie: 'Le secteur est oublié', probleme_production: 'Problème de production', taux: "Taux d'intérêt", concurrence: 'Concurrence', autre: 'Autre raison' };
 const FOSSES = { marque: 'Marque', couts_bas: 'Coûts plus bas', brevets: 'Brevets', reseau: 'Effet réseau', couts_de_changement: 'Coûts de changement', actifs_uniques: 'Actifs uniques', reglementation: 'Réglementation', aucun: 'Aucun fossé' };
 const TYPES_VALO = {
@@ -64,7 +78,7 @@ const TYPES_VALO = {
   investit_enormement: { nom: 'Investit énormément', meth: 'EBITDA moyen 5 ans × EV/EBITDA − dette', base: 'EBITDA moyen 5 ans par action', dette: true, mp: 4, mr: 6 },
   // Cyclique (2026-11-22, méthode de l'utilisateur) : FCF normalisé 7 ans ajusté au CA actuel, calculé sur TradingView
   // (VALO_MULTIPLES.cyclicFcf7, le même moteur que l'onglet Valorisation) ; dette nette TradingView déduite.
-  cyclique: { nom: 'Cyclique', meth: 'FCF normalisé 7 ans × multiple − dette', base: 'FCF normalisé 7 ans par action', dette: true, mp: 8, mr: 12, auto: true },
+  cyclique: { nom: 'Cyclique', meth: 'FCF normalisé 10 ans × multiple', base: 'FCF normalisé 10 ans par action', dette: false, mp: 8, mr: 12, auto: true },
   financiere: { nom: 'Banque, assurance, foncière', meth: 'Actif net par action × P/B', base: 'Actif net par action', dette: false, mp: 0.6, mr: 1 }
 };
 
@@ -147,6 +161,73 @@ async function tvData(sym){
   const r = await p; if (!r.snap && !r.weekly) delete TV[sym];
   return r;
 }
+/* ======================= CAPITALISATION EN EUROS (2026-11-23, demande de l'utilisateur) =======================
+   Toutes les entreprises du live (saison, candidates, puces des écrans d'ouverture, pari d'entrée, radar) affichent leur
+   capitalisation boursière CONVERTIE EN EUROS pour comparer des chiffres concrets. Source : scanner public TradingView,
+   `market_cap_basic` avec `price_conversion: {to_currency: 'eur'}` (TradingView fait la conversion au cours du jour).
+   Cache simple (localStorage wolfLiveCaps, 12 h) : ce n'est pas une donnée de l'utilisateur, rien à sauvegarder. */
+let CAPS = {}; try { CAPS = JSON.parse(localStorage.getItem('wolfLiveCaps') || '{}') || {}; } catch(e){ CAPS = {}; }
+const CAP_TTL = 12 * 3600e3, capQueue = new Set(); let capBusy = false, capTimer = null;
+function capOf(sym){
+  sym = String(sym || '').trim(); if (!/^[A-Z0-9_]+:[A-Z0-9._\-!]+$/i.test(sym)) return null;
+  const c = CAPS[sym]; if (!c || Date.now() - c.at > CAP_TTL){ capQueue.add(sym); clearTimeout(capTimer); capTimer = setTimeout(capResolve, 60); }
+  return c && isNum(c.v) ? c.v : null;
+}
+const capFmt = v => !isNum(v) ? '' : v >= 1e12 ? fr(v / 1e12, 2) + ' Md€ ×1000' : v >= 1e11 ? fr(Math.round(v / 1e9), 0) + ' Md€' : v >= 1e9 ? fr(v / 1e9, 1) + ' Md€' : fr(Math.round(v / 1e6), 0) + ' M€';
+const capTxt = sym => capFmt(capOf(sym));
+async function capResolve(){
+  if (capBusy || !capQueue.size) return; capBusy = true;
+  const syms = [...capQueue]; capQueue.clear(); let changed = false;
+  try {
+    const body = { symbols: { tickers: syms }, columns: ['market_cap_basic'], price_conversion: { to_currency: 'eur' } };
+    const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
+    if (r.ok){ const j = await r.json(), got = new Set();
+      (j.data || []).forEach(x => { got.add(x.s); CAPS[x.s] = { v: isNum(x.d[0]) ? x.d[0] : null, at: Date.now() }; changed = true; });
+      syms.forEach(sy => { if (!got.has(sy)){ CAPS[sy] = { v: null, at: Date.now() }; changed = true; } }); }
+  } catch(e){ /* scanner injoignable : on réessaiera au prochain affichage */ }
+  capBusy = false;
+  if (changed){ try { localStorage.setItem('wolfLiveCaps', JSON.stringify(CAPS)); } catch(e){}
+    if (ui.liveOpen) renderStage(); else render(); }
+  if (capQueue.size) setTimeout(capResolve, 60);
+}
+// Cours EN DIRECT (2026-11-23, demande de l'utilisateur : « les prix ont bougé, la page doit se mettre à jour ») : le premier
+// affichage prend le dernier relevé gardé (rapide), puis le cours est relu sur TradingView SANS cache, et toutes les minutes tant
+// qu'un écran à cours est affiché. La dernière clôture hebdo est remplacée par le cours du moment (graphiques et prix à jour).
+const LIVE_STEPS = [1, 5, 8, 10];
+async function tvLive(sym){
+  const r = await tvData(sym); if (!r) return r;
+  if (r.liveAt && Date.now() - r.liveAt < 55e3) return r;
+  try { const snap = typeof tvFetchSnapshot === 'function' ? await tvFetchSnapshot(sym, false) : null; if (snap && isNum(snap.close)){ r.snap = snap; r.liveAt = Date.now(); } } catch(e){ /* TradingView muet : on garde le dernier relevé */ }
+  const w = r.weekly, c = r.snap && r.snap.close;
+  if (w && w.closes && w.closes.length && isNum(c)){
+    const last = w.closes[w.closes.length - 1];
+    if (last > 0 && c / last > 0.5 && c / last < 2){
+      const today = new Date().toISOString().slice(0, 10), ld = new Date(w.dates[w.dates.length - 1] + 'T12:00:00');
+      const sameWeek = (Date.now() - ld.getTime()) < 6.5 * 864e5;
+      r.weekly = { dates: sameWeek ? w.dates.slice(0, -1).concat([today]) : w.dates.concat([today]), closes: (sameWeek ? w.closes.slice(0, -1) : w.closes).concat([c]), ccy: w.ccy };
+    }
+  }
+  return r;
+}
+let liveTick = null;
+function armLiveTick(){
+  clearInterval(liveTick);
+  liveTick = setInterval(async () => {
+    if (!ui.liveOpen || ui.match || !LIVE_STEPS.includes(ui.step)){ return; }
+    const it = D.items[ui.item]; if (!it || !it.sym) return;
+    const step = ui.step, tv = await tvLive(it.sym); const spx = step === 1 ? await spxWeekly() : null;
+    const st = $('lvStage'), b = st && st.querySelector('.lv-sbody');
+    if (!b || ui.step !== step || !ui.liveOpen || (document.activeElement && b.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName))) return;
+    b.innerHTML = stepHtml(it, tv, spx); fitIntro(); liveStamp(tv);
+    if ((step === 5 || step === 10) && tv){ const r = valoResult(it, tv); if (r && JSON.stringify(r) !== JSON.stringify(it.live.res)){ it.live.res = r; markDirty(); } }
+  }, 60e3);
+}
+function liveStamp(tv){
+  const st = $('lvStage'), h = st && st.querySelector('.lv-shead'); if (!h) return;
+  let e = h.querySelector('.lv-livestamp'); if (!e){ e = document.createElement('span'); e.className = 'lv-livestamp'; const g = h.querySelector('.lv-grow'); h.insertBefore(e, g ? g.nextSibling : null); }
+  const ok = tv && tv.liveAt; e.textContent = ok ? '● cours en direct · ' + new Date(tv.liveAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '○ dernier cours connu';
+  e.classList.toggle('on', !!ok);
+}
 function coursOf(tv){ const s = tv && tv.snap; if (s && isNum(s.close)) return s.close; const w = tv && tv.weekly; return w && w.closes.length ? w.closes[w.closes.length - 1] : null; }
 const ccySym = c => ({ EUR: '€', USD: '$', GBP: '£', GBX: 'p', CHF: 'CHF', SEK: 'kr', NOK: 'kr', DKK: 'kr', JPY: '¥', CAD: '$ CA' }[c] || c || '');
 function sliceYears(w, years){
@@ -173,6 +254,7 @@ function chartSvg(w, opts){
   const mm = opts.sma && opts.full ? (() => { const s = sma(opts.full.closes, 200), off = opts.full.closes.length - n; return s.slice(off); })() : null;
   const vals = c.slice(); if (reg) [-2, 2].forEach(k => { vals.push(reg.at(0) + k * reg.sd, reg.at(n - 1) + k * reg.sd); });
   (mm || []).forEach(v => v != null && vals.push(v)); (opts.lines || []).forEach(l => isNum(l.v) && vals.push(l.v));
+  const band = opts.band && [opts.band.pp, opts.band.pr, opts.band.po].every(isNum) ? opts.band : null;
   let lo = Math.min(...vals), hi = Math.max(...vals); if (lo === hi){ lo *= 0.9; hi *= 1.1; } const pad = (hi - lo) * 0.06; lo -= pad; hi += pad; if (lo < 0 && Math.min(...c) >= 0) lo = Math.max(lo, 0);
   const X = i => P.l + i / (n - 1) * (W - P.l - P.r), Yv = v => P.t + (1 - (v - lo) / (hi - lo)) * (H - P.t - P.b);
   let s = `<svg viewBox="0 0 ${W} ${H}" class="lv-chart" role="img" aria-label="${esc(opts.label || 'Cours de bourse')}">`;
@@ -184,6 +266,9 @@ function chartSvg(w, opts){
     [[-2, '#E5636B'], [-1, '#4A9FE0'], [0, '#E5636B'], [1, '#4A9FE0'], [2, '#E5636B']].forEach(([k, col]) => {
       s += `<line x1="${X(0)}" y1="${Yv(reg.at(0) + k * reg.sd)}" x2="${X(n - 1)}" y2="${Yv(reg.at(n - 1) + k * reg.sd)}" stroke="${col}" stroke-width="2" stroke-dasharray="7 6" opacity="${k ? 0.9 : 0.6}"/>`; });
   }
+  if (band){ const yT = Yv(Math.max(band.po, band.pp)), yB = Yv(Math.min(band.po, band.pp)), f = yB > yT ? ((Yv(band.pr) - yT) / (yB - yT) * 100).toFixed(1) : 50;
+    s += `<defs><linearGradient id="lvBand" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4FD1A5" stop-opacity=".32"/><stop offset="${f}%" stop-color="#F2C43D" stop-opacity=".26"/><stop offset="100%" stop-color="#E5636B" stop-opacity=".32"/></linearGradient></defs>`
+      + `<rect x="${P.l}" y="${yT}" width="${W - P.l - P.r}" height="${Math.max(0, yB - yT)}" fill="url(#lvBand)"/>`; }
   if (mm){ const pts = mm.map((v, i) => v == null ? null : X(i).toFixed(1) + ',' + Yv(v).toFixed(1)).filter(Boolean); if (pts.length > 1) s += `<polyline fill="none" stroke="#8B7FE8" stroke-width="3" points="${pts.join(' ')}"/>`; }
   (opts.lines || []).forEach(l => { if (!isNum(l.v)) return; const y = Yv(l.v); s += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="${l.color}" stroke-width="2.5" stroke-dasharray="${l.dash || '9 6'}"/><text x="${P.l + 6}" y="${y - 7}" class="lv-lab" fill="${l.color}">${esc(l.label)}</text>`; });
   s += `<polyline fill="none" stroke="#E9EBEE" stroke-width="3" stroke-linejoin="round" points="${c.map((v, i) => X(i).toFixed(1) + ',' + Yv(v).toFixed(1)).join(' ')}"/>`;
@@ -210,14 +295,14 @@ async function loadRadar(force){
   if (radarBusy) return radar; radarBusy = true; radarErr = null; render();
   try {
     const body = { filter: [{ left: 'market_cap_basic', operation: 'greater', right: 2e9 }, { left: 'type', operation: 'equal', right: 'stock' }, { left: 'is_primary', operation: 'equal', right: true }],
-      markets: MARKETS, columns: ['name', 'description', 'industry', 'sector', 'Perf.Y', 'Perf.3M', 'close', 'price_52_week_high', 'logoid', 'exchange', 'country'], range: [0, 6000] };
+      markets: MARKETS, columns: ['name', 'description', 'industry', 'sector', 'Perf.Y', 'Perf.3M', 'close', 'price_52_week_high', 'logoid', 'exchange', 'country', 'market_cap_basic'], range: [0, 6000], price_conversion: { to_currency: 'eur' } };
     const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error('scanner TradingView : HTTP ' + r.status);
     const j = await r.json(); const g = {};
-    (j.data || []).forEach(x => { const [name, desc, ind, sec, py, p3, close, h52, logoid, exch, country] = x.d;
+    (j.data || []).forEach(x => { const [name, desc, ind, sec, py, p3, close, h52, logoid, exch, country, cap] = x.d; if (isNum(cap)) CAPS[x.s] = { v: cap, at: Date.now() };
       if (!ind || !isNum(py) || !isNum(close) || !isNum(h52) || h52 <= 0) return;
       if (g[ind] && g[ind].cos.some(c => c.nom === (desc || name))) return;   // même société cotée deux fois (ex. Stellantis Paris + Milan)
-      (g[ind] = g[ind] || { ind, sec, cos: [] }).cos.push({ sym: (exch || x.s.split(':')[0]) + ':' + name, sx: x.s, nom: desc || name, py, p3, h52: (close / h52 - 1) * 100, logoid, country }); });
+      (g[ind] = g[ind] || { ind, sec, cos: [] }).cos.push({ sym: (exch || x.s.split(':')[0]) + ':' + name, sx: x.s, nom: desc || name, py, p3, h52: (close / h52 - 1) * 100, logoid, country, cap }); });
     const med = a => { const s = a.filter(isNum).sort((p, q) => p - q); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
     radar = Object.values(g).filter(x => x.cos.length >= 6).map(x => ({ ind: x.ind, sec: x.sec, n: x.cos.length, py: med(x.cos.map(c => c.py)), h52: med(x.cos.map(c => c.h52)), p3: med(x.cos.map(c => c.p3)), cos: x.cos.sort((p, q) => p.py - q.py) }))
       .sort((p, q) => p.py - q.py);
@@ -245,7 +330,7 @@ async function promptSaison(s){
   const date = new Date().toLocaleDateString('fr-FR');
   return p.split('[INDUSTRIE]').join(s.industrie || '(à choisir)').split('[DATE]').join(date)
     .replace('[CHIFFRES]', r ? `${sgn(r.py)} sur 1 an, ${sgn(r.p3)} sur 3 mois, ${sgn(r.h52)} sous le plus haut d'un an (${r.n} entreprises)` : '(non relevés : lance le Radar avant de copier)')
-    .replace('[LISTE]', r ? r.cos.slice(0, 15).map(c => `- ${c.nom} (${c.sym}) : ${sgn(c.py)} sur 1 an, ${sgn(c.p3)} sur 3 mois, ${sgn(c.h52)} sous son plus haut d'un an.`).join('\n') : '(liste non relevée : lance le Radar avant de copier)');
+    .replace('[LISTE]', r ? r.cos.slice(0, 40).map(c => `- ${c.nom} (${c.sym}) : ${sgn(c.py)} sur 1 an, ${sgn(c.p3)} sur 3 mois, ${sgn(c.h52)} sous son plus haut d'un an.`).join('\n') : '(liste non relevée : lance le Radar avant de copier)');
 }
 async function promptLive(it){ const s = saisonOf(it); return (await loadPrompts()).live.replace('[ENTREPRISE]', it.nom).replace('[SYMBOLE TRADINGVIEW]', it.sym || '?').replace('[NICHE]', (s && s.niche) || '?'); }
 
@@ -256,7 +341,7 @@ function parseDossier(txt){
   t = t.slice(a, b + 1).replace(/[“”]/g, '"');
   let d; try { d = JSON.parse(t); } catch(e){ throw new Error('Le bloc n’est pas un JSON valide (' + e.message + '). Redemande à ChatGPT « uniquement le bloc JSON ».'); }
   if (!d || !/^wolf-live\//.test(String(d.contrat || ''))) throw new Error('Ce n’est pas un dossier « wolf-live » (champ contrat).');
-  if (!['entreprise', 'saison', 'images'].includes(d.type)) throw new Error('Type inconnu : « ' + d.type + ' » (attendu : entreprise, saison ou images).');
+  if (!['entreprise', 'saison', 'images', 'process', 'complement'].includes(d.type)) throw new Error('Type inconnu : « ' + d.type + ' » (attendu : entreprise, saison, images, process ou complement).');
   return d;
 }
 // Contrôle à la réception : rien n'est refusé sauf le contrat ; tout ce qui manque est signalé « à vérifier ».
@@ -267,6 +352,8 @@ function checkDossier(d){
   if (/https?:\/\//.test(txt)) w.push('Le dossier contient des liens internet : vérifie-les avant de les ouvrir en live (ChatGPT en invente parfois).');
   if (d.type === 'saison'){ noSrc(d.pourquoi_boude, 'Pourquoi la niche est boudée'); if (!(d.candidates || []).length) w.push('Aucune candidate.'); return w; }
   if (d.type === 'images'){ if (!(d.images || []).length) w.push('Aucune image dans le paquet.'); return w; }
+  if (d.type === 'process'){ if (!(d.etapes || []).length) w.push('Aucune étape dans le procédé.'); return w; }
+  if (d.type === 'complement') return w;
   if (!(d.images || []).length) w.push('Aucun visuel : donne ce dossier à Claude (« complète les images du live ») avant le mardi.');
   if (!d.meta || !d.meta.entreprise) w.push('Nom de l’entreprise absent (meta.entreprise).');
   noSrc(d.etape2_devinettes, 'Devinettes'); noSrc(d.etape3_pourquoi_bas, 'Pourquoi c’est bas'); noSrc(d.etape4_fosse, 'Fossé');
@@ -292,15 +379,48 @@ function valoDefaults(it){
 function addImages(it, list){
   it.images = it.images || []; let n = 0;
   (list || []).forEach(x => { const f = x && String(x.f || x.fichier || '').replace(/^.*[?&]f=/, ''); if (!f || !/^[\w.-]+\.(png|jpe?g|webp|gif)$/i.test(f) || it.images.some(y => y.f === f)) return;
-    it.images.push({ id: uid('i'), f, quoi: x.quoi || x.legende || '', etape: x.etape === 'metier' || x.etape == null ? 'metier' : (num(x.etape) || 'metier'), credit: x.credit || '', page: x.page || x.source || '' }); n++; });
+    it.images.push({ id: uid('i'), f, quoi: x.quoi || x.legende || '', etape: ['metier', 'produits', 'process', 'acquisitions', 'management'].includes(x.etape) ? x.etape : x.etape == null ? 'metier' : (num(x.etape) || 'metier'), credit: x.credit || '', page: x.page || x.source || '' }); n++; });
   return n;
 }
 const imgsFor = (it, step) => (it.images || []).filter(x => String(x.etape) === String(step));
+// Procédé de fabrication : paquet de Claude (it.process), sinon bloc « etape_process » d'un dossier ChatGPT.
+const procOf = it => { const p = it.process || (it.dossier || {}).etape_process; if (!p) return null; const etapes = Array.isArray(p) ? p : (p.etapes || []); return Object.assign({}, Array.isArray(p) ? {} : p, { etapes }); };
 function importInto(d, target){
   if (d.type === 'saison'){
     const s = target && target.kind === 'saison' ? target : (() => { const id = uid('s'); const ns = { id, kind: 'saison', niche: d.secteur || 'Nouvelle saison', industrie: d.industrie_tradingview || '', createdAt: new Date().toISOString(), order: [], dossier: null }; D.items[id] = ns; return ns; })();
-    s.dossier = d; if (d.secteur) s.niche = d.secteur; if (d.industrie_tradingview && !s.industrie) s.industrie = d.industrie_tradingview; s.importedAt = new Date().toISOString();
+    s.dossier = Object.assign({}, s.dossier || {}, d); if (d.secteur) s.niche = d.secteur; if (d.industrie_tradingview && !s.industrie) s.industrie = d.industrie_tradingview; s.importedAt = new Date().toISOString();
     markDirty(); return s;
+  }
+  // Paquet PROCÉDÉ (Claude, 2026-11-22) : écran « Comment c'est fabriqué » de l'entreprise ouverte (ou retrouvée par son nom).
+  // L'ancien procédé est gardé dans it.oldProcess (rien n'est perdu).
+  if (d.type === 'process' || d.type === 'complement'){
+    let t = target && target.kind === 'entreprise' ? target : null;
+    if (!t && d.entreprise){ const k = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9+]+/g, ' ').trim();
+      t = Object.values(D.items).find(e => e.kind === 'entreprise' && !e.deleted && (d.sym && e.sym === d.sym || k(e.nom) === k(d.entreprise))) || null; }
+    if (!t) throw new Error('Ouvre d’abord l’entreprise (mode préparation) avant d’importer ce complément.');
+    // Paquet « complement » (skill prompt-live) : métiers chiffrés, produits, procédé. L'ancienne version de chaque partie est gardée dans t.old.
+    const keep = (k, v) => { if (t[k]) (t.old = t.old || []).push({ at: new Date().toISOString(), k, v: t[k] }); t[k] = v; };
+    // Une nouvelle version remplace les visuels de son écran : les anciens partent dans imagesTrash (gardés, comme « retirer »).
+    const retire = (etape, list) => { const fs = new Set((list || []).map(x => x && x.f).filter(Boolean)); const out = (t.images || []).filter(x => String(x.etape) === etape && !fs.has(x.f));
+      if (!out.length) return; t.imagesTrash = (t.imagesTrash || []).concat(out.map(x => Object.assign({ at: new Date().toISOString() }, x))); t.images = t.images.filter(x => !out.includes(x)); };
+    if (d.type === 'complement'){
+      const n0 = (t.images || []).length;
+      if (d.metier){ keep('metierPlus', d.metier); addImages(t, (d.metier.poles || []).filter(x => x.f).map(x => ({ f: x.f, quoi: x.nom, etape: 'metier', credit: x.credit, page: x.page }))); }
+      if (d.produits_a_dire) t.produitsNotes = d.produits_a_dire;
+      if (d.acquisitions){ retire('acquisitions', (d.acquisitions.items || [])); keep('acquisitions', d.acquisitions);
+        addImages(t, (d.acquisitions.items || []).filter(x => x.f).map(x => ({ f: x.f, quoi: x.nom, etape: 'acquisitions', credit: x.credit, page: x.page }))); }
+      if (d.management){ retire('management', (d.management.dirigeants || [])); keep('management', d.management);
+        addImages(t, (d.management.dirigeants || []).filter(x => x.f).map(x => ({ f: x.f, quoi: x.nom, etape: 'management', credit: x.credit, page: x.page }))); }
+      if (d.ratios_historiques) keep('ratiosHist', d.ratios_historiques);
+      if (Array.isArray(d.produits)){ retire('produits', d.produits); keep('produits', d.produits); addImages(t, d.produits.filter(x => x.f).map(x => ({ f: x.f, quoi: x.nom, etape: 'produits', credit: x.credit, page: x.page }))); }
+      if (d.process){ retire('process', (d.process.etapes || []).concat(d.process.encart ? [d.process.encart] : [])); d = Object.assign({ type: 'process' }, d.process); } else { markDirty(); t._lastImport = (t.images || []).length - n0; return t; }
+    }
+    if (t.process) (t.oldProcess = t.oldProcess || []).push({ at: new Date().toISOString(), process: t.process });
+    t.process = { titre: d.titre || '', sous_titre: d.sous_titre || '', etapes: (d.etapes || []).map(e => ({ titre: e.titre || '', texte: e.texte || '', f: String(e.f || '').replace(/^.*[?&]f=/, ''), credit: e.credit || '', page: e.page || '' })),
+      chiffre: d.chiffre || null, encart: d.encart || null, bulle: d.bulle || '', a_dire: d.a_dire || '', sources: d.sources || [] };
+    addImages(t, (d.etapes || []).filter(e => e.f).map(e => ({ f: e.f, quoi: e.titre, etape: 'process', credit: e.credit, page: e.page })));
+    if (d.encart && d.encart.f) addImages(t, [{ f: d.encart.f, quoi: d.encart.titre, etape: 'process', credit: d.encart.credit, page: d.encart.page }]);
+    markDirty(); t._lastImport = (d.etapes || []).length; return t;
   }
   // Paquet d'IMAGES (Claude) : ajouté à l'entreprise ouverte, rien n'est remplacé.
   if (d.type === 'images'){
@@ -308,6 +428,12 @@ function importInto(d, target){
     const n = addImages(t, d.images); markDirty(); t._lastImport = n; return t;
   }
   let it = target && target.kind === 'entreprise' ? target : null;
+  if (!it && d.meta){
+    const k = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\b(the|group|company|inc|ltd|ag|sa|se|nv|asa|plc|corp)\b/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
+    const sym = d.meta.symbole_tradingview, nm = k(d.meta.entreprise);
+    it = Object.values(D.items).find(e => e.kind === 'entreprise' && !e.deleted && sym && e.sym === sym)
+      || Object.values(D.items).find(e => e.kind === 'entreprise' && !e.deleted && nm && k(e.nom) === nm) || null;
+  }
   if (!it){ const s = ui.saison && D.items[ui.saison]; if (!s) throw new Error('Ouvre d’abord une saison (ou l’entreprise) avant d’importer ce dossier.'); it = newEntreprise(s.id, (d.meta && d.meta.entreprise) || 'Entreprise', (d.meta && d.meta.symbole_tradingview) || ''); }
   if (it.dossier) (it.oldDossiers = it.oldDossiers || []).push({ at: it.importedAt, dossier: it.dossier });
   it.dossier = d; it.importedAt = new Date().toISOString();
@@ -330,7 +456,7 @@ function render(){
   if (ui.liveOpen) renderStage();
 }
 function afterRender(){
-  if (ui.view === 'prep'){ const it = D.items[ui.item]; if (it && it.sym) tvData(it.sym).then(tv => { const el = $('lvPrepCours'); if (el){ const c = coursOf(tv); el.textContent = isNum(c) ? fr(c, 2) + ' ' + ccySym((tv.snap && tv.snap.currency) || (tv.weekly && tv.weekly.ccy)) : 'cours indisponible'; } }); }
+  if (ui.view === 'prep'){ const it = D.items[ui.item]; if (it && it.sym) tvLive(it.sym).then(tv => { const el = $('lvPrepCours'); if (el){ const c = coursOf(tv); el.textContent = isNum(c) ? fr(c, 2) + ' ' + ccySym((tv.snap && tv.snap.currency) || (tv.weekly && tv.weekly.ccy)) : 'cours indisponible'; } }); }
   if (ui.view === 'home') fillSuivi();
 }
 function toast(t){ let el = $('lvToast'); if (!el){ el = document.createElement('div'); el.id = 'lvToast'; el.className = 'lv-toast'; document.body.appendChild(el); } el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 2600); }
@@ -374,7 +500,7 @@ function radarHtml(){
   return `<table class="lv-table"><thead><tr><th>Industrie (nom TradingView)</th><th>Entreprises</th><th>1 an</th><th>Sous le plus haut 1 an</th><th>3 mois</th><th></th></tr></thead><tbody>
   ${radar.slice(0, 25).map(r => `<tr><td><b>${esc(r.ind)}</b><div class="lv-sub">${esc(r.sec || '')}</div></td><td>${r.n}</td><td class="${r.py < 0 ? 'neg' : 'pos'}">${sgn(r.py)}</td><td class="neg">${sgn(r.h52)}</td><td class="${r.p3 < 0 ? 'neg' : 'pos'}">${sgn(r.p3)}</td>
     <td class="lv-nowrap"><button class="lv-btn sm" data-lv="radar-open" data-ind="${esc(r.ind)}">${ui.radarOpen === r.ind ? 'Masquer' : 'Voir'}</button> <button class="lv-btn sm gold" data-lv="saison-from" data-ind="${esc(r.ind)}" ${serverOk ? '' : 'disabled'}>Créer une saison</button></td></tr>
-    ${ui.radarOpen === r.ind ? `<tr class="lv-sub-row"><td colspan="6"><div class="lv-chips">${r.cos.slice(0, 30).map(c => `<span class="lv-chip">${c.logoid ? `<img src="https://s3-symbol-logo.tradingview.com/${esc(c.logoid)}--big.svg" alt="">` : ''}${esc(c.nom)} <b class="${c.py < 0 ? 'neg' : 'pos'}">${sgn(c.py)}</b></span>`).join('')}</div></td></tr>` : ''}`).join('')}
+    ${ui.radarOpen === r.ind ? `<tr class="lv-sub-row"><td colspan="6"><div class="lv-chips">${r.cos.slice(0, 30).map(c => `<span class="lv-chip">${c.logoid ? `<img src="https://s3-symbol-logo.tradingview.com/${esc(c.logoid)}--big.svg" alt="">` : ''}${esc(c.nom)} <b class="${c.py < 0 ? 'neg' : 'pos'}">${sgn(c.py)}</b>${isNum(c.cap) ? ` <em class="lv-cap">${capFmt(c.cap)}</em>` : ''}</span>`).join('')}</div></td></tr>` : ''}`).join('')}
   </tbody></table><p class="lv-sub">Une industrie TradingView reste large : c'est le prompt SAISON qui la découpe en niches (compresseurs, vannes, chariots élévateurs…).</p>`;
 }
 function suiviRows(){
@@ -401,10 +527,12 @@ function viewSaison(){
   return `<div class="lv-actions"><button class="lv-btn" data-lv="home">← Mes saisons</button><span class="lv-grow"></span>
     <button class="lv-btn" data-lv="copy-saison">📋 Copier le prompt SAISON</button><button class="lv-btn" data-lv="import">📥 Importer le dossier de la saison</button>
     <button class="lv-btn gold" data-lv="match" ${ranked.length >= 2 ? '' : 'disabled title="Il faut au moins 2 entreprises passées au live"'}>🏆 Le match final</button></div>
-  <section class="lv-card"><div class="lv-row"><div><label class="lv-kicker">Industrie TradingView <input class="lv-ind-in" data-lvin="industrie" list="lvIndList" value="${esc(s.industrie || '')}" placeholder="choisis-la dans le Radar"></label><datalist id="lvIndList">${(radar || []).map(r => `<option value="${esc(r.ind)}">`).join('')}</datalist>
-    <input class="lv-title-in" data-lvin="niche" value="${esc(s.niche)}" aria-label="Nom de la niche"></div><span class="lv-grow"></span>
+  <section class="lv-card"><div class="lv-row"><div style="flex:1;min-width:0"><label class="lv-kicker">Industrie TradingView <input class="lv-ind-in" data-lvin="industrie" list="lvIndList" value="${esc(s.industrie || '')}" placeholder="choisis-la dans le Radar"></label><datalist id="lvIndList">${(radar || []).map(r => `<option value="${esc(r.ind)}">`).join('')}</datalist>
+    <input class="lv-title-in" data-lvin="niche" value="${esc(s.niche)}" aria-label="Nom de la niche" style="width:100%"></div>
     <button class="lv-btn danger sm" data-lv="trash" data-id="${s.id}">🗑 Mettre la saison à la corbeille</button></div>
-    ${d ? `<p class="lv-big">${esc(d.en_une_phrase || '')}</p>
+    ${d ? `<div class="lv-row" style="margin-top:14px"><h3 style="margin:0">🎬 Présentation du secteur (ouvre chaque live)</h3><span class="lv-grow"></span>${es.length ? `<button class="lv-btn gold" data-lv="go-live" data-id="${es[0].id}" data-step="branches">▶ Présenter en plein écran</button>` : ''}</div>
+      ${['branches', 'secteur', 'chaine'].map(k => `<div class="lv-card" style="margin-top:12px">${introHtml(k, s, null)}</div>`).join('')}
+      <p class="lv-big">${esc(d.en_une_phrase || '')}</p>
       <div class="lv-cols"><div><h4>Pourquoi elle est boudée</h4><ul class="lv-list">${(d.pourquoi_boude || []).map(f => `<li><b>${esc(f.fait)}</b> ${esc(f.chiffre || '')}<div class="lv-src">${esc(f.source || 'source ?')}</div></li>`).join('')}</ul></div>
       <div><h4>La chaîne de valeur</h4><ol class="lv-list">${(d.chaine_de_valeur || []).map(m => `<li><b>${esc(m.maillon)}</b> — ${esc(m.ce_qui_s_y_fait || '')}<div class="lv-src">${esc((m.exemples_entreprises || []).join(', '))}</div></li>`).join('')}</ol></div></div>
       ${checkDossier(d).length ? `<div class="lv-warn">${checkDossier(d).map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}`
@@ -412,12 +540,12 @@ function viewSaison(){
   </section>
   <section class="lv-card"><h3>Les entreprises de la saison</h3>
     ${es.length ? `<div class="lv-grid">${es.map((e, i) => { const sc = scoreOf(e), ok = !!e.dossier;
-      return `<div class="lv-co"><div class="lv-inl">${logo(e, 46)}<div><div class="lv-kicker">MARDI ${i + 1}</div><b>${esc(e.nom)}</b><div class="lv-sub">${esc(e.sym || 'symbole ?')}</div></div></div>
+      return `<div class="lv-co"><div class="lv-inl">${logo(e, 46)}<div><div class="lv-kicker">MARDI ${i + 1}</div><b>${esc(e.nom)}</b><div class="lv-sub">${esc(e.sym || 'symbole ?')}${capTxt(e.sym) ? ` · <b class="lv-capb">Capi. ${capTxt(e.sym)}</b>` : ''}</div></div></div>
       <div class="lv-sub">${ok ? '✓ Dossier importé' : '✗ Pas de dossier'} · ${sc.done ? 'Wolf Score ' + fr(sc.tot, 1) + ' / 100' : 'pas encore au live'}</div>
       <div class="lv-row"><button class="lv-btn sm" data-lv="open-prep" data-id="${e.id}">Préparer</button><button class="lv-btn sm gold" data-lv="go-live" data-id="${e.id}">▶ Mode live</button>
       <button class="lv-btn sm" data-lv="move" data-id="${e.id}" data-d="-1" aria-label="Avancer d'un mardi" ${i ? '' : 'disabled'}>↑</button><button class="lv-btn sm" data-lv="move" data-id="${e.id}" data-d="1" aria-label="Reculer d'un mardi" ${i < es.length - 1 ? '' : 'disabled'}>↓</button></div></div>`; }).join('')}</div>` : '<p class="lv-sub">Aucune entreprise : ajoute-les depuis les candidates du dossier ou par la recherche.</p>'}
     ${d && (d.candidates || []).length ? `<h4>Candidates proposées par ChatGPT</h4><div class="lv-chips">${d.candidates.map((c, i) => { const has = es.some(e => e.sym && e.sym === c.symbole_tradingview || e.nom === c.nom);
-      return `<button class="lv-chip big ${has ? 'on' : ''}" data-lv="add-cand" data-i="${i}" ${has || !serverOk ? 'disabled' : ''}><b>${esc(c.nom)}</b> <span>${esc(c.symbole_tradingview || '')}${c.eligible_pea === true ? ' · PEA' : c.eligible_pea === false ? ' · hors PEA' : ''}</span><em>${esc(c.pourquoi_elle_est_basse || '')}</em></button>`; }).join('')}</div>` : ''}
+      return `<button class="lv-chip big ${has ? 'on' : ''}" data-lv="add-cand" data-i="${i}" ${has || !serverOk ? 'disabled' : ''}><b>${esc(c.nom)}</b> <span>${esc(c.symbole_tradingview || '')}${c.eligible_pea === true ? ' · PEA' : c.eligible_pea === false ? ' · hors PEA' : ''}${capTxt(c.symbole_tradingview) ? ' · Capi. ' + capTxt(c.symbole_tradingview) : ''}</span><em>${esc(c.pourquoi_elle_est_basse || '')}</em></button>`; }).join('')}</div>` : ''}
     <div class="lv-search"><input id="lvSearch" placeholder="Ajouter une entreprise : tape son nom (recherche TradingView)" aria-label="Rechercher une entreprise" ${serverOk ? '' : 'disabled'}><div id="lvSugg" class="lv-sugg"></div></div>
   </section>`;
 }
@@ -426,7 +554,7 @@ function viewSaison(){
 function stepReady(it, n){
   const d = it.dossier || {};
   const has = { 1: !!(d.etape1_metier && d.etape1_metier.une_phrase), 2: (d.etape2_devinettes || []).length > 0, 3: (d.etape3_pourquoi_bas || []).length > 0, 4: (d.etape4_fosse || []).length > 0,
-    metier: imgsFor(it, 'metier').length > 0, 5: TYPES_VALO[valoDefaults(it).type].auto ? !!it.sym : isNum((it.prep || {}).base), 6: (d.etape6_catalyseurs || []).length > 0, 7: (d.etape7_risques || []).length > 0, 8: !!it.sym, 9: Object.keys(d.etape9_wolf_score || {}).length > 0, 10: !!d.verdict_chatgpt }[n];
+    metier: imgsFor(it, 'metier').length > 0 || !!it.metierPlus, produits: (it.produits || []).length > 0, acquisitions: !!(it.acquisitions || (d.acquisitions && (d.acquisitions.operations || []).length)), process: !!(procOf(it) && procOf(it).etapes.length), 5: TYPES_VALO[valoDefaults(it).type].auto ? !!it.sym : isNum((it.prep || {}).base), 6: (d.etape6_catalyseurs || []).length > 0, 7: (d.etape7_risques || []).length > 0, 8: !!it.sym, 9: Object.keys(d.etape9_wolf_score || {}).length > 0, 10: !!d.verdict_chatgpt }[n];
   return has;
 }
 function viewPrep(){
@@ -439,7 +567,7 @@ function viewPrep(){
   <section class="lv-card lv-head"><div class="lv-inl">${logo(it, 64)}<div><div class="lv-kicker">MODE PRÉPARATION · PAS PARTAGÉ À L'ÉCRAN</div><input class="lv-title-in" data-lvin="nom" value="${esc(it.nom)}" aria-label="Nom de l'entreprise"></div></div>
     <label class="lv-field">Symbole TradingView<input data-lvin="sym" value="${esc(it.sym)}" placeholder="PLACE:CODE"></label>
     <div class="lv-field">Cours du jour<b id="lvPrepCours">…</b></div>
-    <div class="lv-prog"><div class="lv-sub">${ready} étapes prêtes sur 10${d ? ' · dossier importé le ' + esc(String(it.importedAt || '').slice(0, 10)) : ' · aucun dossier'}</div><div class="lv-bar"><i style="width:${ready * 10}%"></i></div></div>
+    <div class="lv-prog"><div class="lv-sub">${ready} étapes prêtes sur ${STEPS.length}${d ? ' · dossier importé le ' + esc(String(it.importedAt || '').slice(0, 10)) : ' · aucun dossier'}</div><div class="lv-bar"><i style="width:${Math.round(ready / STEPS.length * 100)}%"></i></div></div>
     <button class="lv-btn danger sm" data-lv="trash" data-id="${it.id}">🗑</button></section>
   ${w.length ? `<div class="lv-warn"><b>À vérifier avant le live :</b><br>${w.map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}
   <section class="lv-card"><div class="lv-row"><h3>🖼 Les visuels (${(it.images || []).length})</h3><span class="lv-sub">Ce qu'elle fabrique, ses usines, ses clients. Rangés sur ton ordinateur, jamais supprimés. Tu peux aussi coller une image (Ctrl+V).</span><span class="lv-grow"></span>
@@ -474,12 +602,12 @@ function viewPrep(){
 
 /* ======================= MODE LIVE (scène 1600 × 900) ======================= */
 function openLive(id, step){
-  ui.item = id; ui.step = stepIdx(step) >= 0 ? step : 1; ui.liveOpen = true; ui.match = false; ui.lb = null;
+  ui.item = id; ui.step = stepIdx(step) >= 0 ? step : STEPS[0][0]; ui.liveOpen = true; ui.match = false; ui.lb = null;
   let st = $('lvStageWrap'); if (!st){ st = document.createElement('div'); st.id = 'lvStageWrap'; st.className = 'lv-stage-wrap'; st.innerHTML = '<div id="lvStage" class="lv-stage"></div>'; document.body.appendChild(st); }
   renderStage(); fitStage();
 }
 function openMatch(){ ui.liveOpen = true; ui.match = true; let st = $('lvStageWrap'); if (!st){ st = document.createElement('div'); st.id = 'lvStageWrap'; st.className = 'lv-stage-wrap'; st.innerHTML = '<div id="lvStage" class="lv-stage"></div>'; document.body.appendChild(st); } renderStage(); fitStage(); }
-function closeLive(){ ui.liveOpen = false; const st = $('lvStageWrap'); if (st) st.remove(); render(); }
+function closeLive(){ clearInterval(liveTick); ui.liveOpen = false; const st = $('lvStageWrap'); if (st) st.remove(); render(); }
 function fitStage(){ const st = $('lvStage'); if (!st) return; const k = Math.min(window.innerWidth / 1600, window.innerHeight / 900); st.style.transform = `translate(-50%,-50%) scale(${k})`; }
 window.addEventListener('resize', fitStage);
 let stageSeq = 0;
@@ -490,13 +618,21 @@ async function renderStage(){
   it.live = Object.assign(newLive(), it.live || {});
   const seq = ++stageSeq;
   st.innerHTML = stageHead(it) + `<div class="lv-sbody">${stepHtml(it, null, null)}</div>` + stageFoot(it) + lightboxHtml(it);
+  fitIntro();
   updatePrompteur();
-  if ([1, 5, 8, 10].includes(ui.step) && it.sym){
+  if ((ui.step === 'solidite' || ui.step === 'histo') && it.sym && window.SOLIDITE && !window.SOLIDITE.peek(it.sym)){
+    const step = ui.step; await window.SOLIDITE.get(it.sym); if (seq !== stageSeq || !ui.liveOpen || ui.step !== step) return;
+    const b = st.querySelector('.lv-sbody'); if (b){ b.innerHTML = stepHtml(it, null, null); fitIntro(); }
+  }
+  if (LIVE_STEPS.includes(ui.step) && it.sym){
     const [tv, spx] = await Promise.all([tvData(it.sym), ui.step === 1 ? spxWeekly() : Promise.resolve(null)]);
     if (seq !== stageSeq || !ui.liveOpen) return;
     if (tv && tv.snap && tv.snap.logoid && !it.logoid){ it.logoid = tv.snap.logoid; markDirty(); }
-    const b = st.querySelector('.lv-sbody'); if (b) b.innerHTML = stepHtml(it, tv, spx);
-    if ((ui.step === 5 || ui.step === 10) && tv){ const r = valoResult(it, tv); if (r && JSON.stringify(r) !== JSON.stringify(it.live.res)){ it.live.res = r; markDirty(); } }
+    const paint = t => { const b = st.querySelector('.lv-sbody'); if (b){ b.innerHTML = stepHtml(it, t, spx); fitIntro(); } liveStamp(t);
+      if ((ui.step === 5 || ui.step === 10) && t){ const r = valoResult(it, t); if (r && JSON.stringify(r) !== JSON.stringify(it.live.res)){ it.live.res = r; markDirty(); } } };
+    paint(tv);
+    const tl = await tvLive(it.sym); if (seq !== stageSeq || !ui.liveOpen) return; paint(tl);
+    armLiveTick();
   }
 }
 function stageHead(it){
@@ -505,7 +641,7 @@ function stageHead(it){
     <span class="lv-dots">${STEPS.map(([n, t], i) => `<button class="${i <= stepIdx(ui.step) ? 'on' : ''}" data-lv="step" data-step="${n}" title="${esc(t)}" aria-label="Étape ${i + 1} : ${esc(t)}">${n === 10 ? '★' : i + 1}</button>`).join('')}</span></div>`;
 }
 function stageFoot(it){ const k = stepIdx(ui.step), nv = it ? imgsFor(it, ui.step).length : 0;
-  return `<div class="lv-sfoot"><button class="lv-btn sm" data-lv="live-close">✕ Quitter (Échap)</button><button class="lv-btn sm" data-lv="prompteur">🗒 Prompteur</button>${nv && ui.step !== 'metier' ? `<button class="lv-btn sm gold" data-lv="lb-open" data-i="0">🖼 Visuels (${nv})</button>` : ''}<span class="lv-grow"></span>
+  return `<div class="lv-sfoot"><button class="lv-btn sm" data-lv="live-close">✕ Quitter (Échap)</button><button class="lv-btn sm" data-lv="prompteur">🗒 Prompteur</button>${nv && !['metier', 'produits', 'process', 'acquisitions', 'management'].includes(ui.step) ? `<button class="lv-btn sm gold" data-lv="lb-open" data-i="0">🖼 Visuels (${nv})</button>` : ''}<span class="lv-grow"></span>
   <button class="lv-btn" data-lv="prev" ${k > 0 ? '' : 'disabled'}>←</button><button class="lv-btn gold" data-lv="next" ${k < STEPS.length - 1 ? '' : 'disabled'}>Suivant →</button></div>`; }
 // Visionneuse : une image en grand par-dessus la scène (← → pour passer, Échap ou clic pour fermer).
 function lightboxHtml(it){
@@ -517,8 +653,193 @@ const title = (t, sub) => `<div class="lv-stitle"><h1>${esc(t)}</h1>${sub ? `<p>
 const bubble = (slot, txt) => `<div class="lv-wolf">${wolf(slot)}<div class="lv-bubble">${esc(txt)}</div></div>`;
 function extraitBtn(it, n){ const xs = (it.extraits || []).filter(x => num(x.step) === n && x.url); return xs.map(x => `<button class="lv-btn" data-lv="play" data-id="${x.id}">▶ ${esc(x.quoi || 'Extrait')}${x.from ? ' · ' + esc(x.from) : ''}</button>`).join(''); }
 const tile = (lab, val, cls) => `<div class="lv-tile"><span>${esc(lab)}</span><b class="${cls || ''}">${val}</b></div>`;
+// Logos des entreprises citées dans les écrans d'ouverture : recherche TradingView par le NOM (serveur local), mémorisée
+// dans localStorage (simple cache, refait si vidé). Les entreprises de la saison donnent leur logo directement.
+let coLogos = {}; try { coLogos = JSON.parse(localStorage.getItem('wolfLiveCoLogos') || '{}') || {}; } catch(e){ coLogos = {}; }
+const coKey = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9+]+/g, ' ').trim();
+let coSyms = {}; try { coSyms = JSON.parse(localStorage.getItem('wolfLiveCoSyms') || '{}') || {}; } catch(e){ coSyms = {}; }
+let coBusy = false; const coQueue = new Set();
+function coChip(name, on){
+  const id = coLogos[coKey(name)];
+  const img = id ? `<img src="https://s3-symbol-logo.tradingview.com/${esc(id)}--big.svg" alt="">` : `<i>${esc(String(name || '?').trim().charAt(0).toUpperCase())}</i>`;
+  if (id === undefined || coSyms[coKey(name)] === undefined) coQueue.add(String(name || '').trim());
+  const cap = capTxt(coSyms[coKey(name)]);
+  return `<span class="lv-cc ${on ? 'on' : ''}">${img}<b>${esc(name)}</b>${cap ? `<em class="lv-cap">${cap}</em>` : ''}</span>`;
+}
+async function coResolve(){
+  if (coBusy || !coQueue.size || !serverOk) return; coBusy = true; let changed = false;
+  for (const name of [...coQueue]){ coQueue.delete(name); const k = coKey(name); if (!k || (coLogos[k] !== undefined && coSyms[k] !== undefined)) continue;
+    try { const rs = await tvSearch(name); const h = rs.find(r => r.logoid && r.type === 'stock') || rs.find(r => r.logoid && r.type === 'dr') || rs.find(r => r.logoid);
+      if (coLogos[k] === undefined || !coLogos[k]) coLogos[k] = h ? h.logoid : ''; coSyms[k] = h && h.symbol ? h.symbol : ''; changed = true; }
+    catch(e){ /* serveur injoignable : on réessaiera au prochain affichage */ } }
+  coBusy = false;
+  if (changed){ try { localStorage.setItem('wolfLiveCoLogos', JSON.stringify(coLogos)); localStorage.setItem('wolfLiveCoSyms', JSON.stringify(coSyms)); } catch(e){}
+    if (ui.liveOpen) renderStage(); else if (ui.view === 'saison') render(); }
+}
+// Écran d'ouverture trop haut pour la scène 1600 × 900 : on le réduit (zoom) jusqu'à ce qu'il tienne, jamais de défilement.
+function fitIntro(){
+  const st = $('lvStage'), b = st && st.querySelector('.lv-sbody'), f = b && b.querySelector('.lv-fit'); if (!f) return;
+  f.style.zoom = 1; for (let i = 0; i < 4; i++){ if (b.scrollHeight <= b.clientHeight + 1) break; const z = parseFloat(f.style.zoom) * b.clientHeight / b.scrollHeight; f.style.zoom = Math.max(0.45, z * 0.99); }
+}
+// Les 3 écrans d'ouverture (grand secteur, niches, chaîne de valeur) : dans le live ET en tête de la page de la saison.
+function introHtml(n, s, it){
+  // Ouverture du live (avant toute analyse) : l'industrie découpée en niches (dossier SAISON), puis la chaîne de valeur.
+  const sd = (s && s.dossier) || {};
+  const nk = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\b(the|group|groupe|company|international|inc|ltd|ag|sa|se|nv|asa|plc|corp|corporation|holdings?)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const me = nk(it ? it.nom : ''), isMe = x => { const k = nk(x); return !!k && !!me && (k === me || k.includes(me) || me.includes(k)); };
+  (s ? entreprisesOf(s) : []).forEach(e => { if (e.logoid && coLogos[coKey(e.nom)] === undefined) coLogos[coKey(e.nom)] = e.logoid; if (e.sym) coSyms[coKey(e.nom)] = e.sym; });
+  const pills = xs => `<div class="lv-cos">${(xs || []).map(e => coChip(e, isMe(e))).join('')}</div>`;
+  setTimeout(coResolve, 0);
+  if (!s || !s.dossier) return title(n === 'secteur' ? 'LE SECTEUR' : 'LA CHAÎNE DE VALEUR', (s && s.niche) || '') + `<div class="lv-nochart">Importe d'abord le dossier SAISON de ChatGPT dans la saison.</div>`;
+  if (n === 'branches'){
+    const plain = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const ctx = plain([sd.industrie_tradingview, s.industrie, sd.secteur, s.niche].join(' ')), fixed = GRANDS_SECTEURS.find(g => g.cle.test(ctx));
+    let sp = sd.secteur_parent || {}, bs = sp.branches || [], cur = nk(sp.branche_de_la_saison);
+    if (fixed){ const hit = fixed.branches.find(b => b.cle.test(ctx)); sp = { nom: fixed.nom, branche_de_la_saison: hit ? hit.branche : '' }; bs = fixed.branches; cur = nk(sp.branche_de_la_saison); }
+    if (!bs.length) return title('LE GRAND SECTEUR', '') + `<div class="lv-nochart">Le dossier SAISON n'a pas encore les branches du grand secteur (champ « secteur_parent »). Importe le complément ChatGPT dans la saison.</div>`;
+    return title(String(sp.nom || 'LE GRAND SECTEUR').toUpperCase(), `Il n'y a pas UNE ${String(sp.nom || 'industrie').toLowerCase()}, mais ${bs.length} branches. On va dans : ${sp.branche_de_la_saison || '?'}.`)
+      + `<div class="lv-fit lv-intro-grid" style="grid-template-columns:repeat(${Math.min(bs.length, 4) || 1},1fr)">${bs.map(x => { const on = !!cur && nk(x.branche) === cur;
+        return `<div class="lv-panel" style="${on ? 'border:2px solid #F2C43D;box-shadow:0 0 24px rgba(242,196,61,.25)' : ''}"><div class="lv-kicker ${on ? 'gold' : ''}">${on ? '★ ON VA ICI' : 'BRANCHE'}</div>
+          <h2 class="lv-anton" style="font-size:26px;line-height:1.05">${esc(String(x.branche || '').toUpperCase())}</h2><p class="lv-intro-p">${esc(x.ce_qu_elle_fait || '')}</p>${pills(x.exemples_entreprises)}</div>`; }).join('')}</div>`;
+  }
+  if (n === 'secteur'){
+    const ns = sd.niches_etudiees || [], chosen = nk(sd.secteur);
+    return title(String(sd.industrie_tradingview || s.industrie || 'LE SECTEUR').toUpperCase(), `Il n'y a pas UN secteur, mais ${ns.length} métiers différents. Cette saison : ${sd.secteur || s.niche}.`)
+      + `<div class="lv-fit lv-intro-grid" style="grid-template-columns:repeat(${Math.min(ns.length, 3) || 1},1fr)">${ns.map(x => { const on = nk(x.niche) === chosen;
+        return `<div class="lv-panel" style="${on ? 'border:2px solid #F2C43D;box-shadow:0 0 24px rgba(242,196,61,.25)' : ''}"><div class="lv-kicker ${on ? 'gold' : ''}">${on ? '★ CETTE SAISON' : x.boudee ? 'BOUDÉE' : 'PAS BOUDÉE'}</div>
+          <h2 class="lv-anton" style="font-size:26px;line-height:1.05">${esc(String(x.niche || '').toUpperCase())}</h2><p class="lv-intro-p">${esc(x.ce_qu_elle_fait || '')}</p>${pills(x.entreprises)}
+          </div>`; }).join('')}</div>`;
+  }
+  const ch = sd.chaine_de_valeur || [];
+  return title('LA CHAÎNE DE VALEUR', (sd.secteur || s.niche || '') + (sd.en_une_phrase ? ' — ' + sd.en_une_phrase : ''))
+    + `<div class="lv-fit"><div style="display:flex;gap:10px;align-items:stretch">${ch.map((m, i) => { const here = (m.exemples_entreprises || []).some(isMe);
+      return `${i ? '<div style="align-self:center;font-size:34px;color:#8B93A0">→</div>' : ''}<div class="lv-panel" style="flex:1;min-width:0;${here ? 'border:2px solid #F2C43D;box-shadow:0 0 24px rgba(242,196,61,.25)' : ''}">
+        <div class="lv-kicker ${here ? 'gold' : ''}">MAILLON ${i + 1}</div><h2 class="lv-anton" style="font-size:26px;line-height:1.05">${esc(String(m.maillon || '').toUpperCase())}</h2>
+        <p class="lv-intro-p">${esc(m.ce_qui_s_y_fait || '')}</p>${pills(m.exemples_entreprises)}
+        ${here && it ? `<p class="lv-sub gold" style="margin-top:10px"><b>${esc(it.nom)} est ici</b></p>` : ''}</div>`; }).join('')}</div>`
+    + `<div class="lv-panel" style="margin-top:14px"><div class="lv-kicker gold">POURQUOI PERSONNE N'EN VEUT</div><ul class="lv-list">${(sd.pourquoi_boude || []).map(f => `<li><b>${esc(f.fait)}</b> ${esc(f.chiffre || '')} <span class="lv-src">${esc(f.source || '')}</span></li>`).join('')}</ul></div></div>`;
+}
+// Écrans « Rentable et solide ? » et « Ses chiffres dans le temps » (2026-11-23, demande de l'utilisateur) : chiffres
+// TradingView EN DIRECT (js/solidite.js, scanner public), rien à préparer. Historique : CA, actions en circulation (résultat ÷ BPA),
+// dividende et payout (dividende ÷ BPA), marge nette et rotation des actifs déduites des séries annuelles.
+// Panneau « L'évolution » de l'écran solidité (2026-11-23) : une série au choix. Séries déduites de TradingView (marges, rotation)
+// + séries relevées par Claude dans les rapports annuels (paquet « complement », clé ratios_historiques : ratio de fonds propres,
+// dette / fonds propres, ROCE…), car TradingView ne publie pas l'historique du quick ratio, de la dette ni des fonds propres.
+function solHist(it, r, rows){
+  const S = window.SOLIDITE, Y = rows.map(x => x.annee), RH = it.ratiosHist || null;
+  const opts = [];
+  ((RH && RH.series) || []).forEach(x => { if ((x.vals || []).some(isNum)) opts.push({ k: 'p:' + x.k, l: x.l, u: x.u || '', Y: RH.annees || [], vals: x.vals, src: RH.source || 'rapports annuels', help: x.help || '' }); });
+  [['mNet', 'Marge nette', '%'], ['mEbitda', 'Marge EBITDA', '%'], ['mBrute', 'Marge brute', '%'], ['rot', 'Rotation des actifs', '×']].forEach(([k, l, u]) => {
+    const v = rows.map(x => x[k]); if (v.some(isNum)) opts.push({ k, l, u, Y, vals: v, src: 'TradingView (séries annuelles)' }); });
+  if (!opts.length) return `<div class="lv-nochart">Pas d’historique disponible.</div>`;
+  const cur = opts.find(o => o.k === ui.solk) || opts[0];
+  const f = v => cur.u === '%' ? fr(v, 1) + ' %' : cur.u === '×' ? fr(v, 2) + ' ×' : cur.u ? fr(v, Math.abs(v) >= 100 ? 0 : 1) + ' ' + cur.u : fr(v, 2);
+  return `<div class="lv-sol-pills">${opts.map(o => `<button class="lv-seg ${o === cur ? 'on' : ''}" data-lv="solk" data-k="${esc(o.k)}">${esc(o.l)}</button>`).join('')}</div>
+    ${S.barsSvg(cur.Y, cur.vals, { h: 300, w: 520, kind: cur.u === '%' || cur.u === 'M€' ? 'bars' : 'line', color: cur.u === '%' || cur.u === 'M€' ? '#F2C43D' : '#4A9FE0', fmt: f })}
+    <p class="lv-sub">${cur.help ? esc(cur.help) + ' · ' : ''}<i>Source : ${esc(cur.src)}</i></p>`;
+}
+// Écran « Qui la dirige, qui la possède » (2026-11-23, demande de l'utilisateur) : le management (photos officielles, parcours,
+// achats d'actions déclarés) et la répartition du capital. Données = it.management, paquet « complement » du skill prompt-live.
+function donutSvg(parts, size){
+  const COL = ['#F2C43D', '#4A9FE0', '#4FD1A5', '#E5636B', '#8B7FE8', '#C9CED6'], R = size / 2 - 18, C = 2 * Math.PI * R, tot = parts.reduce((a, x) => a + (num(x.part) || 0), 0) || 1;
+  let off = 0;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><g transform="rotate(-90 ${size / 2} ${size / 2})">${parts.map((x, i) => { const L = (num(x.part) || 0) / tot * C;
+    const c = `<circle cx="${size / 2}" cy="${size / 2}" r="${R}" fill="none" stroke="${COL[i % COL.length]}" stroke-width="30" stroke-dasharray="${Math.max(0, L - 3)} ${C}" stroke-dashoffset="${-off}"/>`; off += L; return c; }).join('')}</g></svg>`;
+}
+function mgmtHtml(it){
+  const M = it.management;
+  if (!M) return title('QUI LA DIRIGE, QUI LA POSSÈDE', '') + `<div class="lv-nochart">Pas encore recherché. Avant le live : donne le dossier ChatGPT à Claude (skill « prompt live »).</div>`;
+  const ds = (M.dirigeants || []).slice(0, 4), A = M.actionnariat || {}, rep = (A.repartition || []).slice(0, 6), COL = ['#F2C43D', '#4A9FE0', '#4FD1A5', '#E5636B', '#8B7FE8', '#C9CED6'];
+  const cards = ds.map(x => `<div class="lv-mg-card"><figure${x.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'management').findIndex(y => y.f === x.f))}"` : ''}>${x.f ? `<img src="${esc(mediaUrl(x.f))}" alt="${esc(x.nom)}">` : `<i>${esc(String(x.nom || '?').trim().charAt(0))}</i>`}</figure>
+      <div class="lv-mg-txt"><span class="lv-mg-role">${esc(x.role || '')}</span><h3>${esc(x.nom || '')}</h3>${x.depuis ? `<em>${esc(x.depuis)}</em>` : ''}<p>${esc(x.parcours || '')}</p>
+      ${x.achats ? `<div class="lv-mg-buy ${/vend/i.test(x.achats) ? 'neg' : ''}">${esc(x.achats)}</div>` : ''}</div></div>`).join('');
+  return title(String(M.titre || 'QUI LA DIRIGE, QUI LA POSSÈDE').toUpperCase(), M.sous_titre || '') + `<div class="lv-split"><div class="grow lv-mg">${cards}
+      ${M.achats_total ? `<div class="lv-panel lv-mg-total"><div class="lv-kicker gold">${esc(M.achats_total.label || 'ILS ACHÈTENT LEURS PROPRES ACTIONS')}</div><b>${esc(M.achats_total.valeur || '')}</b><p>${esc(M.achats_total.texte || '')}</p></div>` : ''}</div>
+    <div class="lv-panel side wide lv-mg-side"><div class="lv-kicker gold">QUI DÉTIENT ${esc(it.nom.toUpperCase())}</div>
+      ${rep.length ? `<div class="lv-mg-donut"><div class="lv-mg-d">${donutSvg(rep, 210)}${A.centre ? `<span><b>${esc(A.centre.valeur || '')}</b>${esc(A.centre.label || '')}</span>` : ''}</div>
+        <div class="lv-mg-leg">${rep.map((x, j) => `<div><i style="background:${COL[j % COL.length]}"></i><b>${esc(x.part != null ? x.part + ' %' : '')}</b> ${esc(x.nom || '')}${x.detail ? `<em>${esc(x.detail)}</em>` : ''}</div>`).join('')}</div></div>` : ''}
+      ${(A.regions || []).length ? `<div class="lv-kicker gold">${esc(A.regions_titre || 'OÙ SONT LES INVESTISSEURS')}</div><div class="lv-mp-rg">${A.regions.map(x => `<div><span>${esc(x.nom)}</span><i><u style="width:${Math.min(100, num(x.part) || 0)}%"></u></i><b>${esc(x.part != null ? x.part + ' %' : '')}</b></div>`).join('')}</div>` : ''}
+      ${(A.notifies || []).length ? `<div class="lv-kicker gold">LES GROS PORTEURS DÉCLARÉS</div>${A.notifies.map(x => `<div class="lv-mg-holder"><b>${esc(x.nom)}</b><span>${esc(x.part != null ? x.part + ' %' : '')}</span><em>${esc(x.detail || '')}</em></div>`).join('')}` : ''}
+      ${A.source ? `<i class="lv-mp-src">${esc(A.source)}</i>` : ''}
+      ${bubble('management', M.bulle || 'Un patron qui achète ses propres actions avec son argent, ça parle plus qu’un discours.')}</div></div>`;
+}
+function solidHtml(it, n){
+  const S = window.SOLIDITE, r = S && it.sym ? S.peek(it.sym) : null;
+  const head = n === 'solidite' ? title('RENTABLE ET SOLIDE ?', 'Ce que gagne ' + it.nom + ', et ce qu’elle doit. Chiffres TradingView du jour.')
+    : title('SES CHIFFRES DANS LE TEMPS', 'Ventes, nombre d’actions, dividende : la tendance de fond.');
+  if (!it.sym) return head + `<div class="lv-nochart">Symbole TradingView inconnu : renseigne-le en mode préparation.</div>`;
+  if (!r) return head + `<div class="lv-nochart">Lecture TradingView…</div>`;
+  if (r.err && !r.cur) return head + `<div class="lv-nochart">TradingView indisponible (${esc(r.err)}).</div>`;
+  const hy = ui.hyrs === undefined ? 10 : ui.hyrs, rows = hy ? r.rows.slice(-hy) : r.rows, Y = rows.map(x => x.annee), col = k => rows.map(x => x[k]);
+  const seg = `<span class="lv-grow"></span>${[10, 20, 0].map(y => `<button class="lv-seg ${hy === y ? 'on' : ''}" data-lv="hyrs" data-y="${y}">${y ? y + ' ans' : 'Max'}</button>`).join('')}`;
+  const pct = v => fr(v, 1) + ' %', big = v => { const a = Math.abs(v); return !isNum(v) ? '—' : (v < 0 ? '−' : '') + (a >= 1e9 ? fr(a / 1e9, 1) + ' Md' : fr(a / 1e6, 0) + ' M'); };
+  if (n === 'solidite'){
+    const c = r.cur, ORDER = [['RENTABILITÉ', ['roic', 'mOp', 'mNet']], ['SOLIDITÉ', ['quick', 'de', 'rot']]];
+    const tiles = ORDER.map(([lab, ks]) => `<div class="lv-sol-row"><div class="lv-kicker gold">${lab}</div><div class="lv-sol-g">${ks.map(k => { const R = S.RULES[k], v = c[k], j = S.judge(k, v);
+      return `<div class="lv-sol-tile ${j}"><span>${esc(R.l)}</span><b>${S.fmtRatio(k, v)}</b><em>${esc(S.subOf(k, r))}</em><p>${esc(R.help)}</p></div>`; }).join('')}</div></div>`).join('');
+    return head + `<div class="lv-split"><div class="grow lv-sol">${tiles}<p class="lv-sub">Vert = solide · or = moyen · rouge = fragile. Repères généraux : une industrie lourde tourne ses actifs moins vite qu’un distributeur.</p></div>
+      <div class="lv-panel side wide lv-sol-side"><div class="lv-row"><div class="lv-kicker gold">L’ÉVOLUTION</div>${seg}</div>${solHist(it, r, rows)}
+        ${bubble('solidite', 'Une belle marge ne sert à rien si la dette étrangle l’entreprise.')}</div></div>`;
+  }
+  const ca = col('ca'), ac = col('actions'), dv = col('dps'), po = col('payout');
+  const first = a => a.find(isNum), last = a => [...a].reverse().find(isNum);
+  const ia = ca.findIndex(isNum), ib = ca.map(isNum).lastIndexOf(true), nY = ib - ia;
+  const cagr = nY > 0 && ca[ia] > 0 && ca[ib] > 0 ? (Math.pow(ca[ib] / ca[ia], 1 / nY) - 1) * 100 : null;
+  const dAc = first(ac) && last(ac) ? (last(ac) / first(ac) - 1) * 100 : null;
+  const acTxt = !isNum(dAc) ? '' : dAc < -2 ? 'Elle rachète ses actions : chaque action détient une plus grosse part du gâteau.' : dAc > 2 ? 'Elle émet des actions : la part de chaque actionnaire se dilue.' : 'Nombre d’actions stable.';
+  const nCut = dv.filter((v, i) => i > 0 && isNum(v) && isNum(dv[i - 1]) && v < dv[i - 1] * 0.98).length;
+  const cy = ccySym(r.ccy);
+  return head + `<div class="lv-row lv-legend">${seg}</div><div class="lv-g3 lv-hist">
+    <div class="lv-panel"><div class="lv-kicker gold">CHIFFRE D’AFFAIRES</div><div class="lv-hist-big">${isNum(cagr) ? sgn(cagr, 1, ' %') + ' <small>par an</small>' : '—'}</div>
+      ${S.barsSvg(Y, ca, { h: 330, w: 460, fmt: v => big(v) + ' ' + cy })}<p class="lv-sub">${esc(Y[0] || '')} → ${esc(Y[Y.length - 1] || '')}, en ${esc(cy)}.</p></div>
+    <div class="lv-panel"><div class="lv-kicker gold">ACTIONS EN CIRCULATION</div><div class="lv-hist-big ${isNum(dAc) ? (dAc < -2 ? 'pos' : dAc > 2 ? 'neg' : '') : ''}">${isNum(dAc) ? sgn(dAc, 1, ' %') : '—'}</div>
+      ${S.barsSvg(Y, ac, { h: 330, w: 460, kind: 'line', color: '#4A9FE0', fmt: v => fr(v / 1e6, 0) + ' M' })}<p class="lv-sub">${esc(acTxt)} <i>(résultat ÷ BPA dilué)</i></p></div>
+    <div class="lv-panel"><div class="lv-kicker gold">DIVIDENDE PAR ACTION <span style="color:#4FD1A5">· PAYOUT</span></div><div class="lv-hist-big">${isNum(last(po)) ? fr(last(po), 0) + ' % <small>du bénéfice versé</small>' : isNum(last(dv)) ? fr(last(dv), 2) + ' ' + cy : '—'}</div>
+      ${S.barsSvg(Y, dv, { h: 330, w: 460, fmt: v => fr(v, 2) + ' ' + cy, line: { vals: po.map(v => isNum(v) ? Math.min(v, 200) : v), color: '#4FD1A5', fmt: v => fr(v, 0) + ' %' } })}
+      <p class="lv-sub">${dv.some(isNum) ? (nCut ? nCut + ' baisse(s) du dividende sur la période.' : 'Aucune baisse du dividende sur la période.') : 'Pas de dividende.'} Payout au-dessus de 100 % : elle verse plus qu’elle ne gagne.</p></div></div>`;
+}
 function stepHtml(it, tv, spx){
   const d = it.dossier || {}, L = it.live, n = ui.step;
+  if (n === 'metier' && it.metierPlus){
+    const m = d.etape1_metier || {}, mp = it.metierPlus, COL = ['#F2C43D', '#4A9FE0', '#4FD1A5', '#E5636B', '#8B7FE8', '#C9CED6'];
+    const poles = (mp.poles || []).slice(0, 3), pos = (mp.position || []).slice(0, 3), rg = mp.regions;
+    return title('CE QUE FAIT ' + it.nom.toUpperCase(), mp.une_phrase || m.une_phrase || '') + `<div class="lv-split"><div class="grow lv-mp-poles" style="grid-template-columns:repeat(${poles.length || 1},minmax(0,1fr))">${poles.map((p, i) => { const ss = p.sous || [];
+        return `<div class="lv-panel lv-mp-pole">${p.f ? `<figure data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'metier').findIndex(x => x.f === p.f))}"><img src="${esc(mediaUrl(p.f))}" alt="${esc(p.nom)}"></figure>` : ''}
+          <div class="lv-mp-head"><div><div class="lv-kicker gold">MÉTIER ${i + 1}</div><h2 class="lv-anton">${esc(String(p.nom || '').toUpperCase())}</h2><p class="lv-sub">${esc(p.quoi || '')}</p></div>
+          <div class="lv-mp-pct"><b>${esc(p.part || '')}</b><span>${esc(p.ca || '')}</span></div></div>
+          ${ss.length ? `<div class="lv-mp-bar">${ss.map((x, j) => `<i style="flex:${num(x.part) || 1};background:${COL[j % COL.length]}"></i>`).join('')}</div>
+          <div class="lv-mp-rows">${ss.map((x, j) => `<div class="lv-mp-row"><span class="dot" style="background:${COL[j % COL.length]}"></span><div><b>${esc(x.nom)}</b> <em>${esc(x.part != null ? x.part + ' %' : '')}</em><p>${esc(x.detail || '')}</p></div></div>`).join('')}</div>` : ''}
+          ${p.source ? `<i class="lv-mp-src">${esc(p.source)}</i>` : ''}</div>`; }).join('')}</div>
+      <div class="lv-panel side"><div class="lv-kicker gold">SA PLACE DANS LE MONDE</div>${pos.map(x => `<div class="lv-mp-pos"><b>${esc(x.valeur || '')}</b><p>${esc(x.texte || '')}</p></div>`).join('')}
+        ${rg && (rg.items || []).length ? `<div class="lv-kicker gold">${esc(rg.titre || 'OÙ ELLE VEND')}</div><div class="lv-mp-rg">${rg.items.map(x => `<div><span>${esc(x.nom)}</span><i><u style="width:${Math.min(100, num(x.part) || 0)}%"></u></i><b>${esc(x.part != null ? x.part + ' %' : '')}</b></div>`).join('')}</div>` : ''}
+        ${bubble('metier', mp.bulle || 'Avant les chiffres, on comprend ce qu’elle vend.')}</div></div>`;
+  }
+  if (n === 'acquisitions'){
+    // Acquisitions ET cessions marquantes (paquet « complement » du skill prompt-live). Peut rester vide : on le dit, sans inventer.
+    const da = (it.dossier || {}).acquisitions, A = it.acquisitions || (da ? { titre: 'Ses acquisitions', strategie: da.strategie_en_une_phrase || '', vide: da.strategie_en_une_phrase || '',
+      items: (da.operations || []).filter(x => x && x.nom).map(x => ({ annee: x.annee, type: x.type, nom: x.nom, montant: [x.montant, x.multiple].filter(v => v && !/inconnu/i.test(v)).join(' · '), quoi: x.quoi, resultat: x.resultat, credit: x.source })) } : null);
+    const xs = A ? (A.items || []).slice(0, 5) : [];
+    if (!A) return title('SES ACQUISITIONS', '') + `<div class="lv-nochart">Pas encore recherché. Avant le live : donne le dossier ChatGPT à Claude (skill « prompt live »).</div>`;
+    const TY = { achat: ['ACHAT', '#4FD1A5'], vente: ['VENTE', '#E5636B'], en_cours: ['EN COURS', '#F2C43D'], fusion: ['FUSION', '#4A9FE0'] };
+    const cards = xs.map((x, i) => { const ty = TY[x.type] || TY.achat;
+      return `<div class="lv-acq-card" style="border-top:4px solid ${ty[1]}">${x.f ? `<figure data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'acquisitions').findIndex(y => y.f === x.f))}"><img src="${esc(mediaUrl(x.f))}" alt="${esc(x.nom)}"></figure>` : `<div class="lv-acq-noimg" style="color:${ty[1]}">${esc(x.annee || '')}</div>`}
+        <div class="lv-acq-txt"><div class="lv-row"><span class="lv-acq-ty" style="background:${ty[1]}">${ty[0]}</span>${x.f ? `<span class="lv-acq-year">${esc(x.annee || '')}</span>` : ''}</div>
+        <h3>${esc(x.nom || '')}</h3>${x.montant ? `<div class="lv-acq-amt">${esc(x.montant)}</div>` : ''}<p>${esc(x.quoi || '')}</p>${x.resultat ? `<p class="lv-acq-res">→ ${esc(x.resultat)}</p>` : ''}${x.credit ? `<i>${esc(x.credit)}</i>` : ''}</div></div>`; }).join(`<div class="lv-acq-arrow" aria-hidden="true">→</div>`);
+    return title(String(A.titre || 'SES ACQUISITIONS').toUpperCase(), A.sous_titre || '')
+      + (xs.length ? `<div class="lv-acq">${cards}</div>` : `<div class="lv-nochart">${esc(A.vide || 'Pas d’acquisition marquante : elle grandit seule.')}</div>`)
+      + `<div class="lv-proc-foot">${A.chiffre ? `<div class="lv-panel lv-proc-chiffre"><div class="lv-kicker gold">${esc(A.chiffre.label || '')}</div><div class="lv-proc-big">${esc(A.chiffre.valeur || '')}</div><p>${esc(A.chiffre.texte || '')}</p></div>` : ''}
+        ${A.strategie ? `<div class="lv-panel lv-proc-encart"><div><div class="lv-kicker gold">SA STRATÉGIE</div><p>${esc(A.strategie)}</p></div></div>` : ''}
+        ${bubble('acquisitions', A.bulle || 'Acheter, c’est facile. Bien acheter, c’est rare.')}</div>`;
+  }
+  if (n === 'produits'){
+    const ps = (it.produits || []).slice(0, 8);
+    if (!ps.length) return title('CE QUE VEND ' + it.nom.toUpperCase(), '') + `<div class="lv-nochart">Pas encore de produits. Avant le live : donne le dossier ChatGPT à Claude (skill « prompt live »).</div>`;
+    const cols = ps.length > 6 ? 4 : ps.length > 4 ? 3 : ps.length;
+    return title('CE QUE VEND ' + it.nom.toUpperCase() + ', CONCRÈTEMENT', 'Les familles de produits, leurs marques et qui les achète.')
+      + `<div class="lv-prod" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${ps.map(x => `<div class="lv-prod-card"><figure${x.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'produits').findIndex(y => y.f === x.f))}"` : ''}>${x.f ? `<img src="${esc(mediaUrl(x.f))}" alt="${esc(x.nom)}"${x.fit === 'contain' ? ' class="contain"' : ''}>` : ''}${x.pole ? `<span class="lv-prod-pole">${esc(x.pole)}</span>` : ''}${x.part ? `<span class="lv-prod-part">${esc(x.part)}</span>` : ''}</figure>
+        <div class="lv-prod-txt"><h3>${esc(x.nom)}</h3>${x.marques ? `<div class="lv-prod-brand">${esc(x.marques)}</div>` : ''}<p>${esc(x.usage || '')}</p>${x.clients ? `<p class="lv-prod-cli">→ ${esc(x.clients)}</p>` : ''}</div></div>`).join('')}</div>`;
+  }
   if (n === 'metier'){
     const m = d.etape1_metier || {}, xs = imgsFor(it, 'metier').slice(0, 4), cls = 'lv-mosaic n' + xs.length;
     return title('CE QUE FAIT ' + it.nom.toUpperCase(), m.une_phrase || '') + `<div class="lv-split"><div class="grow ${cls}">${xs.length ? xs.map((x, i) => `<figure data-lv="lb-open" data-i="${i}"><img src="${esc(mediaUrl(x.f))}" alt="${esc(x.quoi)}"><figcaption>${esc(x.quoi)}${x.credit ? `<i>${esc(x.credit)}</i>` : ''}</figcaption></figure>`).join('')
@@ -527,17 +848,30 @@ function stepHtml(it, tv, spx){
         <div class="lv-kicker gold">COMMENT ELLE GAGNE DE L'ARGENT</div><p class="lv-big">${esc(m.comment_elle_gagne || '')}</p>
         <div class="lv-row wrap">${extraitBtn(it, 1)}</div>${bubble('metier', 'Avant les chiffres, on comprend ce qu’elle vend.')}</div></div>`;
   }
+  if (n === 'process'){
+    const p = procOf(it), es = p ? p.etapes.slice(0, 6) : [];
+    if (!es.length) return title('COMMENT ' + it.nom.toUpperCase() + ' FABRIQUE', '') + `<div class="lv-nochart">Pas encore de procédé. Avant le live : demande à Claude « explique le procédé de ${esc(it.nom)} dans le live ».</div>`;
+    const ch = p.chiffre, en = p.encart;
+    return title(String(p.titre || ('COMMENT ' + it.nom + ' FABRIQUE')).toUpperCase(), p.sous_titre || '')
+      + `<div class="lv-proc" style="grid-template-columns:repeat(${es.length},minmax(0,1fr))">${es.map((e, i) => `<div class="lv-proc-card">
+          <figure${e.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'process').findIndex(x => x.f === e.f))}"` : ''}>${e.f ? `<img src="${esc(mediaUrl(e.f))}" alt="${esc(e.titre)}">` : ''}<span class="lv-proc-n">${i + 1}</span>${i < es.length - 1 ? '<span class="lv-proc-arrow" aria-hidden="true">➜</span>' : ''}</figure>
+          <div class="lv-proc-txt"><h3>${esc(e.titre)}</h3><p>${esc(e.texte)}</p>${e.credit ? `<i>${esc(e.credit)}</i>` : ''}</div></div>`).join('')}</div>`
+      + `<div class="lv-proc-foot">${ch ? `<div class="lv-panel lv-proc-chiffre"><div class="lv-kicker gold">${esc(ch.label || '')}</div><div class="lv-proc-big">${esc(ch.valeur || '')}</div><p>${esc(ch.texte || '')}</p></div>` : ''}
+          ${en ? `<div class="lv-panel lv-proc-encart">${en.f ? `<img src="${esc(mediaUrl(en.f))}" alt="${esc(en.titre || '')}">` : ''}<div><div class="lv-kicker gold">${esc(en.titre || '')}</div><p>${esc(en.texte || '')}</p>${en.credit ? `<i>${esc(en.credit)}</i>` : ''}</div></div>` : ''}
+          ${bubble('process', p.bulle || 'Ce qu’on extrait, ce qu’on jette : c’est là que se font les coûts.')}</div>`;
+  }
+  if (n === 'solidite' || n === 'histo') return solidHtml(it, n);
+  if (n === 'management') return mgmtHtml(it);
+  if (n === 'secteur' || n === 'chaine' || n === 'branches') return introHtml(n, saisonOf(it), it);
   const need = !it.dossier && ![1, 8].includes(n) ? `<div class="lv-warn">Pas de dossier ChatGPT importé pour cette entreprise : cette étape sera vide.</div>` : '';
   if (n === 1){
     const m = d.etape1_metier || {}, sx = stats(tv, spx), w = tv && sliceYears(tv.weekly, ui.range), opp = L.vote1;
     return `<div class="lv-s1"><div class="lv-inl">${logo(it, 96)}<div><h1 class="lv-huge">${esc(it.nom.toUpperCase())}</h1><p class="lv-lead">${esc(m.une_phrase || '')}</p></div></div>
-      <div class="lv-tiles">${tile('Depuis son record', sgn(sx.chute), 'neg')}${tile('Dans la régression 10 ans', isNum(sx.sigma) ? (sx.sigma >= 0 ? '+' : '−') + fr(Math.abs(sx.sigma), 1) + ' σ' : '—', sx.sigma < 0 ? 'neg' : 'pos')}${tile('1 an vs S&P 500', sgn(sx.rel, 0, ' pts'), sx.rel < 0 ? 'neg' : 'pos')}</div></div>
+      <div class="lv-tiles">${capTxt(it.sym) ? tile('Capitalisation', capTxt(it.sym)) : ''}${tile('Depuis son record', sgn(sx.chute), 'neg')}${tile('Dans la régression 10 ans', isNum(sx.sigma) ? (sx.sigma >= 0 ? '+' : '−') + fr(Math.abs(sx.sigma), 1) + ' σ' : '—', sx.sigma < 0 ? 'neg' : 'pos')}${tile('1 an vs S&P 500', sgn(sx.rel, 0, ' pts'), sx.rel < 0 ? 'neg' : 'pos')}</div></div>
       <div class="lv-split"><div class="lv-panel grow"><div class="lv-row lv-legend"><span><i class="w"></i>Cours (hebdo)</span><span><i class="r"></i>Régression ±2σ</span><span><i class="b"></i>±1σ</span><span class="lv-grow"></span>${[1, 3, 5, 10, 0].map(y => `<button class="lv-seg ${ui.range === y ? 'on' : ''}" data-lv="range" data-y="${y}">${y ? y + 'a' : 'Max'}</button>`).join('')}</div>
         ${tv ? chartSvg(w, { reg: true, h: 470, label: 'Cours et régression linéaire' }) : '<div class="lv-nochart">Chargement des cours TradingView…</div>'}<p class="lv-sub">Trace tes couloirs avec le stylo d'écran (Alt+D).</p></div>
-      <div class="lv-panel side"><div class="lv-kicker gold">SONDAGE DU CHAT · À L'INSTINCT</div><h2 class="lv-anton">OPPORTUNITÉ OU PIÈGE ?</h2>
-        <label class="lv-field">% Opportunité (sondage YouTube)<input data-lvl="vote1" inputmode="numeric" value="${isNum(opp) ? opp : ''}" placeholder="ex. 62"></label>
-        <div class="lv-vote"><div><span>Opportunité</span><b class="pos">${isNum(opp) ? opp + ' %' : '—'}</b></div><div class="lv-bar"><i style="width:${isNum(opp) ? opp : 0}%;background:#4FD1A5"></i></div>
-          <div><span>Piège</span><b class="neg">${isNum(opp) ? (100 - opp) + ' %' : '—'}</b></div><div class="lv-bar"><i style="width:${isNum(opp) ? 100 - opp : 0}%;background:#E5636B"></i></div></div>
+      <div class="lv-panel side"><div class="lv-kicker gold">EN 3 MOTS</div>
+        ${(m.trois_mots || []).filter(Boolean).length ? `<div class="lv-words">${m.trois_mots.filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
         ${bubble('pari', 'Tout le monde la fuit. Moi, je flaire quelque chose…')}<div class="lv-row wrap">${extraitBtn(it, 1)}</div></div></div>`;
   }
   if (n === 2){
@@ -590,21 +924,77 @@ function stepHtml(it, tv, spx){
 // Cyclique : base et dette par action tirées de TradingView (séries annuelles, CA 12 mois, dette nette, actions).
 function cyclicOf(tv){
   const d = tv && tv.snap; if (!d || !window.VALO_MULTIPLES || !window.VALO_MULTIPLES.cyclicFcf7) return null;
-  return window.VALO_MULTIPLES.cyclicFcf7({ fcfH: d.free_cash_flow_fy_h, caH: d.total_revenue_fy_h, fy: parseInt(d.fiscal_period_fy, 10), caActuel: d.total_revenue_ttm,
+  return window.VALO_MULTIPLES.cyclicFcf7({ n: 10, fcfH: d.free_cash_flow_fy_h, caH: d.total_revenue_fy_h, fy: parseInt(d.fiscal_period_fy, 10), caActuel: d.total_revenue_ttm,
     detteNette: isNum(d.net_debt_fq) ? d.net_debt_fq : null, actions: d.total_shares_outstanding_fundamental || d.total_shares_outstanding });
 }
 function valoBase(it, tv, T){
-  if (T.auto){ const c = cyclicOf(tv), man = num(it.prep.dette); return { base: c && c.fcfNormPS, dette: isNum(man) ? man : c && isNum(c.dettePS) ? c.dettePS : 0, cyc: c, man: isNum(man) }; }
+  // Cyclique : FCF TradingView déjà après intérêts payés -> pas de dette retirée (sinon comptée deux fois), sauf saisie à la main.
+  if (T.auto){ const c = cyclicOf(tv), man = num(it.prep.dette); return { base: c && c.fcfNormPS, dette: isNum(man) ? man : 0, cyc: c, man: isNum(man) }; }
   return { base: num(it.prep.base), dette: T.dette ? (num(it.prep.dette) || 0) : 0, cyc: null };
 }
+// Valorisation de l'onglet VALORISATION (2026-11-22, demande de l'utilisateur) : si elle existe pour l'entreprise, l'étape 5
+// la reprend telle quelle (réglages en cours `objectifsFile.courant[nom][méthode]`, sinon dernier objectif enregistré) ; sinon,
+// ou si « Refaire en direct » est choisi (`live.valoLive`), on revient au calcul du live. Rien n'est écrit dans l'onglet Valorisation.
+const VALO_METH = { fcf: 'Free cash-flow', ocf: 'Flux de trésorerie (OCF)', per: 'PER', ev: 'EV/EBITDA', pb: 'P/B (actif net)' };
+function valoTabEntries(it){
+  const C = (typeof objectifsFile !== 'undefined' && objectifsFile && objectifsFile.courant) || {}, S = (typeof objectifsStore !== 'undefined' && objectifsStore) || {};
+  const k = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\b(the|group|groupe|company|inc|ltd|ag|sa|se|nv|asa|plc|corp|holdings?)\b/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
+  const me = k(it.nom), find = o => Object.keys(o).find(n => n === it.nom) || Object.keys(o).find(n => k(n) === me && me);
+  const out = {}, cn = find(C), sn = find(S);
+  if (cn) Object.entries(C[cn] || {}).forEach(([m, v]) => { if (v && v.scenarios) out[m] = { sc: v.scenarios, at: v.at, src: 'courant' }; });
+  if (sn) (S[sn] || []).forEach(o => { const m = o.metric || 'fcf'; if (!out[m] && o.scenarios) out[m] = { sc: o.scenarios, at: o.date, src: 'objectif' }; });
+  return out;
+}
+function valoFromTab(it, tv){
+  const E = valoTabEntries(it), ms = Object.keys(E).filter(m => VALO_METH[m]); if (!ms.length) return null;
+  const L = it.live || {}, m = ms.includes(L.valoMeth) ? L.valoMeth : ms.sort((a, b) => String(E[b].at || '').localeCompare(String(E[a].at || '')))[0], e = E[m];
+  const sc = e.sc, base = [sc.realiste, sc.pessimiste, sc.optimiste].map(s => s && num(s.fcf)).find(isNum);
+  if (!isNum(base)) return null;
+  // Dette : EV/EBITDA = dette nette TradingView par action (comme l'onglet) ; free cash-flow = rien (déjà après intérêts).
+  const s = tv && tv.snap, sh = s && (s.total_shares_outstanding_fundamental || s.total_shares_outstanding), dette = m === 'ev' && s && isNum(s.net_debt_fq) && sh ? s.net_debt_fq / sh : 0;
+  const px = k => sc[k] && isNum(num(sc[k].multiple)) ? Math.max(0, (isNum(num(sc[k].fcf)) ? num(sc[k].fcf) : base) * num(sc[k].multiple) - dette) : null;
+  return { meth: m, meths: ms, at: e.at, src: e.src, base, dette, mult: { pp: num((sc.pessimiste || {}).multiple), pr: num((sc.realiste || {}).multiple), po: num((sc.optimiste || {}).multiple) },
+    pp: px('pessimiste'), pr: px('realiste'), po: px('optimiste') };
+}
 function valoResult(it, tv){
+  const tab = !(it.live && it.live.valoLive) && valoFromTab(it, tv);
+  if (tab && isNum(tab.pr)){ const cours = coursOf(tv);
+    return { pp: isNum(tab.pp) ? tab.pp : tab.pr, pr: tab.pr, po: tab.po, cours, type: 'onglet', meth: tab.meth, mp: tab.mult.pp, mr: tab.mult.pr, ccy: (tv && tv.snap && tv.snap.currency) || (tv && tv.weekly && tv.weekly.ccy) || '' }; }
+  return valoResultLive(it, tv);
+}
+function valoResultLive(it, tv){
   const L = it.live, def = valoDefaults(it), V = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, L.valo || {}), T = TYPES_VALO[V.type] || TYPES_VALO.cash_regulier;
   const { base, dette } = valoBase(it, tv, T), cours = coursOf(tv);
   if (!isNum(base)) return null;
   const pp = Math.max(0, base * V.mp - dette), pr = Math.max(0, base * V.mr - dette);
   return { pp, pr, cours, type: V.type, mp: V.mp, mr: V.mr, ccy: (tv && tv.snap && tv.snap.currency) || (tv && tv.weekly && tv.weekly.ccy) || '' };
 }
+function valoTabHtml(it, tv, tab){
+  const r = valoResult(it, tv), cours = r && r.cours, cur = r ? ccySym(r.ccy) : '', f = v => isNum(v) ? fr(v, v < 20 ? 2 : 0) + ' ' + cur : '—';
+  const pot = v => isNum(v) && isNum(cours) && cours > 0 ? sgn((v / cours - 1) * 100) + ' vs le cours' : '';
+  const yrs = [1, 2, 3, 5, 10].includes(ui.valoYrs) ? ui.valoYrs : 3, w = tv && sliceYears(tv.weekly, yrs);
+  const ecart = isNum(cours) && isNum(tab.pr) && tab.pr > 0 ? (cours / tab.pr - 1) * 100 : null;
+  const verdict = !isNum(ecart) ? '' : ecart >= 15 ? ['TROP CHÈRE ?', '#E5636B'] : ecart <= -15 ? ['EN SOLDE ?', '#4FD1A5'] : ['AU JUSTE PRIX ?', '#F2C43D'];
+  const chart = w ? chartSvg(w, { h: 470, label: 'Cours et prix justes', dot: '#E9EBEE', band: { pp: tab.pp, pr: tab.pr, po: tab.po },
+    lines: [{ v: tab.po, color: '#4FD1A5', label: 'Optimiste ' + f(tab.po) }, { v: tab.pr, color: '#F2C43D', label: 'Réaliste ' + f(tab.pr) }, { v: tab.pp, color: '#E5636B', label: 'Pessimiste ' + f(tab.pp) }] })
+    : '<div class="lv-nochart">Chargement du cours…</div>';
+  const card = (lab, col, v, m) => `<div class="lv-panel" style="border-left:4px solid ${col};padding:10px 14px"><div class="lv-row"><div class="lv-kicker" style="color:${col}">${lab}</div><span class="lv-grow"></span><b class="lv-anton" style="font-size:30px">${f(v)}</b></div>
+    <p class="${isNum(v) && isNum(cours) ? (v >= cours ? 'pos' : 'neg') : ''}" style="margin:2px 0;font-weight:700">${pot(v)}</p><p class="lv-sub" style="margin:0">${isNum(m) ? fr(tab.base, 2) + ' × ' + fr(m, 1) + (tab.dette > 0 ? ' − ' + fr(tab.dette, 2) + ' de dette nette' : tab.dette < 0 ? ' + ' + fr(-tab.dette, 2) + ' de trésorerie nette' : '') : ''}</p></div>`;
+  const quand = tab.at ? new Date(tab.at).toLocaleDateString('fr-FR') : '';
+  const pill = (on, attr, txt) => `<button class="lv-seg ${on ? 'on' : ''}" ${attr}>${txt}</button>`;
+  return title('COMBIEN ELLE VAUT', 'Ma valorisation, faite avant le live.') + `
+    <div class="lv-split"><div class="lv-panel grow"><div class="lv-row lv-legend" style="gap:6px;flex-wrap:wrap">
+        ${tab.meths.map(m => pill(m === tab.meth, `data-lv="vmeth" data-k="${m}"`, esc(VALO_METH[m]))).join('')}<span class="lv-grow"></span>
+        ${[1, 2, 3, 5, 10].map(y => pill(y === yrs, `data-lv="vyrs" data-y="${y}"`, y + ' an' + (y > 1 ? 's' : ''))).join('')}</div>
+      <div class="lv-vchart">${chart}</div>
+      <div class="lv-row" style="margin-top:6px"><span class="lv-sub">Reprise de l'onglet Valorisation · ${esc(VALO_METH[tab.meth])}${quand ? ' · ' + (tab.src === 'courant' ? 'réglée le ' : 'objectif du ') + quand : ''}</span><span class="lv-grow"></span><button class="lv-btn sm" data-lv="vlive">Refaire en direct</button></div></div>
+      <div class="side" style="display:flex;flex-direction:column;gap:10px;width:300px">
+        ${verdict ? `<div class="lv-panel center" style="border:2px solid ${verdict[1]};padding:12px"><h2 class="lv-anton" style="color:${verdict[1]};font-size:38px;margin:0">${verdict[0]}</h2><p class="big" style="margin:4px 0 0">Cours ${f(cours)} · ${sgn(ecart)} vs mon prix juste</p></div>` : ''}
+        ${card('OPTIMISTE', '#4FD1A5', tab.po, tab.mult.po)}${card('RÉALISTE', '#F2C43D', tab.pr, tab.mult.pr)}${card('PESSIMISTE', '#E5636B', tab.pp, tab.mult.pp)}</div></div>`;
+}
 function valoHtml(it, tv){
+  const tabV = !(it.live && it.live.valoLive) && valoFromTab(it, tv);
+  if (tabV && isNum(tabV.pr)) return valoTabHtml(it, tv, tabV);
   const L = it.live, def = valoDefaults(it), V = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, L.valo || {}), T = TYPES_VALO[V.type];
   const r = valoResult(it, tv), vb = valoBase(it, tv, T), base = vb.base, dette = vb.dette, cyc = vb.cyc, step = V.mr < 3 ? 0.1 : 0.5, dec = step < 1 ? 1 : 1;
   const cur = r ? ccySym(r.ccy) : '';
@@ -616,7 +1006,7 @@ function valoHtml(it, tv){
   }
   const pot = v => r && isNum(r.cours) && r.cours > 0 ? sgn((v / r.cours - 1) * 100) + ' vs le cours' : '—';
   const row = (k, lab, col, val) => `<div class="lv-mrow" style="border-top-color:${col}"><div class="grow"><b style="color:${col}" class="lv-anton">${lab}</b><span class="lv-sub">Multiple choisi</span></div><button class="lv-pm" data-lv="mult" data-k="${k}" data-d="-${step}" aria-label="Baisser">−</button><span class="lv-anton lv-mult">${fr(val, dec)}x</span><button class="lv-pm" data-lv="mult" data-k="${k}" data-d="${step}" aria-label="Monter">+</button></div>`;
-  return title('COMBIEN ELLE VAUT, EN GROS', 'On ne cherche pas le centime. Chère ou pas chère ?') + `<div class="lv-g4 types">${Object.entries(TYPES_VALO).map(([k, t]) => `<button class="lv-type ${V.type === k ? 'on' : ''}" data-lv="vtype" data-k="${k}"><b>${esc(t.nom)}</b><span>${esc(t.meth)}</span></button>`).join('')}</div>
+  return title('COMBIEN ELLE VAUT, EN GROS', 'On ne cherche pas le centime. Chère ou pas chère ?') + (it.live && it.live.valoLive && valoFromTab(it, tv) ? `<div class="lv-row"><span class="lv-grow"></span><button class="lv-btn sm gold" data-lv="vlive">↩ Reprendre ma valorisation de l'onglet</button></div>` : '') + `<div class="lv-g4 types">${Object.entries(TYPES_VALO).map(([k, t]) => `<button class="lv-type ${V.type === k ? 'on' : ''}" data-lv="vtype" data-k="${k}"><b>${esc(t.nom)}</b><span>${esc(t.meth)}</span></button>`).join('')}</div>
     <div class="lv-split"><div class="side wide"><div class="lv-panel lv-kv big"><span>${esc(T.base)}</span><b class="lv-anton">${isNum(base) ? fr(base, 2) + ' ' + cur : T.auto ? (tv ? 'TradingView incomplet' : '…') : 'à remplir en préparation'}</b></div>
       ${cyc && cyc.rows ? `<p class="lv-sub big">Marge de free cash-flow moyenne sur ${cyc.n} ans : <b>${fr(cyc.marge * 100, 1)} %</b> × chiffre d'affaires des 12 derniers mois. Les mauvaises années comptent aussi.</p>` : ''}
       ${row('mp', 'LE CHAT · PESSIMISTE', '#E5636B', V.mp)}${row('mr', 'LE LOUP · RÉALISTE', '#4FD1A5', V.mr)}
@@ -641,14 +1031,11 @@ function verdictHtml(it, tv){
   const L = it.live, d = it.dossier || {}, sc = scoreOf(it), g = d.verdict_chatgpt || {}, gv = VERDICTS[g.verdict], r = L.res || valoResult(it, tv), lv = VERDICTS[L.verdict];
   const cur = r ? ccySym(r.ccy) : '';
   return `<div class="lv-inl" style="margin-bottom:18px">${logo(it, 80)}<div><div class="lv-sub big">${esc(it.nom)}</div><h1 class="lv-huge">LE VERDICT</h1></div></div>
-  <div class="lv-g4 tall">
-    <div class="lv-panel"><div class="lv-kicker">LE CHAT · À L'INSTINCT (ÉTAPE 1)</div><h2 class="lv-anton ${isNum(L.vote1) && L.vote1 >= 50 ? 'pos' : 'neg'}">${isNum(L.vote1) ? (L.vote1 >= 50 ? 'OPPORTUNITÉ' : 'PIÈGE') : '—'}</h2><p class="big">${isNum(L.vote1) ? Math.max(L.vote1, 100 - L.vote1) + ' % des votes' : ''}</p><p class="lv-sub">Avant de rien savoir.</p></div>
-    <div class="lv-panel"><div class="lv-kicker">LE CHAT · APRÈS L'ANALYSE</div><h2 class="lv-anton lv-xl">${isNum(L.chatNote) ? fr(L.chatNote, 1) : '—'}<small> / 10</small></h2><p class="big">Prix pessimiste : ${r ? fr(r.pp, r.pp < 20 ? 2 : 0) + ' ' + cur : '—'}</p></div>
+  <div class="lv-g4 tall" style="grid-template-columns:1fr">
     <div class="lv-panel gold-b"><div class="lv-inl">${wolf(L.verdict || 'a_surveiller', 'lv-mid')}<div><div class="lv-kicker gold">LE LOUP</div><h2 class="lv-anton" style="color:${lv ? lv[1] : '#F2C43D'}">${lv ? esc(lv[0].toUpperCase()) : 'À TOI DE TRANCHER'}</h2></div></div>
       <div class="lv-row">${Object.entries(VERDICTS).map(([k, v]) => `<button class="lv-seg ${L.verdict === k ? 'on' : ''}" data-lv="verdict" data-k="${k}">${esc(v[0])}</button>`).join('')}</div>
-      <div class="lv-row"><div class="lv-tile"><span>Wolf Score</span><b>${fr(sc.tot, 1)} / 100</b></div><div class="lv-tile"><span>Prix juste</span><b>${r ? '≈ ' + fr(r.pr, r.pr < 20 ? 2 : 0) + ' ' + cur : '—'}</b></div></div><p class="lv-sub">Mon avis, pas un conseil en investissement.</p></div>
-    <div class="lv-panel">${ui.showGptLive ? `<div class="lv-kicker">CHATGPT · CACHÉ JUSQU'ICI</div>${wolf(gv ? g.verdict : 'chatgpt', 'lv-mid')}<h2 class="lv-anton" style="color:${gv ? gv[1] : '#E9EBEE'}">${gv ? esc(gv[0].toUpperCase()) : '—'}</h2><p class="big">${isNum(gptScore(it)) ? fr(gptScore(it), 0) + ' / 100' : ''}${g.prix_juste_ordre_de_grandeur ? ' · ' + esc(g.prix_juste_ordre_de_grandeur) : ''}</p><p>${esc(g.en_une_phrase || '')}</p>${lv && gv ? `<span class="lv-pill ${L.verdict === g.verdict ? 'ok' : 'ko'}">${L.verdict === g.verdict ? "D'accord avec le loup" : "Pas d'accord avec le loup"}</span>` : ''}`
-      : `<div class="lv-kicker">CHATGPT</div><div class="lv-hidden tall">?</div><button class="lv-btn gold wide" data-lv="gpt-live" ${d.verdict_chatgpt ? '' : 'disabled'}>Révéler le verdict de ChatGPT</button>`}</div></div>
+      <div class="lv-row"><div class="lv-tile"><span>Wolf Score</span><b>${fr(sc.tot, 1)} / 100</b></div><div class="lv-tile"><span>Prix pessimiste</span><b>${r ? fr(r.pp, r.pp < 20 ? 2 : 0) + ' ' + cur : '—'}</b></div><div class="lv-tile"><span>Prix juste</span><b>${r ? '≈ ' + fr(r.pr, r.pr < 20 ? 2 : 0) + ' ' + cur : '—'}</b></div></div><p class="lv-sub">Mon avis, pas un conseil en investissement.</p></div>
+  </div>
   ${saisonRankHtml(it)}`;
 }
 function saisonRankHtml(it){
@@ -682,7 +1069,13 @@ function openPrompteur(){
 }
 function updatePrompteur(){
   if (!prompteurWin || prompteurWin.closed) return;
-  const it = D.items[ui.item]; const notes = ((it && it.dossier && it.dossier.a_dire) || []);
+  const it = D.items[ui.item]; const notes = ((it && it.dossier && it.dossier.a_dire) || []).slice();
+  const pr = it && procOf(it); if (pr && pr.a_dire) [].concat(pr.a_dire).forEach(t => notes.push({ etape: 'process', note: t }));
+  if (it && it.metierPlus && it.metierPlus.a_dire) [].concat(it.metierPlus.a_dire).forEach(t => notes.push({ etape: 'metier', note: t }));
+  if (it && it.produitsNotes) [].concat(it.produitsNotes).forEach(t => notes.push({ etape: 'produits', note: t }));
+  if (it && it.management && it.management.a_dire) [].concat(it.management.a_dire).forEach(t => notes.push({ etape: 'management', note: t }));
+  if (it && it.ratiosHist && it.ratiosHist.a_dire) [].concat(it.ratiosHist.a_dire).forEach(t => notes.push({ etape: 'solidite', note: t }));
+  if (it && it.acquisitions && it.acquisitions.a_dire) [].concat(it.acquisitions.a_dire).forEach(t => notes.push({ etape: 'acquisitions', note: t }));
   const nextId = (STEPS[stepIdx(ui.step) + 1] || [null])[0];
   const cur = notes.filter(x => sid(x.etape) === ui.step), nxt = notes.filter(x => nextId != null && sid(x.etape) === nextId);
   prompteurWin.document.body.innerHTML = `<style>body{background:#101216;color:#E9EBEE;font:22px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;padding:24px}h1{font-size:18px;color:#D9A441;letter-spacing:.06em}li{margin:10px 0}.n{color:#8B93A0;font-size:17px}</style>
@@ -766,14 +1159,14 @@ document.addEventListener('click', async e => {
       ui.saison = id; ui.view = 'saison'; markDirty(); render(); break; }
     case 'open-saison': ui.saison = b.dataset.id; ui.view = 'saison'; render(); break;
     case 'open-prep': ui.item = b.dataset.id; ui.view = 'prep'; ui.showGpt = false; render(); break;
-    case 'go-live': openLive(b.dataset.id, sid(b.dataset.step) || 1); break;
+    case 'go-live': openLive(b.dataset.id, sid(b.dataset.step) || STEPS[0][0]); break;
     case 'lb-open': ui.lb = { i: num(b.dataset.i) || 0 }; renderStage(); break;
     case 'lb-close': ui.lb = null; renderStage(); break;
     case 'img-add': pickImages(it); break;
     case 'img-url': { const inp = $('lvImgUrl'); if (inp && inp.value.trim()) addImageUrl(it, inp.value.trim()); break; }
     case 'img-del': { const x = (it.images || []).find(z => z.id === b.dataset.id); if (!x) break; (it.imagesTrash = it.imagesTrash || []).push(Object.assign({ at: new Date().toISOString() }, x)); it.images = it.images.filter(z => z !== x); ui.imgUndo = x.id; markDirty(); render(); break; }
     case 'img-undo': { const t = (it.imagesTrash || []).pop(); if (t){ delete t.at; it.images.push(t); } ui.imgUndo = null; markDirty(); render(); break; }
-    case 'import-file': { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,text/plain'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const ta = $('lvImportTa'); if (ta) ta.value = await f.text(); }; inp.click(); break; }
+    case 'import-file': { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,text/plain'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const ta = $('lvImportTa'); if (ta){ ta.value = await f.text(); doImport(); } }; inp.click(); break; }
     case 'move': { const s = D.items[ui.saison]; const i = s.order.indexOf(b.dataset.id), j = i + num(b.dataset.d); if (i < 0 || j < 0 || j >= s.order.length) break; [s.order[i], s.order[j]] = [s.order[j], s.order[i]]; markDirty(); render(); break; }
     case 'trash': { const x = D.items[b.dataset.id]; if (!x) break; if (b.dataset.confirm !== '1'){ b.dataset.confirm = '1'; b.textContent = '⚠ Confirmer ?'; break; }
       if (x.kind === 'saison') entreprisesOf(x).forEach(en => trashItem(en.id)); trashItem(x.id); ui.view = x.kind === 'saison' ? 'home' : 'saison'; render(); toast('Mis à la corbeille. « ↶ Annuler la suppression » sur l’accueil.'); break; }
@@ -796,12 +1189,17 @@ document.addEventListener('click', async e => {
     case 'prev': go(-1); break;
     case 'step': ui.step = sid(b.dataset.step); ui.showGptLive = false; ui.lb = null; renderStage(); break;
     case 'range': ui.range = num(b.dataset.y); renderStage(); break;
+    case 'hyrs': ui.hyrs = num(b.dataset.y); renderStage(); break;
+    case 'solk': ui.solk = b.dataset.k; renderStage(); break;
     case 'trange': ui.techRange = num(b.dataset.y); renderStage(); break;
     case 'rev': it.live.rev[b.dataset.i] = !it.live.rev[b.dataset.i]; markDirty(); renderStage(); break;
     case 'piste': { const i = b.dataset.i; it.live.pistes[i] = ((it.live.pistes[i] || 0) + 1) % 3; markDirty(); renderStage(); break; }
     case 'fausse': it.live.fausses[b.dataset.i] = !it.live.fausses[b.dataset.i]; markDirty(); renderStage(); break;
     case 'scope': it.live.scope = b.dataset.k; markDirty(); renderStage(); break;
     case 'fosse': it.live.fosse[b.dataset.k] = !it.live.fosse[b.dataset.k]; markDirty(); renderStage(); break;
+    case 'vyrs': ui.valoYrs = num(b.dataset.y); renderStage(); break;
+    case 'vmeth': it.live.valoMeth = b.dataset.k; markDirty(); renderStage(); break;
+    case 'vlive': it.live.valoLive = !it.live.valoLive; markDirty(); renderStage(); break;
     case 'vtype': { const T = TYPES_VALO[b.dataset.k]; it.live.valo = Object.assign({}, it.live.valo || {}, { type: b.dataset.k, mp: T.mp, mr: T.mr }); markDirty(); renderStage(); break; }
     case 'mult': { const def = valoDefaults(it); const V = it.live.valo = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, it.live.valo || {}); V[b.dataset.k] = Math.max(0.1, Math.round((V[b.dataset.k] + parseFloat(b.dataset.d)) * 10) / 10); markDirty(); renderStage(); break; }
     case 'cata': it.live.cata[b.dataset.i] = !it.live.cata[b.dataset.i]; markDirty(); renderStage(); break;
@@ -836,11 +1234,19 @@ function doImport(){
     const res = importInto(d, target);
     const w = checkDossier(d); closeModal();
     if (res.kind === 'saison'){ ui.saison = res.id; ui.view = 'saison'; } else { ui.item = res.id; ui.view = 'prep'; }
-    render(); toast(d.type === 'images' ? '✓ ' + (res._lastImport || 0) + ' image(s) ajoutée(s)' : w.length ? 'Dossier importé : ' + w.length + ' point(s) à vérifier.' : 'Dossier importé, rien à signaler.');
+    render(); toast(d.type === 'complement' ? '✓ Complément importé (métiers, produits, procédé)' : d.type === 'process' ? '✓ Procédé importé : ' + (res._lastImport || 0) + ' étapes' : d.type === 'images' ? '✓ ' + (res._lastImport || 0) + ' image(s) ajoutée(s)' : w.length ? 'Dossier importé : ' + w.length + ' point(s) à vérifier.' : 'Dossier importé, rien à signaler.');
   } catch(err){ if (msg) msg.innerHTML = `<p class="lv-err">⚠ ${esc(err.message)}</p>`; }
 }
 
 async function onShow(){ if (!loaded){ loaded = true; await load(); } shell(); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-page]'); if (b && b.dataset.page === PAGE_ID) setTimeout(onShow, 0); });
-window.LIVE_UI = { onShow, _parse: parseDossier, _check: checkDossier, _num: num, _score: scoreOf, _valo: valoResult, _WS: WS };
+// Pour l'onglet Analyse (js/solidite.js) : séries de solidité relevées dans les rapports annuels pour une entreprise du live.
+// Lecture SEULE du fichier (copie à part, jamais dans D) tant que l'onglet Le Live n'a pas été ouvert.
+let rhCopy = null, rhLoading = null;
+function rhItems(){ return (D && D.items) || (rhCopy && rhCopy.items) || null; }
+function ratiosHistFor(sym){ const xs = rhItems(); if (!xs) return undefined;
+  const it = Object.values(xs).find(e => e && e.kind === 'entreprise' && !e.deleted && e.sym === sym && e.ratiosHist); return it ? it.ratiosHist : null; }
+function ratiosHistPrefetch(){ if (rhItems()) return Promise.resolve();
+  return rhLoading || (rhLoading = fetch('/api/store/load?name=live', { cache: 'no-store' }).then(r => r.json()).then(j => { rhCopy = (j && j.ok && j.data) || { items: {} }; }).catch(() => { rhCopy = { items: {} }; })); }
+window.LIVE_UI = { onShow, ratiosHistFor, ratiosHistPrefetch, _parse: parseDossier, _check: checkDossier, _num: num, _score: scoreOf, _valo: valoResult, _WS: WS };
 })();

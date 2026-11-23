@@ -4354,3 +4354,134 @@ body.tp-noscroll{overflow:hidden;}
 .cyc-card .cyc-dette{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}.cyc-card .cyc-dette input{width:110px}.cyc-warn{color:var(--gold-2);background:rgba(217,164,65,.08);border:1px solid rgba(217,164,65,.35);border-radius:10px;padding:10px 12px;font-size:13px;margin:6px 0}
 .cyc-card .cyc-dette input{width:150px;background:var(--bg);color:var(--text);border:1px solid var(--hair);border-radius:8px;padding:7px 9px;font:600 14px inherit}
 .lv-ind-in{display:block;margin-top:4px;background:#101216;border:1px solid var(--hair);border-radius:8px;color:var(--text);font:600 13px 'Plus Jakarta Sans',sans-serif;padding:6px 8px;min-width:260px;text-transform:none;letter-spacing:0}
+
+/* Le Live : écrans d'ouverture (grand secteur, niches, chaîne de valeur) avec logos (2026-11-22) */
+.lv-intro-grid{display:grid;gap:12px}
+.lv-intro-grid>.lv-panel,.lv-fit .lv-panel{padding:14px 16px}
+.lv-intro-p{font-size:15px;line-height:1.35;color:#C9CED6;margin:6px 0 10px}
+.lv-cos{display:flex;flex-wrap:wrap;gap:6px}
+.lv-cc{display:inline-flex;align-items:center;gap:7px;padding:4px 11px 4px 4px;border-radius:999px;background:#1B2128;border:1px solid #2A2F37;font-size:15px;max-width:100%}
+.lv-cc b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-cc img,.lv-cc i{width:40px;height:40px;border-radius:50%;flex:none;background:#fff;object-fit:cover}
+.lv-cc i{display:grid;place-items:center;background:#2A2F37;color:#E9EBEE;font-style:normal;font-weight:800;font-size:14px}
+.lv-cc.on{border-color:#F2C43D;background:#2A2410}.lv-cc.on b{color:#F2C43D}
+.lv-sbody{overflow:hidden}
+
+/* Méthode cyclique : choix de la durée de la moyenne (2026-11-22) */
+.cyc-years{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 4px;font-size:13px;color:var(--text-dim)}
+.cyc-years button{background:var(--panel-2);border:1px solid var(--hair);color:var(--text);border-radius:999px;padding:4px 12px;font:600 13px 'Plus Jakarta Sans',sans-serif;cursor:pointer}
+.cyc-years button.on{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#111;border-color:transparent}
+.cyc-years button:disabled{opacity:.4;cursor:default}
+.cyc-table.many{display:table;table-layout:auto;font-size:12px}.cyc-table.many th,.cyc-table.many td{padding:5px 4px}
+.lv-vchart svg{width:100%;height:480px;display:block}
+
+/* ===== Le Live : écran « Comment c'est fabriqué » (procédé, 2026-11-22) ===== */
+.lv-proc{display:grid;gap:22px;flex:1 1 auto;min-height:0}
+.lv-proc-card{display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;background:#181B21;border-radius:18px;overflow:visible}
+.lv-proc-card figure{margin:0;position:relative;height:185px;flex-shrink:0;border-radius:18px 18px 0 0;background:#20242B;cursor:zoom-in}
+.lv-proc-card figure img{width:100%;height:100%;object-fit:cover;display:block;border-radius:18px 18px 0 0}
+.lv-proc-n{position:absolute;left:12px;top:12px;width:44px;height:44px;border-radius:50%;background:#F2C43D;color:#101216;font:400 26px/44px Anton,'Plus Jakarta Sans',sans-serif;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.lv-proc-arrow{position:absolute;right:-26px;top:50%;transform:translateY(-50%);z-index:2;font-size:30px;color:#F2C43D;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.lv-proc-txt{padding:4px 16px 16px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.lv-proc-txt h3{margin:0;font:400 23px/1.05 Anton,'Plus Jakarta Sans',sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.lv-proc-txt p{margin:0;font-size:15.5px;line-height:1.34;color:#C9CED6}
+.lv-proc-txt i,.lv-proc-encart i{font-style:normal;font-size:11px;color:#6F7782;margin-top:auto}
+.lv-proc-foot{display:flex;gap:18px;align-items:stretch;flex-shrink:0}
+.lv-proc-chiffre{width:420px;flex-shrink:0;gap:4px}.lv-proc-chiffre p,.lv-proc-encart p{margin:0;font-size:16px;line-height:1.38;color:#C9CED6}
+.lv-proc-big{font:400 36px/1.05 Anton,'Plus Jakarta Sans',sans-serif;color:#F2C43D}
+.lv-proc-encart{flex:1;flex-direction:row;align-items:center;gap:16px}.lv-proc-encart img{width:160px;height:90px;object-fit:cover;border-radius:12px;flex-shrink:0}
+.lv-proc-encart>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lv-proc-foot>.lv-wolf{width:300px;flex-shrink:0;align-self:center}.lv-proc-foot>.lv-wolf img{width:84px;height:84px}
+
+/* ===== Le Live : « Ce qu'elle fait » enrichi (métiers chiffrés) et « Ce qu'elle vend » (2026-11-22) ===== */
+.lv-mp-poles{display:grid;gap:16px;min-height:0}
+.lv-mp-pole{gap:10px;overflow:hidden}
+.lv-mp-pole figure{margin:-14px -16px 0;height:200px;flex-shrink:0;cursor:zoom-in}.lv-mp-pole figure img{width:100%;height:100%;object-fit:cover;display:block}
+.lv-mp-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.lv-mp-head h2.lv-anton{font-size:30px;margin:2px 0}.lv-mp-head .lv-sub{margin:0;font-size:15px}
+.lv-mp-pct{text-align:right;flex-shrink:0}.lv-mp-pct b{display:block;font:400 54px/1 Anton,'Plus Jakarta Sans',sans-serif;color:#F2C43D}.lv-mp-pct span{font-size:14px;color:#9AA3AE;font-weight:700}
+.lv-mp-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;flex-shrink:0}
+.lv-mp-rows{display:flex;flex-direction:column;gap:8px;min-height:0}
+.lv-mp-row{display:flex;gap:10px;align-items:flex-start}.lv-mp-row .dot{width:12px;height:12px;border-radius:50%;margin-top:6px;flex-shrink:0}
+.lv-mp-row b{font-size:17px}.lv-mp-row em{font-style:normal;font-weight:800;color:#F2C43D;font-size:17px}.lv-mp-row p{margin:2px 0 0;font-size:15.5px;line-height:1.35;color:#C9CED6}
+.lv-mp-src{font-style:normal;font-size:11px;color:#6F7782;margin-top:auto}
+.lv-mp-pos b{display:block;font:400 24px/1.05 Anton,'Plus Jakarta Sans',sans-serif;color:#E9EBEE}.lv-mp-pos p{margin:2px 0 2px;font-size:13.5px;line-height:1.35;color:#C9CED6}
+.lv-mp-rg{display:flex;flex-direction:column;gap:5px}.lv-mp-rg>div{display:grid;grid-template-columns:136px 1fr 44px;gap:8px;align-items:center;font-size:13.5px}
+.lv-mp-rg i{height:9px;background:#262A31;border-radius:5px;overflow:hidden;display:block}.lv-mp-rg u{display:block;height:100%;background:#4A9FE0;border-radius:5px}.lv-mp-rg b{text-align:right}
+.lv-prod{display:grid;gap:16px;flex:1 1 auto;min-height:0;grid-auto-rows:minmax(0,1fr)}
+.lv-prod-card{display:flex;flex-direction:column;background:#181B21;border-radius:16px;overflow:hidden;min-height:0}
+.lv-prod-card figure{margin:0;position:relative;height:46%;min-height:0;flex-shrink:0;background:#fff;cursor:zoom-in}.lv-prod-card figure img{width:100%;height:100%;object-fit:cover;display:block}
+.lv-prod-pole{position:absolute;left:10px;top:10px;background:rgba(16,18,22,.85);color:#E9EBEE;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;letter-spacing:.03em}
+.lv-prod-part{position:absolute;right:10px;top:10px;background:#F2C43D;color:#101216;font-size:13px;font-weight:900;padding:3px 9px;border-radius:999px}
+.lv-prod-txt{padding:10px 14px 12px;display:flex;flex-direction:column;gap:4px;min-height:0}
+.lv-prod-txt h3{margin:0;font:400 21px/1.05 Anton,'Plus Jakarta Sans',sans-serif;text-transform:uppercase}
+.lv-prod-brand{font-size:13px;font-weight:800;color:#F2C43D}.lv-prod-txt p{margin:0;font-size:14px;line-height:1.33;color:#C9CED6}.lv-prod-txt .lv-prod-cli{color:#9AA3AE;font-size:13px}
+.lv-prod-card figure img.contain{object-fit:contain;padding:8px 10px 6px;box-sizing:border-box}
+
+/* ===== Le Live : capitalisation boursière en euros (2026-11-23) ===== */
+.lv-cap{font-style:normal;font-weight:800;font-size:12px;color:#F2C43D;background:rgba(242,196,61,.12);border-radius:999px;padding:2px 7px;white-space:nowrap;flex:none}
+.lv-cc .lv-cap{font-size:13px;margin-left:2px}
+.lv-capb{color:#F2C43D;font-weight:800}
+
+/* ===== Le Live : écran « Ses acquisitions » + témoin de cours en direct (2026-11-23) ===== */
+.lv-acq{display:flex;gap:10px;align-items:stretch;flex:1 1 auto;min-height:0}
+.lv-acq-card{flex:1;min-width:0;display:flex;flex-direction:column;background:#181B21;border-radius:16px;overflow:hidden}
+.lv-acq-card figure{margin:0;height:180px;flex-shrink:0;cursor:zoom-in}.lv-acq-card figure img{width:100%;height:100%;object-fit:cover;display:block}
+.lv-acq-noimg{height:110px;flex-shrink:0;display:grid;place-items:center;font:400 64px/1 Anton,'Plus Jakarta Sans',sans-serif;background:#1F242C;opacity:.85}
+.lv-acq-txt{padding:12px 16px 14px;display:flex;flex-direction:column;gap:6px;min-height:0}
+.lv-acq-ty{color:#101216;font-size:12px;font-weight:900;padding:3px 9px;border-radius:999px;letter-spacing:.04em}
+.lv-acq-year{font:400 26px/1 Anton,'Plus Jakarta Sans',sans-serif;color:#E9EBEE;margin-left:auto}
+.lv-acq-txt h3{margin:2px 0 0;font:400 23px/1.05 Anton,'Plus Jakarta Sans',sans-serif;text-transform:uppercase}
+.lv-acq-amt{font-weight:900;color:#F2C43D;font-size:17px}
+.lv-acq-txt p{margin:0;font-size:15px;line-height:1.36;color:#C9CED6}.lv-acq-txt .lv-acq-res{color:#E9EBEE;font-weight:700}
+.lv-acq-txt i{font-style:normal;font-size:11px;color:#6F7782;margin-top:auto}
+.lv-acq-arrow{align-self:center;font-size:30px;color:#F2C43D;flex:none}
+.lv-livestamp{font-size:12px;font-weight:800;color:#8B93A0;margin-right:12px;white-space:nowrap}.lv-livestamp.on{color:#4FD1A5}
+
+/* ===== Rentabilité & solidité financière (2026-11-23, js/solidite.js) ===== */
+.ratio-grid.solid-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1200px){.ratio-grid.solid-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.ratio-grid.solid-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.solid-note{margin:6px 2px 0;font-size:12px;color:var(--text-faint)}
+.lv-sol{display:flex;flex-direction:column;gap:14px;min-width:0}
+.lv-sol-row{display:flex;flex-direction:column;gap:8px}
+.lv-sol-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.lv-sol-tile{background:#181B21;border-radius:16px;padding:14px 18px;display:flex;flex-direction:column;gap:2px;border-top:5px solid #3A414B}
+.lv-sol-tile span{font-size:16px;font-weight:800;color:#C9CED6}
+.lv-sol-tile b{font-family:Anton,sans-serif;font-weight:400;font-size:54px;line-height:1.1}
+.lv-sol-tile em{font-style:normal;font-size:13px;color:#9AA3AE}
+.lv-sol-tile p{margin:6px 0 0;font-size:15px;line-height:1.35;color:#C9CED6}
+.lv-sol-tile.pos{border-top-color:#4FD1A5}.lv-sol-tile.pos b{color:#4FD1A5}
+.lv-sol-tile.warn{border-top-color:#F2C43D}.lv-sol-tile.warn b{color:#F2C43D}
+.lv-sol-tile.neg{border-top-color:#E5636B}.lv-sol-tile.neg b{color:#E5636B}
+.lv-sol-side{gap:8px}.lv-sol-side svg{display:block}
+.lv-hist .lv-panel{gap:8px}
+.lv-hist-big{font-family:Anton,sans-serif;font-size:46px;line-height:1.05}.lv-hist-big small{font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;color:#9AA3AE}
+.lv-hist-big.pos{color:#4FD1A5}.lv-hist-big.neg{color:#E5636B}
+.lv-sol-pills{display:flex;flex-wrap:wrap;gap:6px}.lv-sol-pills .lv-seg{font-size:13px;padding:4px 10px}
+/* Écran « Qui la dirige, qui la possède » (2026-11-23) */
+.lv-mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-content:start;min-width:0}
+.lv-mg-card{background:#181B21;border-radius:16px;display:flex;gap:14px;padding:12px;min-width:0;overflow:hidden}
+.lv-mg-card figure{margin:0;width:150px;height:150px;border-radius:14px;overflow:hidden;flex-shrink:0;background:#20242B;display:flex;align-items:center;justify-content:center;cursor:zoom-in}
+.lv-mg-card figure img{width:100%;height:100%;object-fit:cover;object-position:50% 25%}
+.lv-mg-card figure i{font-family:Anton,sans-serif;font-size:60px;font-style:normal;color:#F2C43D}
+.lv-mg-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.lv-mg-role{align-self:flex-start;background:#F2C43D;color:#101216;font-weight:800;font-size:12px;border-radius:6px;padding:2px 8px;text-transform:uppercase;letter-spacing:.04em}
+.lv-mg-txt h3{margin:2px 0 0;font-family:Anton,sans-serif;font-weight:400;font-size:28px;line-height:1.05}
+.lv-mg-txt em{font-style:normal;font-size:13px;color:#9AA3AE}
+.lv-mg-txt p{margin:2px 0 0;font-size:14px;line-height:1.35;color:#C9CED6}
+.lv-mg-buy{margin-top:auto;align-self:flex-start;background:rgba(79,209,165,.14);color:#4FD1A5;font-weight:800;font-size:14px;border-radius:8px;padding:4px 10px}
+.lv-mg-buy.neg{background:rgba(229,99,107,.14);color:#E5636B}
+.lv-mg-total{grid-column:1 / -1;flex-direction:row;align-items:center;gap:20px;padding:14px 22px}
+.lv-mg-total b{font-family:Anton,sans-serif;font-weight:400;font-size:46px;color:#4FD1A5;white-space:nowrap}.lv-mg-total p{margin:0;font-size:16px;line-height:1.4;color:#C9CED6}
+.lv-mg-side{gap:10px}
+.lv-mg-donut{display:flex;align-items:center;gap:16px}
+.lv-mg-d{position:relative;flex-shrink:0}.lv-mg-d span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:#9AA3AE;text-align:center}
+.lv-mg-d span b{font-family:Anton,sans-serif;font-weight:400;font-size:36px;color:#E9EBEE;line-height:1}
+.lv-mg-leg{display:flex;flex-direction:column;gap:8px;font-size:16px}.lv-mg-leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.lv-mg-leg em{display:block;font-style:normal;font-size:13px;color:#9AA3AE;margin-left:18px}
+.lv-mg-holder{display:grid;grid-template-columns:1fr auto;gap:0 10px;font-size:15px}.lv-mg-holder span{font-weight:800;color:#F2C43D}.lv-mg-holder em{grid-column:1 / -1;font-style:normal;font-size:12px;color:#9AA3AE}
+
+.solid-hist{margin-top:14px}.solid-hist svg{display:block;width:100%}
+.solid-hist-pills,.solid-hist-yrs{display:flex;flex-wrap:wrap;gap:6px}.solid-hist-pills{margin:4px 0 8px}
+.solid-hist-pills button,.solid-hist-yrs button{background:var(--panel-2);border:1px solid var(--hair);color:var(--text-dim);border-radius:999px;padding:4px 12px;font:600 12px var(--font-body);cursor:pointer}
+.solid-hist-pills button.on,.solid-hist-yrs button.on{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#101216;border-color:transparent}

@@ -1068,12 +1068,63 @@ https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb. Une SAISON = une NICHE boudé
   (`-StoreDir` temporaire, noms factices TESTCO).
 - **Visuels (2026-11-22)** : ChatGPT ne fait que DÉCRIRE les images (`visuels_a_trouver`, jamais de lien) ; Claude les trouve sur les
   sites officiels avec le skill **`wolf-live-images`** (~/.claude/skills), les envoie au serveur (`POST /api/atelier/media`, en-tête
-  Origin du port local) et rend `dossier-complet-<date>.json` (ou un paquet `type:"images"`) dans `Desktop\Wolf Academy\LIVE\<saison>\<entreprise>\`,
-  importé par l'utilisateur (« 📂 Choisir un fichier »). `it.images = [{id, f, quoi, etape ('metier' ou n°), credit, page}]` ; `f` doit
+  Origin du port local), écrit `dossier-complet-<date>.json` dans `Desktop\Wolf Academy\LIVE\<saison>\<entreprise>\` et **l'IMPORTE LUI-MÊME**
+  par l'import de l'appli (navigateur intégré, décision de l'utilisateur 2026-11-22 : « moi j'ai rien à faire ») ; « 📂 Choisir un fichier »
+  importe désormais tout de suite (avant, il fallait aussi cliquer « Importer » : un import de K+S s'était perdu ainsi). `it.images = [{id, f, quoi, etape ('metier' ou n°), credit, page}]` ; `f` doit
   être un nom de fichier rangé par le serveur (une adresse internet est ignorée). Écran « Ce qu'elle fait » (id `'metier'`, après le
   pari d'entrée : mosaïque des 4 premières images `metier`), bouton « 🖼 Visuels (n) » + visionneuse sur les autres étapes, section
   « 🖼 Les visuels » en préparation (fichiers, Ctrl+V, adresse via /api/atelier/fetch ; retirer = `imagesTrash`). Les étapes gardent
   leur numéro (le prompt s'y réfère), l'affichage numérote par position (11 écrans).
+- **Étape 5 = valorisation de l'onglet VALORISATION (2026-11-22, demande de l'utilisateur)** : `valoFromTab` lit
+  `objectifsFile.courant[nom][méthode]` (sinon le dernier objectif enregistré), méthode la plus récemment réglée par défaut,
+  pastilles pour changer (`live.valoMeth`) ; prix = base × multiple (EV/EBITDA : − dette nette TradingView par action) pour
+  pessimiste / réaliste / optimiste. « Refaire en direct » (`live.valoLive`) revient au calcul du live (multiples du chat / du loup).
+  Rien n'est écrit dans l'onglet Valorisation. Écrans d'ouverture : `branches` (grand secteur, `GRANDS_SECTEURS` : Chimie = 7
+  branches fixes), `secteur` (niches du dossier SAISON), `chaine` (chaîne de valeur), logos TradingView par nom (`coChip`).
+- **Écran « Comment c'est fabriqué » (id `'process'`, 2026-11-22, demande de l'utilisateur)** : juste après « Ce qu'elle fait »,
+  le procédé de fabrication en 3 à 6 cartes (photo, numéro, titre, 2 phrases simples, flèches) + un chiffre clé + un encart + la bulle
+  du loup. Données = `it.process` (paquet `{"contrat":"wolf-live/1","type":"process", entreprise, sym, titre, sous_titre,
+  etapes:[{titre, texte, f, credit, page}], chiffre:{label, valeur, texte}, encart:{titre, texte, f}, bulle, a_dire:[…], sources}`),
+  importé par « 📥 Importer » de l'entreprise (ancien procédé gardé dans `it.oldProcess`) ; repli sur `dossier.etape_process`. Images
+  `etape:'process'`, `a_dire` au prompteur. Claude cherche les photos sur le site officiel, les envoie au serveur et IMPORTE le paquet
+  lui-même (« explique le procédé de X dans le live »). Fait pour K+S (kpluss.com) : paquet dans `Desktop\Wolf Academy\LIVE\…\K+S\`.
+- **Skill `prompt-live` (2026-11-22, ~/.claude/skills)** : dès que l'utilisateur donne le dossier ChatGPT d'une entreprise, Claude
+  importe, PUIS finit la recherche lui-même (sans qu'on le demande) : rapport annuel + site officiel → paquet `{"type":"complement",
+  metier, produits, produits_a_dire, process}` importé par « 📥 Importer ». Écrans : **« Ce qu'elle fait »** enrichi (`it.metierPlus` :
+  2-3 pôles avec part du CA, sous-familles en %, place dans le monde, régions ; sinon l'ancienne mosaïque), **« Ce qu'elle vend »**
+  (id `'produits'`, `it.produits` : 8 cartes photo + marques + usage + clients, `fit:"contain"` pour les paquets), puis « Comment c'est
+  fabriqué ». Réimport : ancienne version dans `it.old`, anciens visuels produits/procédé dans `imagesTrash`. Wikimedia : téléchargé par
+  le NAVIGATEUR (le terminal reçoit 429). Images ≤ 1600 px. Fait pour K+S (`complement-K+S-2026-11-22.json`).
+- **Capitalisation boursière en EUROS partout (2026-11-23, demande de l'utilisateur)** : `capOf(sym)` / `capTxt(sym)` / `capFmt` dans
+  live.js lisent `market_cap_basic` sur le scanner public TradingView avec `price_conversion: {to_currency:'eur'}` (TradingView convertit
+  lui-même, vérifié : K+S 2,2 Md€, Yara 9,1 Md€, Nutrien 27,9 Md€), par lots, cache localStorage `wolfLiveCaps` 12 h (simple cache, pas
+  dans `KEYS`). Affichée sur : cartes des entreprises de la saison, candidates, puces des écrans d'ouverture (`coChip` ; symbole trouvé
+  par la recherche TradingView et mémorisé dans `wolfLiveCoSyms`, ou celui des entreprises de la saison), tuile « Capitalisation » du
+  pari d'entrée, puces du Radar (même lecture du scanner). Rien à saisir.
+- **Cours EN DIRECT (2026-11-23)** : avant, le live affichait le dernier relevé GARDÉ (`tvFetchSnapshot(sym, true)` = cache du
+  serveur, parfois de la veille : 12,44 € au lieu de 11,85 €). Maintenant `tvLive(sym)` relit TradingView sans cache après le premier
+  affichage, remplace la dernière clôture hebdo par le cours du moment, et `armLiveTick()` rafraîchit toutes les 60 s les écrans à
+  cours (`LIVE_STEPS` = pari d'entrée, combien elle vaut, quand entrer, verdict) ; témoin « ● cours en direct · HH:MM » en tête de
+  scène (`liveStamp`). « Cours du jour » du mode préparation aussi en direct.
+- **Écran « Ses acquisitions » (id `'acquisitions'`, 2026-11-23)** : après « Comment c'est fabriqué ». 3-5 cartes chronologiques
+  (ACHAT vert / VENTE rouge / EN COURS or / FUSION bleu : année, nom, montant, ce que c'est, ce que c'est devenu, photo ou année
+  en grand) + chiffre clé + stratégie + bulle du loup. Données = `it.acquisitions` (paquet `complement`, clé `acquisitions`, skill
+  prompt-live) ; repli sur le bloc `acquisitions.operations` du dossier ChatGPT. Le prompt LIVE de `docs/prompts-live-chatgpt.md`
+  demande désormais `metier_detail` (activités en % du CA, marques grand public, parts de marché, régions) et `acquisitions`.
+  K+S : Morton Salt 2009, Potash One 2011, vente du sel des Amériques 2021 (3,2 Md$), Qemetica 2026 (350-380 M€, ≈ 7× EBITDA).
+- **Rentabilité, solidité, management (2026-11-23, `js/solidite.js` = `window.SOLIDITE`)** : TradingView (scanner public appelé depuis
+  le navigateur, aucun changement du serveur) donne en valeur ACTUELLE le ROIC (`return_on_invested_capital_fq`), les marges, le quick
+  ratio (`quick_ratio_fq`), la dette / fonds propres (`debt_to_equity_fq`), la rotation des actifs (`asset_turnover_current`) ; en
+  HISTORIQUE annuel seulement CA, marge brute, EBITDA, résultat, BPA, dividende, FCF, dette totale, total de l'actif (aucune série
+  `_fq_h`, pas d'historique du quick ratio, des fonds propres ni du ROIC : vérifié). Déduits : marges par année, rotation (CA ÷ actif),
+  actions en circulation (résultat ÷ BPA dilué), payout (dividende ÷ BPA). (1) Onglet Analyse : bloc « Rentabilité & solidité
+  financière » sous les ratios clés (`#solidGrid`, 6 cartes vert / or / rouge, valeur de l'exercice rappelée si elle s'écarte du
+  12 mois). (2) Le Live, 3 écrans après « Ses acquisitions » : `management` (« Qui la dirige, qui la possède » : 4 dirigeants avec
+  photo officielle, parcours, achats d'actions déclarés ; actionnariat en anneau, pays, gros porteurs — `it.management`), `solidite`
+  (« Rentable et solide ? » : 6 tuiles + « L'évolution » au choix : séries TradingView + `it.ratiosHist` relevé par Claude dans les
+  rapports annuels) et `histo` (« Ses chiffres dans le temps » : CA, actions en circulation, dividende + payout, 10 / 20 ans / Max).
+  `management` et `ratios_historiques` arrivent par le paquet « complement » (skill prompt-live, étapes 5 ter / 5 quater). Fait pour
+  K+S (`management-K+S-2026-11-23.json`). K+S : TradingView mélange 12 mois très positifs et exercice 2025 très négatif (dépréciation).
 - **Loups du live** : un loup par écran (`LOUP_SLOTS`, helper `wolf(rôle)`), fichiers `data/live/loups/<rôle>.png` générés par
   l'utilisateur avec ChatGPT (`docs/prompts-loups-live.md`) et rangés par Claude (« range les loups du live », skill `wolf-live-images`) ;
   fichier absent = repli automatique sur les 4 loups des fiches thèse (`data/live/loup_*.png`).
@@ -1299,7 +1350,10 @@ champs déjà présents dans `companies` (aucune nouvelle colonne `COL` nécessa
   explicitement après discussion des options avec l'utilisateur, voir aussi la contrainte
   "pas de backend" du projet).
 
-### Méthode cyclique : FCF normalisé 7 ans ajusté au CA actuel (fait, 2026-11-22, méthode de l'utilisateur)
+### Méthode cyclique : FCF normalisé ajusté au CA actuel (fait, 2026-11-22, méthode de l'utilisateur)
+**Durée au choix (2026-11-22)** : 7 / 10 / 15 / 20 ans / tout (boutons du bloc, 10 ans par défaut — 7 ans ne couvrait pas un cycle complet),
+gardée par entreprise dans `multiples.json` `fcf[nom].cyclicYears` ; le cache garde les chiffres TradingView BRUTS et le calcul se refait.
+Le Live utilise 10 ans. Le texte ci-dessous dit « 7 » pour l'ancienne valeur fixe.
 FCF normalisé = (Σ FCF 7 exercices ÷ Σ CA 7 exercices) × CA 12 mois ; × multiple = valeur d'entreprise ; − dette nette ; ÷ actions.
 Moteur pur `VALO_MULTIPLES.cyclicFcf7` / `cyclicPrice` (js/valo-multiples.js), données TradingView (`free_cash_flow_fy_h`,
 `total_revenue_fy_h` — un RAPPORT, donc la devise des séries annuelles importe peu —, `total_revenue_ttm`, `net_debt_fq`,

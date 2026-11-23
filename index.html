@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261122c">
+<link rel="stylesheet" href="css/style.css?v=20261123e">
 </head>
 <body>
 <div class="wrap">
@@ -171,6 +171,12 @@
       <div class="ratio-card"><div class="k">Médiane P/FCF</div><div class="v" id="rMedFcf">—</div><div class="sub">multiple médian historique</div></div>
       <div class="ratio-card"><div class="k">P/FCF actuel</div><div class="v" id="rPfcfActuel">—</div><div class="sub">multiple payé aujourd'hui</div></div>
     </div>
+
+    <!-- Rentabilité & solidité financière (2026-11-23), voir js/solidite.js -->
+    <div class="section-label">Rentabilité &amp; solidité financière</div>
+    <div class="ratio-grid solid-grid" id="solidGrid"></div>
+    <p class="solid-note" id="solidNote"></p>
+    <div class="chart-card solid-hist" id="solidHist" style="display:none"></div>
 
     <!-- Refonte v3 (maquette validée 2026-11-13) : deux graphiques séparés, voir js/analyse-v3.js -->
     <div class="av3-charts" id="av3Charts">
@@ -1886,12 +1892,13 @@
 </div>
 
 <script src="js/stockage-fichier.js?v=20261115a"></script>
-<script src="js/app.js?v=20261122a"></script>
+<script src="js/app.js?v=20261123a"></script>
 <script src="js/portefeuille-ia.js?v=20261113a"></script>
 <script src="js/taille-position.js?v=20261115a"></script>
 <script src="js/mes-portefeuilles.js?v=20261120a"></script>
 <script src="js/valo-multiples.js?v=20261122a"></script>
 <script src="js/liste-prix.js?v=20261115a"></script>
+<script src="js/solidite.js?v=20261123c"></script>
 <script src="js/analyse-v3.js?v=20261113d"></script>
 <script src="js/tv-listes.js?v=20261113a"></script>
 <script src="js/macro-tv.js?v=20261113c"></script>
@@ -1902,7 +1909,7 @@
 <script src="js/fiches-these.js?v=20261115b"></script>
 <script src="js/publications.js?v=20261111j"></script>
 <script src="js/studio.js?v=20261121a"></script>
-<script src="js/live.js?v=20261122d"></script>
+<script src="js/live.js?v=20261123i"></script>
 <script src="js/stylo.js?v=20261110a"></script>
 </body>
 </html>
