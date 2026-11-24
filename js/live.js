@@ -341,7 +341,7 @@ function parseDossier(txt){
   t = t.slice(a, b + 1).replace(/[“”]/g, '"');
   let d; try { d = JSON.parse(t); } catch(e){ throw new Error('Le bloc n’est pas un JSON valide (' + e.message + '). Redemande à ChatGPT « uniquement le bloc JSON ».'); }
   if (!d || !/^wolf-live\//.test(String(d.contrat || ''))) throw new Error('Ce n’est pas un dossier « wolf-live » (champ contrat).');
-  if (!['entreprise', 'saison', 'images', 'process', 'complement'].includes(d.type)) throw new Error('Type inconnu : « ' + d.type + ' » (attendu : entreprise, saison, images, process ou complement).');
+  if (!['entreprise', 'saison', 'images', 'process', 'complement', 'comprendre'].includes(d.type)) throw new Error('Type inconnu : « ' + d.type + ' » (attendu : entreprise, saison, images, process, complement ou comprendre).');
   return d;
 }
 // Contrôle à la réception : rien n'est refusé sauf le contrat ; tout ce qui manque est signalé « à vérifier ».
@@ -354,6 +354,7 @@ function checkDossier(d){
   if (d.type === 'images'){ if (!(d.images || []).length) w.push('Aucune image dans le paquet.'); return w; }
   if (d.type === 'process'){ if (!(d.etapes || []).length) w.push('Aucune étape dans le procédé.'); return w; }
   if (d.type === 'complement') return w;
+  if (d.type === 'comprendre'){ if (!(d.ecrans || []).length) w.push('Aucun écran dans le chapitre.'); if (!(d.sources || []).length) w.push('Chapitre sans sources.'); return w; }
   if (!(d.images || []).length) w.push('Aucun visuel : donne ce dossier à Claude (« complète les images du live ») avant le mardi.');
   if (!d.meta || !d.meta.entreprise) w.push('Nom de l’entreprise absent (meta.entreprise).');
   noSrc(d.etape2_devinettes, 'Devinettes'); noSrc(d.etape3_pourquoi_bas, 'Pourquoi c’est bas'); noSrc(d.etape4_fosse, 'Fossé');
@@ -390,6 +391,14 @@ function importInto(d, target){
     const s = target && target.kind === 'saison' ? target : (() => { const id = uid('s'); const ns = { id, kind: 'saison', niche: d.secteur || 'Nouvelle saison', industrie: d.industrie_tradingview || '', createdAt: new Date().toISOString(), order: [], dossier: null }; D.items[id] = ns; return ns; })();
     s.dossier = Object.assign({}, s.dossier || {}, d); if (d.secteur) s.niche = d.secteur; if (d.industrie_tradingview && !s.industrie) s.industrie = d.industrie_tradingview; s.importedAt = new Date().toISOString();
     markDirty(); return s;
+  }
+  // Chapitre « Comprendre le secteur » (Claude, 2026-11-24) : rangé dans la SAISON ; l'ancien chapitre reste dans s.oldComprendre.
+  if (d.type === 'comprendre'){
+    const s = target && target.kind === 'saison' ? target : null; if (!s) throw new Error('Ouvre d’abord la saison avant d’importer ce chapitre.');
+    if (s.comprendre) (s.oldComprendre = s.oldComprendre || []).push({ at: new Date().toISOString(), v: s.comprendre });
+    s.comprendre = { titre: d.titre || 'Comprendre le secteur', branche: d.branche || '', at: new Date().toISOString(), sources: d.sources || [], ecrans: (d.ecrans || []).filter(e => e && typeof e === 'object') };
+    if (d.branche && !s.branche) s.branche = d.branche;
+    markDirty(); s._lastImport = s.comprendre.ecrans.length; return s;
   }
   // Paquet PROCÉDÉ (Claude, 2026-11-22) : écran « Comment c'est fabriqué » de l'entreprise ouverte (ou retrouvée par son nom).
   // L'ancien procédé est gardé dans it.oldProcess (rien n'est perdu).
@@ -521,32 +530,83 @@ async function fillSuivi(){
 }
 
 /* ---------- une saison ---------- */
+// Page d'une saison (refaite le 2026-11-24, maquette https://claude.ai/artifact/VS6byzs87Q3VdssjsfVuQN) : les entreprises de la
+// saison TOUT EN HAUT, puis le grand secteur dont les branches se cliquent (la branche de la saison ouvre ses sous-niches, avec
+// un « ＋ » par entreprise pour l'ajouter à la saison, sans limite de mardis), puis le chapitre « Comprendre » (écrans communs à
+// toutes les entreprises de la saison, lancés en plein écran avant le live de son choix), puis la présentation du secteur.
+const plainTxt = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const nkName = x => plainTxt(x).replace(/\b(the|group|groupe|company|international|inc|ltd|ag|sa|se|nv|asa|plc|corp|corporation|holdings?)\b/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
+function sectorOf(s){
+  const sd = (s && s.dossier) || {}, ctx = plainTxt([sd.industrie_tradingview, s && s.industrie, sd.secteur, s && s.niche].join(' '));
+  const g = GRANDS_SECTEURS.find(x => x.cle.test(ctx)); if (!g) return null;
+  const hit = (s.branche && g.branches.find(b => b.branche === s.branche)) || g.branches.find(b => b.cle.test(ctx)) || null;
+  return { g, hit };
+}
+// Entreprise déjà dans la saison ? (par symbole TradingView, sinon par nom)
+function inSaison(s, name, sym){ const k = nkName(name); return entreprisesOf(s).find(e => (sym && e.sym === sym) || (k && (nkName(e.nom) === k || nkName(e.nom).includes(k) || k.includes(nkName(e.nom))))) || null; }
+function candSym(s, name){ const k = nkName(name); const c = (((s.dossier || {}).candidates) || []).find(x => nkName(x.nom) === k); return c ? c.symbole_tradingview : (coSyms[coKey(name)] || ''); }
+function coBtn(s, name){
+  const sym = candSym(s, name), there = inSaison(s, name, sym), id = coLogos[coKey(name)];
+  if (id === undefined || coSyms[coKey(name)] === undefined) coQueue.add(String(name || '').trim());
+  const img = id ? `<img src="https://s3-symbol-logo.tradingview.com/${esc(id)}--big.svg" alt="">` : `<i>${esc(String(name || '?').trim().charAt(0).toUpperCase())}</i>`;
+  const cap = capTxt(sym);
+  return `<button class="lv-nco ${there ? 'in' : ''}" data-lv="add-co" data-n="${esc(name)}" ${there || !serverOk ? 'disabled' : ''} aria-label="${there ? esc(name) + ' est déjà dans la saison' : 'Ajouter ' + esc(name) + ' à la saison'}">${img}<span><b>${esc(name)}</b>${cap ? `<em>${cap}</em>` : ''}</span><span class="lv-nco-add">${there ? '✓' : '＋'}</span></button>`;
+}
+function branchHtml(s){
+  const so = sectorOf(s); if (!so) return '';
+  const sd = s.dossier || {}, mine = so.hit ? so.hit.branche : null, open = ui.branch === undefined ? mine : ui.branch;
+  const cur = so.g.branches.find(b => b.branche === open);
+  let panel = '';
+  if (cur){
+    const ns = cur.branche === mine ? (sd.niches_etudiees || []).filter(n => nkName(n.niche) !== nkName(sd.secteur) && (n.entreprises || []).length) : [];
+    const groups = ns.length ? ns.map(n => ({ t: n.niche, d: n.ce_qu_elle_fait || '', cos: n.entreprises || [] })) : [{ t: cur.branche, d: cur.ce_qu_elle_fait, cos: cur.exemples_entreprises || [] }];
+    panel = `<div class="lv-niches">${groups.map((n, i) => `<div class="lv-niche" style="border-top-color:${NICHE_COLORS[i % NICHE_COLORS.length]}"><h4>${esc(String(n.t).toUpperCase())}</h4>${n.d ? `<p>${esc(n.d)}</p>` : ''}${n.cos.map(c => coBtn(s, c)).join('')}</div>`).join('')}</div>
+      ${cur.branche !== mine ? `<p class="lv-sub">Exemples de la branche. Les sous-niches arrivent avec un dossier SAISON consacré à cette branche.</p>` : ''}`;
+    setTimeout(coResolve, 0);
+  }
+  return `<section class="lv-card"><div class="lv-kicker">Le grand secteur</div><h3 style="margin:2px 0 4px">${esc(so.g.nom)} : ${so.g.branches.length} branches</h3>
+    <p class="lv-sub">Clique sur une branche : ses sous-niches et leurs entreprises s'ouvrent dessous. « ＋ » ajoute l'entreprise à la saison (un mardi de plus).</p>
+    <div class="lv-branches">${so.g.branches.map(b => { const on = b.branche === open, me = b.branche === mine;
+      return `<button class="lv-branch ${on ? 'on' : ''} ${me ? 'me' : ''}" data-lv="branch" data-b="${esc(b.branche)}" aria-expanded="${on}"><span class="lv-kicker ${me ? 'gold' : ''}">${me ? '★ Cette saison' : 'Branche'}</span><b>${esc(b.branche.toUpperCase())}</b><span class="lv-sub">${esc((b.exemples_entreprises || []).slice(0, 3).join(', '))}</span></button>`; }).join('')}</div>${panel}</section>`;
+}
+const NICHE_COLORS = ['#4A9FE0', '#F2C43D', '#E5636B', '#8B7FE8', '#4FD1A5', '#C9CED6'];
+function comprendreCardHtml(s){
+  const C = s.comprendre;
+  return `<section class="lv-card"><div class="lv-row"><div class="lv-grow"><div class="lv-kicker gold">Avant le live, au choix</div><h3 style="margin:2px 0 4px">📚 ${esc(C ? C.titre || 'Comprendre le secteur' : 'Comprendre le secteur')}</h3>
+      <p class="lv-sub">${C ? `${C.ecrans.length} écrans communs à toutes les entreprises de la saison${C.at ? ' · préparés le ' + esc(String(C.at).slice(0, 10)) : ''}. Tu les lances en plein écran avant le live de ton choix, ou pas du tout.` : 'Pas encore préparé. Demande à Claude « prépare le chapitre Comprendre de la saison » : il fait les recherches sourcées et l’importe ici.'}</p></div>
+      ${C ? `<button class="lv-btn gold" data-lv="comp-go" data-i="0">▶ Présenter en plein écran</button>` : ''}</div>
+    ${C ? `<div class="lv-chap">${C.ecrans.map((e, i) => `<button data-lv="comp-go" data-i="${i}"><span class="lv-n">${i + 1}</span><span>${esc(e.titre || 'Écran ' + (i + 1))}</span></button>`).join('')}</div>` : ''}
+    ${C && (C.sources || []).length ? `<details class="lv-sub" style="margin-top:10px"><summary>Sources (${C.sources.length})</summary><ol class="lv-srclist">${C.sources.map(x => `<li>${esc(x.titre || x)}${x.url ? ` · <span class="lv-src">${esc(x.url)}</span>` : ''}</li>`).join('')}</ol></details>` : ''}</section>`;
+}
 function viewSaison(){
   const s = D.items[ui.saison]; if (!s){ ui.view = 'home'; return viewHome(); }
   const d = s.dossier, es = entreprisesOf(s), ranked = es.filter(e => scoreOf(e).done);
   return `<div class="lv-actions"><button class="lv-btn" data-lv="home">← Mes saisons</button><span class="lv-grow"></span>
-    <button class="lv-btn" data-lv="copy-saison">📋 Copier le prompt SAISON</button><button class="lv-btn" data-lv="import">📥 Importer le dossier de la saison</button>
+    <button class="lv-btn" data-lv="copy-saison">📋 Copier le prompt SAISON</button><button class="lv-btn" data-lv="import">📥 Importer (dossier de la saison, chapitre Comprendre)</button>
     <button class="lv-btn gold" data-lv="match" ${ranked.length >= 2 ? '' : 'disabled title="Il faut au moins 2 entreprises passées au live"'}>🏆 Le match final</button></div>
   <section class="lv-card"><div class="lv-row"><div style="flex:1;min-width:0"><label class="lv-kicker">Industrie TradingView <input class="lv-ind-in" data-lvin="industrie" list="lvIndList" value="${esc(s.industrie || '')}" placeholder="choisis-la dans le Radar"></label><datalist id="lvIndList">${(radar || []).map(r => `<option value="${esc(r.ind)}">`).join('')}</datalist>
-    <input class="lv-title-in" data-lvin="niche" value="${esc(s.niche)}" aria-label="Nom de la niche" style="width:100%"></div>
+    <input class="lv-title-in" data-lvin="niche" value="${esc(s.niche)}" aria-label="Nom de la saison" style="width:100%"></div>
     <button class="lv-btn danger sm" data-lv="trash" data-id="${s.id}">🗑 Mettre la saison à la corbeille</button></div>
-    ${d ? `<div class="lv-row" style="margin-top:14px"><h3 style="margin:0">🎬 Présentation du secteur (ouvre chaque live)</h3><span class="lv-grow"></span>${es.length ? `<button class="lv-btn gold" data-lv="go-live" data-id="${es[0].id}" data-step="branches">▶ Présenter en plein écran</button>` : ''}</div>
+    <h3 style="margin:14px 0 8px">Les entreprises de la saison (${es.length})</h3>
+    ${es.length ? `<div class="lv-grid">${es.map((e, i) => { const sc = scoreOf(e), ok = !!e.dossier;
+      return `<div class="lv-co"><div class="lv-inl">${logo(e, 46)}<div><div class="lv-kicker">MARDI ${i + 1}</div><b>${esc(e.nom)}</b><div class="lv-sub">${esc(e.sym || 'symbole ?')}${capTxt(e.sym) ? ` · <b class="lv-capb">Capi. ${capTxt(e.sym)}</b>` : ''}</div></div></div>
+      <div class="lv-sub">${ok ? '✓ Dossier importé' : '✗ Pas de dossier'} · ${sc.done ? 'Wolf Score ' + fr(sc.tot, 1) + ' / 100' : 'pas encore au live'}</div>
+      <div class="lv-row"><button class="lv-btn sm" data-lv="open-prep" data-id="${e.id}">Préparer</button><button class="lv-btn sm gold" data-lv="go-live" data-id="${e.id}">▶ Mode live</button>
+      <button class="lv-btn sm" data-lv="move" data-id="${e.id}" data-d="-1" aria-label="Avancer d'un mardi" ${i ? '' : 'disabled'}>↑</button><button class="lv-btn sm" data-lv="move" data-id="${e.id}" data-d="1" aria-label="Reculer d'un mardi" ${i < es.length - 1 ? '' : 'disabled'}>↓</button></div></div>`; }).join('')}</div>` : '<p class="lv-sub">Aucune entreprise : ajoute-les depuis les branches ci-dessous, les candidates ou la recherche.</p>'}
+    ${d && (d.candidates || []).length ? `<h4>Candidates proposées par ChatGPT</h4><div class="lv-chips">${d.candidates.map((c, i) => { const has = !!inSaison(s, c.nom, c.symbole_tradingview);
+      return `<button class="lv-chip big ${has ? 'on' : ''}" data-lv="add-cand" data-i="${i}" ${has || !serverOk ? 'disabled' : ''}><b>${esc(c.nom)}</b> <span>${esc(c.symbole_tradingview || '')}${c.eligible_pea === true ? ' · PEA' : c.eligible_pea === false ? ' · hors PEA' : ''}${capTxt(c.symbole_tradingview) ? ' · Capi. ' + capTxt(c.symbole_tradingview) : ''}</span><em>${esc(c.pourquoi_elle_est_basse || '')}</em></button>`; }).join('')}</div>` : ''}
+    <div class="lv-search"><input id="lvSearch" placeholder="Ajouter une entreprise : tape son nom (recherche TradingView)" aria-label="Rechercher une entreprise" ${serverOk ? '' : 'disabled'}><div id="lvSugg" class="lv-sugg"></div></div>
+  </section>
+  ${branchHtml(s)}
+  ${comprendreCardHtml(s)}
+  <section class="lv-card">
+    ${d ? `<div class="lv-row"><h3 style="margin:0">🎬 Présentation du secteur (ouvre chaque live)</h3><span class="lv-grow"></span>${es.length ? `<button class="lv-btn gold" data-lv="go-live" data-id="${es[0].id}" data-step="branches">▶ Présenter en plein écran</button>` : ''}</div>
       ${['branches', 'secteur', 'chaine'].map(k => `<div class="lv-card" style="margin-top:12px">${introHtml(k, s, null)}</div>`).join('')}
       <p class="lv-big">${esc(d.en_une_phrase || '')}</p>
       <div class="lv-cols"><div><h4>Pourquoi elle est boudée</h4><ul class="lv-list">${(d.pourquoi_boude || []).map(f => `<li><b>${esc(f.fait)}</b> ${esc(f.chiffre || '')}<div class="lv-src">${esc(f.source || 'source ?')}</div></li>`).join('')}</ul></div>
       <div><h4>La chaîne de valeur</h4><ol class="lv-list">${(d.chaine_de_valeur || []).map(m => `<li><b>${esc(m.maillon)}</b> — ${esc(m.ce_qui_s_y_fait || '')}<div class="lv-src">${esc((m.exemples_entreprises || []).join(', '))}</div></li>`).join('')}</ol></div></div>
       ${checkDossier(d).length ? `<div class="lv-warn">${checkDossier(d).map(x => '⚠ ' + esc(x)).join('<br>')}</div>` : ''}`
-      : `<p class="lv-sub">Pas encore de dossier de saison. 1) « Copier le prompt SAISON » 2) colle-le dans ChatGPT 3) « Importer le dossier de la saison ».</p>`}
-  </section>
-  <section class="lv-card"><h3>Les entreprises de la saison</h3>
-    ${es.length ? `<div class="lv-grid">${es.map((e, i) => { const sc = scoreOf(e), ok = !!e.dossier;
-      return `<div class="lv-co"><div class="lv-inl">${logo(e, 46)}<div><div class="lv-kicker">MARDI ${i + 1}</div><b>${esc(e.nom)}</b><div class="lv-sub">${esc(e.sym || 'symbole ?')}${capTxt(e.sym) ? ` · <b class="lv-capb">Capi. ${capTxt(e.sym)}</b>` : ''}</div></div></div>
-      <div class="lv-sub">${ok ? '✓ Dossier importé' : '✗ Pas de dossier'} · ${sc.done ? 'Wolf Score ' + fr(sc.tot, 1) + ' / 100' : 'pas encore au live'}</div>
-      <div class="lv-row"><button class="lv-btn sm" data-lv="open-prep" data-id="${e.id}">Préparer</button><button class="lv-btn sm gold" data-lv="go-live" data-id="${e.id}">▶ Mode live</button>
-      <button class="lv-btn sm" data-lv="move" data-id="${e.id}" data-d="-1" aria-label="Avancer d'un mardi" ${i ? '' : 'disabled'}>↑</button><button class="lv-btn sm" data-lv="move" data-id="${e.id}" data-d="1" aria-label="Reculer d'un mardi" ${i < es.length - 1 ? '' : 'disabled'}>↓</button></div></div>`; }).join('')}</div>` : '<p class="lv-sub">Aucune entreprise : ajoute-les depuis les candidates du dossier ou par la recherche.</p>'}
-    ${d && (d.candidates || []).length ? `<h4>Candidates proposées par ChatGPT</h4><div class="lv-chips">${d.candidates.map((c, i) => { const has = es.some(e => e.sym && e.sym === c.symbole_tradingview || e.nom === c.nom);
-      return `<button class="lv-chip big ${has ? 'on' : ''}" data-lv="add-cand" data-i="${i}" ${has || !serverOk ? 'disabled' : ''}><b>${esc(c.nom)}</b> <span>${esc(c.symbole_tradingview || '')}${c.eligible_pea === true ? ' · PEA' : c.eligible_pea === false ? ' · hors PEA' : ''}${capTxt(c.symbole_tradingview) ? ' · Capi. ' + capTxt(c.symbole_tradingview) : ''}</span><em>${esc(c.pourquoi_elle_est_basse || '')}</em></button>`; }).join('')}</div>` : ''}
-    <div class="lv-search"><input id="lvSearch" placeholder="Ajouter une entreprise : tape son nom (recherche TradingView)" aria-label="Rechercher une entreprise" ${serverOk ? '' : 'disabled'}><div id="lvSugg" class="lv-sugg"></div></div>
+      : `<p class="lv-sub">Pas encore de dossier de saison. 1) « Copier le prompt SAISON » 2) colle-le dans ChatGPT 3) « Importer ».</p>`}
   </section>`;
 }
 
@@ -600,20 +660,157 @@ function viewPrep(){
   </div>`;
 }
 
-/* ======================= MODE LIVE (scène 1600 × 900) ======================= */
-function openLive(id, step){
-  ui.item = id; ui.step = stepIdx(step) >= 0 ? step : STEPS[0][0]; ui.liveOpen = true; ui.match = false; ui.lb = null;
+/* ======================= CHAPITRE « COMPRENDRE LE SECTEUR » (2026-11-24) =======================
+   Écrans communs à toutes les entreprises d'une saison (le pourquoi du secteur, sa matière, son cycle, les signaux à surveiller),
+   rangés dans la SAISON : s.comprendre = { titre, branche, at, sources:[{titre,url}], ecrans:[écran] } (paquet Claude
+   { contrat:'wolf-live/1', type:'comprendre', … }, importé dans la saison ; l'ancien chapitre est gardé dans s.oldComprendre).
+   Un écran = { titre, sous_titre, colonnes:[[bloc…]…], poids:[…], loup, a_dire:[…], sources:'…' }. Blocs :
+     texte {kicker, texte, couleur} · chiffre {kicker, valeur, texte, couleur} · flux {items:[{titre,texte,accent}]}
+     nutriments {items:[{lettre,nom,couleur,lignes:[[libellé,texte]]}]} · schema {nom:'plante'|'evaporite'} · image {f, legende, credit}
+     graphe {titre, annees, series:[{nom,couleur,vals}], base100, unite, marques:[{annee,texte}], source}
+     perf {titre} = performance boursière 1 an EN DIRECT des entreprises de la saison (+ b.ajouter [{nom,sym}]) via le scanner TradingView
+     signaux {items:[{titre, sym, diviseur, valeur, unite, texte, feu:'g'|'o'|'r', regle:{sens:'haut'|'bas', vert, rouge}, source}]} :
+       si `sym`, la valeur est relue EN DIRECT sur TradingView (/api/tv/history, dernière clôture) et le feu se recalcule avec `regle`.
+   Texte : **mot** = en or. Rien n'est propre à une entreprise : le même moteur sert pour toutes les saisons. */
+const md = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b class="gold">$1</b>');
+const CP_LIVE = { perf: {}, sig: {}, at: 0 };
+function openComp(sidS, i){
+  const s = D.items[sidS]; if (!s || !s.comprendre) return;
+  ui.comp = { s: sidS, i: Math.max(0, Math.min(s.comprendre.ecrans.length - 1, i || 0)) }; ui.liveOpen = true; ui.match = false; ui.lb = null;
   let st = $('lvStageWrap'); if (!st){ st = document.createElement('div'); st.id = 'lvStageWrap'; st.className = 'lv-stage-wrap'; st.innerHTML = '<div id="lvStage" class="lv-stage"></div>'; document.body.appendChild(st); }
   renderStage(); fitStage();
 }
-function openMatch(){ ui.liveOpen = true; ui.match = true; let st = $('lvStageWrap'); if (!st){ st = document.createElement('div'); st.id = 'lvStageWrap'; st.className = 'lv-stage-wrap'; st.innerHTML = '<div id="lvStage" class="lv-stage"></div>'; document.body.appendChild(st); } renderStage(); fitStage(); }
-function closeLive(){ clearInterval(liveTick); ui.liveOpen = false; const st = $('lvStageWrap'); if (st) st.remove(); render(); }
+function compHead(s, C){
+  return `<div class="lv-shead"><span class="lv-sbrand">LE LOUP À CONTRE-COURANT</span><span class="lv-sdim">${esc(C.titre || 'Comprendre le secteur')}</span><span class="lv-grow"></span>
+    <span class="lv-dots">${C.ecrans.map((e, i) => `<button class="${i <= ui.comp.i ? 'on' : ''}" data-lv="comp-step" data-i="${i}" title="${esc(e.titre || '')}" aria-label="Écran ${i + 1} : ${esc(e.titre || '')}">${i + 1}</button>`).join('')}</span></div>`;
+}
+function compFoot(C){ const k = ui.comp.i;
+  return `<div class="lv-sfoot"><button class="lv-btn sm" data-lv="live-close">✕ Quitter (Échap)</button><button class="lv-btn sm" data-lv="prompteur">🗒 Prompteur</button><span class="lv-grow"></span>
+  <button class="lv-btn" data-lv="prev" ${k > 0 ? '' : 'disabled'}>←</button><button class="lv-btn gold" data-lv="next" ${k < C.ecrans.length - 1 ? '' : 'disabled'}>Suivant →</button></div>`; }
+function compScreenHtml(s, e){
+  const cols = (e.colonnes || []).length ? e.colonnes : [[]], poids = e.poids || [];
+  return title(e.titre || '', e.sous_titre || '') + `<div class="lv-fit lv-cp-body">${cols.map((c, i) => `<div class="lv-cp-col" style="flex:${num(poids[i]) || 1} 1 0">${(c || []).map(b => cpBloc(s, b)).join('')}</div>`).join('')}</div>
+    <div class="lv-cp-foot">${e.loup ? `<div class="lv-wolf">${wolf('loupe')}<div class="lv-bubble">${md(e.loup)}</div></div>` : '<span></span>'}${e.sources ? `<span class="lv-src lv-cp-src">Sources : ${esc(e.sources)}</span>` : ''}</div>`;
+}
+function cpBloc(s, b){
+  if (!b || typeof b !== 'object') return '';
+  const pan = (inner, style, cls) => `<div class="lv-panel lv-cp-pan ${cls || ''}" style="${style || ''}">${inner}</div>`;
+  const kick = (t, c) => t ? `<div class="lv-kicker gold" ${c ? `style="color:${esc(c)}"` : ''}>${esc(t)}</div>` : '';
+  switch (b.type){
+    case 'texte': return pan(kick(b.kicker, b.couleur) + `<p class="lv-cp-p">${md(b.texte || '')}</p>`, b.couleur ? `border-left:6px solid ${esc(b.couleur)}` : '');
+    case 'chiffre': return pan(kick(b.kicker, b.couleur) + `<div class="lv-cp-big" ${b.couleur ? `style="color:${esc(b.couleur)}"` : ''}>${esc(b.valeur || '')}</div>${b.texte ? `<p class="lv-cp-p">${md(b.texte)}</p>` : ''}`, '', 'lv-cp-center');
+    case 'flux': return `<div class="lv-cp-flux">${(b.items || []).map((x, i) => `${i ? '<span class="lv-cp-arrow">→</span>' : ''}<div class="lv-panel lv-cp-pan"><b class="lv-cp-h" ${x.accent ? 'style="color:#F2C43D"' : ''}>${esc(String(x.titre || '').toUpperCase())}</b><p class="lv-cp-p">${md(x.texte || '')}</p></div>`).join('')}</div>`;
+    case 'nutriments': return `<div class="lv-cp-nut">${(b.items || []).map(x => `<div class="lv-panel lv-cp-pan" style="border-top:6px solid ${esc(x.couleur || '#F2C43D')}"><div class="lv-cp-letter" style="color:${esc(x.couleur || '#F2C43D')}">${esc(x.lettre || '')}</div><b class="lv-cp-h">${esc(String(x.nom || '').toUpperCase())}</b>
+      <dl>${(x.lignes || []).map(l => `<dt>${esc(l[0])}</dt><dd>${md(l[1])}</dd>`).join('')}</dl></div>`).join('')}</div>`;
+    case 'schema': return pan(cpSchema(b.nom), '', 'lv-cp-fill');
+    case 'image': return b.f ? `<figure class="lv-cp-img"><img src="${esc(mediaUrl(b.f))}" alt="${esc(b.legende || '')}"><figcaption>${esc(b.legende || '')}${b.credit ? ` <span class="lv-src">${esc(b.credit)}</span>` : ''}</figcaption></figure>` : '';
+    case 'graphe': return pan(kick(b.titre) + `<div class="lv-cp-chart">${cpChart(b)}</div><div class="lv-cp-leg">${(b.series || []).map(x => `<span><i style="background:${esc(x.couleur)}"></i>${esc(x.nom)}</span>`).join('')}</div>${b.source ? `<span class="lv-src">${esc(b.source)}</span>` : ''}`, '', 'lv-cp-fill');
+    case 'perf': return pan(kick(b.titre || 'Performance en bourse sur 1 an') + `<div class="lv-cp-chart">${cpPerf(s, b)}</div><span class="lv-src">TradingView, en direct${CP_LIVE.at ? ' · ' + new Date(CP_LIVE.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''}</span>`, '', 'lv-cp-fill');
+    case 'signaux': return `<div class="lv-cp-sig">${(b.items || []).map(x => cpSignal(x)).join('')}</div>`;
+  }
+  return '';
+}
+function cpSignal(x){
+  const L = x.sym && CP_LIVE.sig[x.sym], v = L && isNum(L.v) ? L.v / (num(x.diviseur) || 1) : null;
+  let feu = x.feu || 'o';
+  if (isNum(v) && x.regle){ const R = x.regle, up = R.sens !== 'bas'; feu = up ? (v >= R.vert ? 'g' : v <= R.rouge ? 'r' : 'o') : (v <= R.vert ? 'g' : v >= R.rouge ? 'r' : 'o'); }
+  const val = isNum(v) ? fr(v, Math.abs(v) >= 100 ? 0 : 2) : (x.valeur || '—');
+  return `<div class="lv-panel lv-cp-pan"><div class="lv-cp-lamp ${feu}"><i></i>${feu === 'g' ? 'Favorable' : feu === 'r' ? 'Défavorable' : 'À surveiller'}</div><b class="lv-cp-h">${esc(x.titre || '')}</b>
+    <div class="lv-cp-v">${esc(val)}<small> ${esc(x.unite || '')}</small></div><p class="lv-cp-p sm">${md(x.texte || '')}</p>
+    <span class="lv-src">${isNum(v) ? '● TradingView en direct · ' + esc(L.d || '') : esc(x.source || '')}</span></div>`;
+}
+// Graphe en courbes (SVG) : séries annuelles, option base 100, marques verticales (crises).
+function cpChart(b){
+  const Y = b.annees || [], S = (b.series || []).map(x => ({ c: x.couleur || '#F2C43D', v: b.base100 ? (x.vals || []).map(v => isNum(v) && isNum(x.vals[0]) && x.vals[0] ? v / x.vals[0] * 100 : null) : (x.vals || []) }));
+  const all = S.flatMap(x => x.v).filter(isNum); if (!Y.length || !all.length) return '<div class="lv-nochart">Pas de données.</div>';
+  const w = 1000, h = 470, L = 70, R = 24, T = 26, B = 40, max = niceMax(Math.max(...all)), X = i => L + i * (w - L - R) / Math.max(1, Y.length - 1), Yp = v => T + (h - T - B) * (1 - v / max);
+  let g = '';
+  for (let k = 0; k <= 4; k++){ const v = max * k / 4; g += `<line x1="${L}" x2="${w - R}" y1="${Yp(v)}" y2="${Yp(v)}" stroke="#262E36"/><text x="${L - 10}" y="${Yp(v) + 5}" fill="#8B93A0" font-size="16" text-anchor="end">${fr(v, v < 10 ? 1 : 0)}</text>`; }
+  Y.forEach((y, i) => { if (i === 0 || i === Y.length - 1 || +y % 5 === 0) g += `<text x="${X(i)}" y="${h - 12}" fill="#8B93A0" font-size="16" text-anchor="middle">${esc(y)}</text>`; });
+  (b.marques || []).forEach((m, j) => { const i = Y.indexOf(m.annee); if (i < 0) return; g += `<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${h - B}" stroke="#F2C43D" stroke-opacity=".4" stroke-dasharray="4 5"/><text x="${X(i) + (i > Y.length * 0.8 ? -6 : 6)}" y="${T + 16 + (j % 2) * 22}" fill="#F2C43D" font-size="16" font-weight="700" text-anchor="${i > Y.length * 0.8 ? 'end' : 'start'}">${esc(m.texte)}</text>`; });
+  S.forEach(x => { const pts = x.v.map((v, i) => isNum(v) ? `${X(i).toFixed(1)},${Yp(v).toFixed(1)}` : null).filter(Boolean).join(' '); g += `<polyline points="${pts}" fill="none" stroke="${esc(x.c)}" stroke-width="3.5" stroke-linejoin="round"/>`;
+    const li = x.v.map((v, i) => isNum(v) ? i : -1).filter(i => i >= 0).pop(); if (li != null) g += `<circle cx="${X(li)}" cy="${Yp(x.v[li])}" r="6" fill="${esc(x.c)}"/>`; });
+  if (b.unite) g += `<text x="${L}" y="${T - 8}" fill="#5C6470" font-size="14">${esc(b.unite)}</text>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(b.titre || 'Graphique')}">${g}</svg>`;
+}
+const niceMax = v => { if (!(v > 0)) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; };
+function cpPerfList(s, b){ const xs = entreprisesOf(s).filter(e => e.sym).map(e => ({ nom: e.nom, sym: e.sym })); (b.ajouter || []).forEach(x => { if (x.sym && !xs.some(y => y.sym === x.sym)) xs.push({ nom: x.nom, sym: x.sym }); }); return xs; }
+function cpPerf(s, b){
+  const xs = cpPerfList(s, b).map(x => Object.assign({}, x, { v: (CP_LIVE.perf[x.sym] || {}).v })).filter(x => isNum(x.v)).sort((p, q) => q.v - p.v);
+  if (!xs.length) return '<div class="lv-nochart">Lecture de TradingView…</div>';
+  const w = 800, rowH = Math.min(62, 440 / xs.length), h = xs.length * rowH + 20, L = 230, R = 110;
+  const lo = Math.min(0, ...xs.map(x => x.v)), hi = Math.max(0, ...xs.map(x => x.v)), sc = (w - L - R) / ((hi - lo) || 1), zero = L + (-lo) * sc;
+  let g = '';
+  xs.forEach((x, i) => { const y = 10 + i * rowH, ww = Math.abs(x.v) * sc, x0 = x.v >= 0 ? zero : zero - ww, c = x.v >= 0 ? '#4FD1A5' : '#E5636B';
+    g += `<text x="${L - 14}" y="${y + rowH * 0.62}" fill="#E9EBEE" font-size="20" text-anchor="end">${esc(x.nom)}</text><rect x="${x0}" y="${y + rowH * 0.15}" width="${Math.max(2, ww)}" height="${rowH * 0.6}" rx="5" fill="${c}"/>
+      <text x="${x.v >= 0 ? zero + ww + 10 : zero + 10}" y="${y + rowH * 0.62}" fill="${c}" font-size="20" font-weight="800" text-anchor="start">${sgn(x.v, 1)}</text>`; });
+  g += `<line x1="${zero}" x2="${zero}" y1="4" y2="${h - 4}" stroke="#5C6470"/>`;
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Performance boursière sur 1 an">${g}</svg>`;
+}
+// Données en direct de l'écran : perf 1 an (scanner public TradingView, navigateur) et dernière clôture des signaux (serveur local).
+async function cpLoad(s, e){
+  const blocs = (e.colonnes || []).flat().filter(Boolean); let changed = false;
+  const perfSyms = blocs.filter(b => b.type === 'perf').flatMap(b => cpPerfList(s, b).map(x => x.sym)).filter(sy => !CP_LIVE.perf[sy] || Date.now() - CP_LIVE.perf[sy].at > 10 * 60e3);
+  if (perfSyms.length){ try {
+    const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ symbols: { tickers: perfSyms }, columns: ['Perf.Y'] }) });
+    if (r.ok){ const j = await r.json(); (j.data || []).forEach(x => { CP_LIVE.perf[x.s] = { v: isNum(x.d[0]) ? x.d[0] : null, at: Date.now() }; }); CP_LIVE.at = Date.now(); changed = true; } } catch(err){ /* scanner muet : écran sans barres */ } }
+  const sigSyms = blocs.filter(b => b.type === 'signaux').flatMap(b => (b.items || []).map(x => x.sym)).filter(Boolean).filter(sy => !CP_LIVE.sig[sy] || Date.now() - CP_LIVE.sig[sy].at > 5 * 60e3);
+  if (sigSyms.length && serverOk){ try {
+    const from = new Date(Date.now() - 40 * 864e5).toISOString().slice(0, 10);
+    const r = await fetch('/api/tv/history?symbols=' + encodeURIComponent(sigSyms.join(',')) + '&from=' + from + '&fresh=1', { cache: 'no-store' }); const j = await r.json();
+    sigSyms.forEach(sy => { const bars = j && j.ok && j.data && j.data[sy] && j.data[sy].bars; const last = bars && bars.length ? bars[bars.length - 1] : null;
+      CP_LIVE.sig[sy] = { v: last && isNum(last[1]) ? last[1] : null, d: last ? new Date(last[0] * 1000).toLocaleDateString('fr-FR') : '', at: Date.now() }; });
+    changed = true; } catch(err){ /* serveur muet : valeurs du paquet */ } }
+  return changed;
+}
+// Les deux schémas dessinés (communs à toute la chimie agricole et aux mines de sels) : la plante et la formation d'un gisement de sels.
+function cpSchema(nom){
+  if (nom === 'plante') return `<svg viewBox="0 0 800 560" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Ce que la plante prend dans l'air et dans le sol">
+  <rect x="0" y="330" width="800" height="230" fill="#3a2f24"/><circle cx="600" cy="70" r="40" fill="#F2C43D"/>
+  <path d="M350 330 C350 250 352 190 350 120" stroke="#4FD1A5" stroke-width="10" fill="none"/>
+  <path d="M350 230 C300 200 250 205 220 180 C260 170 320 175 350 215Z M352 180 C400 150 455 155 480 130 C440 125 380 135 352 165Z M350 125 C330 90 340 60 350 40 C362 62 368 92 350 125Z" fill="#4FD1A5"/>
+  <path d="M350 330 C340 380 300 410 270 450 M350 330 C360 390 400 420 430 470 M350 330 L352 480" stroke="#e9d9b8" stroke-width="5" fill="none"/>
+  <text x="40" y="60" fill="#E9EBEE" font-size="24" font-weight="800">DE L'AIR ET DE L'EAU</text><text x="40" y="92" fill="#C9CED6" font-size="20">carbone, oxygène, hydrogène</text><text x="40" y="120" fill="#C9CED6" font-size="20">l'essentiel de la plante</text><text x="40" y="148" fill="#8B93A0" font-size="17">(photosynthèse)</text>
+  <text x="40" y="400" fill="#E9EBEE" font-size="22" font-weight="800">DU SOL, PAR LES RACINES</text>
+  <g font-size="22" font-weight="800"><rect x="40" y="420" width="44" height="40" rx="8" fill="#4A9FE0"/><text x="62" y="448" text-anchor="middle" fill="#0D1013">N</text><rect x="94" y="420" width="44" height="40" rx="8" fill="#E5636B"/><text x="116" y="448" text-anchor="middle" fill="#0D1013">P</text><rect x="148" y="420" width="44" height="40" rx="8" fill="#F2C43D"/><text x="170" y="448" text-anchor="middle" fill="#0D1013">K</text></g>
+  <text x="40" y="492" fill="#C9CED6" font-size="19">+ soufre, calcium, magnésium,</text><text x="40" y="516" fill="#C9CED6" font-size="19">oligo-éléments</text>
+  <text x="490" y="400" fill="#E9EBEE" font-size="20" font-weight="800">L'azote de l'air (78 %) ?</text><text x="490" y="428" fill="#C9CED6" font-size="18">la plante ne sait pas l'utiliser.</text><text x="490" y="454" fill="#C9CED6" font-size="18">Seules les légumineuses</text><text x="490" y="478" fill="#C9CED6" font-size="18">(soja, pois, luzerne) le fixent,</text><text x="490" y="502" fill="#C9CED6" font-size="18">grâce aux bactéries</text><text x="490" y="526" fill="#C9CED6" font-size="18">de leurs racines.</text></svg>`;
+  if (nom === 'evaporite'){
+    const step = (x, t, s, body) => `<g transform="translate(${x},0)"><rect x="0" y="0" width="330" height="430" rx="18" fill="#171c22" stroke="#262E36"/><text x="22" y="44" fill="#F2C43D" font-family="Anton" font-size="32">${t}</text><text x="22" y="74" fill="#8B93A0" font-size="17">${s}</text>${body}</g>`;
+    const ground = y => `<rect x="20" y="${y}" width="290" height="${410 - y}" rx="6" fill="#3a2f24"/>`;
+    let layers = ''; for (let i = 0; i < 6; i++) layers += `<rect x="20" y="${300 + i * 14}" width="290" height="14" fill="${i % 2 ? '#e5a0a0' : '#f3efe6'}"/>`;
+    const s1 = `${ground(300)}<path d="M20 300 Q165 250 310 300 L310 200 L20 200Z" fill="#2f6fa8" opacity=".85"/><text x="165" y="150" fill="#E9EBEE" font-size="17" text-anchor="middle">Mer peu profonde, fermée</text><text x="165" y="172" fill="#E9EBEE" font-size="17" text-anchor="middle">par une barrière</text><circle cx="270" cy="115" r="26" fill="#F2C43D"/>`;
+    const s2 = `${ground(300)}<path d="M50 300 Q165 275 280 300Z" fill="#2f6fa8" opacity=".7"/><rect x="20" y="288" width="290" height="12" fill="#f3efe6"/><rect x="20" y="276" width="290" height="12" fill="#e5a0a0"/><circle cx="270" cy="115" r="30" fill="#F2C43D"/><path d="M110 250 l0 -60 M150 250 l0 -75 M190 250 l0 -60" stroke="#9fd0ff" stroke-width="3" stroke-dasharray="5 7"/><text x="165" y="350" fill="#E9EBEE" font-size="16" text-anchor="middle">L'eau s'évapore : le sel (blanc)</text><text x="165" y="372" fill="#E9EBEE" font-size="16" text-anchor="middle">puis la potasse (rose) se déposent</text>`;
+    const s3 = `<rect x="20" y="110" width="290" height="190" fill="#5b4a39"/><rect x="20" y="110" width="290" height="40" fill="#6d8c4a"/>${layers}<text x="165" y="210" fill="#E9EBEE" font-size="17" text-anchor="middle">Des centaines de mètres</text><text x="165" y="232" fill="#E9EBEE" font-size="17" text-anchor="middle">de roches par-dessus</text>`;
+    const s4 = `<rect x="20" y="110" width="290" height="190" fill="#5b4a39"/><rect x="20" y="110" width="290" height="40" fill="#6d8c4a"/>${layers}<rect x="70" y="80" width="26" height="250" fill="#8B93A0"/><rect x="62" y="70" width="42" height="22" fill="#C9CED6"/><rect x="96" y="318" width="150" height="14" fill="#101317"/><rect x="200" y="316" width="22" height="18" rx="3" fill="#F2C43D"/><text x="165" y="198" fill="#E9EBEE" font-size="16" text-anchor="middle">Puits jusqu'à la couche,</text><text x="165" y="220" fill="#E9EBEE" font-size="16" text-anchor="middle">galeries, ou dissolution à l'eau</text>`;
+    return `<svg viewBox="0 0 1440 430" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Formation d'un gisement de potasse en 4 étapes">${step(0, '1. LA MER', "il y a 250 à 400 millions d'années", s1)}${step(370, '2. LE SOLEIL', "la mer s'assèche, cycle après cycle", s2)}${step(740, "3. L'ENFOUISSEMENT", 'le gisement est scellé', s3)}${step(1110, '4. LA MINE', 'à 800 - 2 750 m de profondeur', s4)}
+    <path d="M338 215 l24 0 m-8 -8 l8 8 -8 8 M708 215 l24 0 m-8 -8 l8 8 -8 8 M1078 215 l24 0 m-8 -8 l8 8 -8 8" stroke="#8B93A0" stroke-width="3" fill="none"/></svg>`;
+  }
+  return '';
+}
+async function renderComp(st){
+  const s = D.items[ui.comp.s], C = s && s.comprendre; if (!C){ closeLive(); return; }
+  const e = C.ecrans[ui.comp.i] || C.ecrans[0], seq = ++stageSeq;
+  const paint = () => { st.innerHTML = compHead(s, C) + `<div class="lv-sbody lv-cp">${compScreenHtml(s, e)}</div>` + compFoot(C); fitIntro(); };
+  paint(); updatePrompteur();
+  if (await cpLoad(s, e)){ if (seq === stageSeq && ui.liveOpen && ui.comp) paint(); }
+}
+
+/* ======================= MODE LIVE (scène 1600 × 900) ======================= */
+function openLive(id, step){
+  ui.item = id; ui.step = stepIdx(step) >= 0 ? step : STEPS[0][0]; ui.liveOpen = true; ui.match = false; ui.lb = null; ui.comp = null;
+  let st = $('lvStageWrap'); if (!st){ st = document.createElement('div'); st.id = 'lvStageWrap'; st.className = 'lv-stage-wrap'; st.innerHTML = '<div id="lvStage" class="lv-stage"></div>'; document.body.appendChild(st); }
+  renderStage(); fitStage();
+}
+function openMatch(){ ui.liveOpen = true; ui.match = true; ui.comp = null; let st = $('lvStageWrap'); if (!st){ st = document.createElement('div'); st.id = 'lvStageWrap'; st.className = 'lv-stage-wrap'; st.innerHTML = '<div id="lvStage" class="lv-stage"></div>'; document.body.appendChild(st); } renderStage(); fitStage(); }
+function closeLive(){ clearInterval(liveTick); ui.liveOpen = false; ui.comp = null; const st = $('lvStageWrap'); if (st) st.remove(); render(); }
 function fitStage(){ const st = $('lvStage'); if (!st) return; const k = Math.min(window.innerWidth / 1600, window.innerHeight / 900); st.style.transform = `translate(-50%,-50%) scale(${k})`; }
 window.addEventListener('resize', fitStage);
 let stageSeq = 0;
 async function renderStage(){
   const st = $('lvStage'); if (!st) return;
   if (ui.match){ st.innerHTML = matchHtml(); return; }
+  if (ui.comp){ renderComp(st); return; }
   const it = D.items[ui.item]; if (!it){ closeLive(); return; }
   it.live = Object.assign(newLive(), it.live || {});
   const seq = ++stageSeq;
@@ -1069,6 +1266,8 @@ function openPrompteur(){
 }
 function updatePrompteur(){
   if (!prompteurWin || prompteurWin.closed) return;
+  if (ui.comp){ const C = (D.items[ui.comp.s] || {}).comprendre; const e = C && C.ecrans[ui.comp.i], n = C && C.ecrans[ui.comp.i + 1]; const li = x => [].concat((x && x.a_dire) || []).map(t => `<li>${esc(t)}</li>`).join('');
+    prompteurWin.document.body.innerHTML = `<style>body{background:#101216;color:#E9EBEE;font:22px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;padding:24px}h1{font-size:18px;color:#D9A441;letter-spacing:.06em}li{margin:10px 0}.n{color:#8B93A0;font-size:17px}</style><h1>COMPRENDRE · ÉCRAN ${ui.comp.i + 1} · ${esc(((e && e.titre) || '').toUpperCase())}</h1><ul>${li(e) || '<li class="n">Pas de note pour cet écran.</li>'}</ul><h1 class="n">ENSUITE${n ? ' · ' + esc((n.titre || '').toUpperCase()) : ''}</h1><ul class="n">${li(n) || '<li>—</li>'}</ul>`; return; }
   const it = D.items[ui.item]; const notes = ((it && it.dossier && it.dossier.a_dire) || []).slice();
   const pr = it && procOf(it); if (pr && pr.a_dire) [].concat(pr.a_dire).forEach(t => notes.push({ etape: 'process', note: t }));
   if (it && it.metierPlus && it.metierPlus.a_dire) [].concat(it.metierPlus.a_dire).forEach(t => notes.push({ etape: 'metier', note: t }));
@@ -1145,7 +1344,8 @@ document.addEventListener('keydown', e => {
   else if (!ui.match && (e.key === 'ArrowRight' || e.key === 'PageDown')){ e.preventDefault(); go(1); }
   else if (!ui.match && (e.key === 'ArrowLeft' || e.key === 'PageUp')){ e.preventDefault(); go(-1); }
 });
-function go(d){ const k = Math.max(0, Math.min(STEPS.length - 1, stepIdx(ui.step) + d)), n = STEPS[k][0]; if (n !== ui.step){ ui.step = n; ui.showGptLive = false; ui.lb = null; renderStage(); } }
+function go(d){ if (ui.comp){ const C = (D.items[ui.comp.s] || {}).comprendre; if (!C) return; const k = Math.max(0, Math.min(C.ecrans.length - 1, ui.comp.i + d)); if (k !== ui.comp.i){ ui.comp.i = k; renderStage(); } return; }
+  const k = Math.max(0, Math.min(STEPS.length - 1, stepIdx(ui.step) + d)), n = STEPS[k][0]; if (n !== ui.step){ ui.step = n; ui.showGptLive = false; ui.lb = null; renderStage(); } }
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-lv]'); if (!b) return;
   const a = b.dataset.lv, it = D && D.items[ui.item];
@@ -1171,6 +1371,13 @@ document.addEventListener('click', async e => {
     case 'trash': { const x = D.items[b.dataset.id]; if (!x) break; if (b.dataset.confirm !== '1'){ b.dataset.confirm = '1'; b.textContent = '⚠ Confirmer ?'; break; }
       if (x.kind === 'saison') entreprisesOf(x).forEach(en => trashItem(en.id)); trashItem(x.id); ui.view = x.kind === 'saison' ? 'home' : 'saison'; render(); toast('Mis à la corbeille. « ↶ Annuler la suppression » sur l’accueil.'); break; }
     case 'undo': restoreLast(); render(); break;
+    case 'branch': ui.branch = ui.branch === b.dataset.b || (ui.branch === undefined && sectorOf(D.items[ui.saison]) && (sectorOf(D.items[ui.saison]).hit || {}).branche === b.dataset.b) ? null : b.dataset.b; render(); break;
+    case 'add-co': { const s = D.items[ui.saison], name = b.dataset.n; if (!s || inSaison(s, name)) break; b.disabled = true;
+      let sym = candSym(s, name), lg = coLogos[coKey(name)] || '';
+      if (!sym){ try { const rs = await tvSearch(name); const h = rs.find(r => r.type === 'stock') || rs[0]; if (h){ sym = h.symbol; lg = lg || h.logoid || ''; } } catch(err){} }
+      newEntreprise(s.id, name, sym, lg); markDirty(); render(); toast(sym ? '＋ ' + name + ' ajoutée à la saison (' + sym + ')' : '＋ ' + name + ' ajoutée : symbole TradingView à compléter en préparation'); break; }
+    case 'comp-go': openComp(ui.saison, num(b.dataset.i) || 0); break;
+    case 'comp-step': if (ui.comp){ ui.comp.i = num(b.dataset.i) || 0; renderStage(); } break;
     case 'add-cand': { const s = D.items[ui.saison], c = s.dossier.candidates[num(b.dataset.i)]; const e2 = newEntreprise(s.id, c.nom, c.symbole_tradingview);
       tvData(e2.sym).then(tv => { if (tv && tv.snap && tv.snap.logoid){ e2.logoid = tv.snap.logoid; markDirty(); render(); } }); markDirty(); render(); break; }
     case 'pick': { const r = suggs[num(b.dataset.i)]; if (!r) break; newEntreprise(ui.saison, r.name, r.symbol, r.logoid); markDirty(); render(); break; }
@@ -1229,12 +1436,13 @@ function doImport(){
   const msg = $('lvImportMsg');
   try {
     const d = parseDossier(($('lvImportTa') || {}).value);
-    const target = ui.view === 'prep' ? D.items[ui.item] : ui.view === 'saison' && d.type === 'saison' ? D.items[ui.saison] : null;
+    const target = ui.view === 'prep' ? D.items[ui.item] : ui.view === 'saison' && (d.type === 'saison' || d.type === 'comprendre') ? D.items[ui.saison] : null;
+    if (d.type === 'comprendre' && ui.view !== 'saison') throw new Error('C’est un chapitre Comprendre : importe-le depuis la page de la saison.');
     if (d.type === 'saison' && ui.view === 'prep') throw new Error('C’est un dossier de SAISON : importe-le depuis la page de la saison.');
     const res = importInto(d, target);
     const w = checkDossier(d); closeModal();
     if (res.kind === 'saison'){ ui.saison = res.id; ui.view = 'saison'; } else { ui.item = res.id; ui.view = 'prep'; }
-    render(); toast(d.type === 'complement' ? '✓ Complément importé (métiers, produits, procédé)' : d.type === 'process' ? '✓ Procédé importé : ' + (res._lastImport || 0) + ' étapes' : d.type === 'images' ? '✓ ' + (res._lastImport || 0) + ' image(s) ajoutée(s)' : w.length ? 'Dossier importé : ' + w.length + ' point(s) à vérifier.' : 'Dossier importé, rien à signaler.');
+    render(); toast(d.type === 'comprendre' ? '✓ Chapitre « Comprendre » importé : ' + (res._lastImport || 0) + ' écrans' : d.type === 'complement' ? '✓ Complément importé (métiers, produits, procédé)' : d.type === 'process' ? '✓ Procédé importé : ' + (res._lastImport || 0) + ' étapes' : d.type === 'images' ? '✓ ' + (res._lastImport || 0) + ' image(s) ajoutée(s)' : w.length ? 'Dossier importé : ' + w.length + ' point(s) à vérifier.' : 'Dossier importé, rien à signaler.');
   } catch(err){ if (msg) msg.innerHTML = `<p class="lv-err">⚠ ${esc(err.message)}</p>`; }
 }
 

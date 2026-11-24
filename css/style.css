@@ -4485,3 +4485,62 @@ body.tp-noscroll{overflow:hidden;}
 .solid-hist-pills,.solid-hist-yrs{display:flex;flex-wrap:wrap;gap:6px}.solid-hist-pills{margin:4px 0 8px}
 .solid-hist-pills button,.solid-hist-yrs button{background:var(--panel-2);border:1px solid var(--hair);color:var(--text-dim);border-radius:999px;padding:4px 12px;font:600 12px var(--font-body);cursor:pointer}
 .solid-hist-pills button.on,.solid-hist-yrs button.on{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#101216;border-color:transparent}
+
+/* ===== Le Live : saison réorganisée (branches cliquables) + chapitre « Comprendre » (2026-11-24) ===== */
+.lv-branches{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px}
+.lv-branch{display:flex;flex-direction:column;gap:4px;text-align:left;background:#181B21;border:1px solid var(--hair);border-radius:12px;padding:12px;color:var(--text);font-family:inherit;cursor:pointer}
+.lv-branch b{font-family:Anton,sans-serif;font-weight:400;font-size:18px;line-height:1.05;letter-spacing:.01em}
+.lv-branch .lv-sub{font-size:12px}
+.lv-branch.me{border-color:rgba(242,196,61,.45)}
+.lv-branch.on{border:2px solid #F2C43D;box-shadow:0 0 22px rgba(242,196,61,.2)}
+.lv-branch:focus-visible,.lv-nco:focus-visible,.lv-chap button:focus-visible{outline:2px solid #F2C43D;outline-offset:2px}
+.lv-niches{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+.lv-niche{background:#181B21;border-radius:12px;padding:12px;border-top:3px solid var(--hair);display:flex;flex-direction:column;gap:8px;min-width:0}
+.lv-niche h4{margin:0;font-family:Anton,sans-serif;font-weight:400;font-size:19px;line-height:1.05;letter-spacing:.01em}
+.lv-niche p{margin:0;font-size:12.5px;color:var(--text-dim)}
+.lv-nco{display:flex;align-items:center;gap:8px;width:100%;text-align:left;color:var(--text);background:#20242B;border:1px solid var(--hair);border-radius:9px;padding:6px 8px;cursor:pointer;font:600 13px 'Plus Jakarta Sans',sans-serif}
+.lv-nco img,.lv-nco i{width:28px;height:28px;border-radius:50%;flex:none;background:#fff;object-fit:cover}
+.lv-nco i{display:grid;place-items:center;background:#2A2F37;font-style:normal;font-weight:800;font-size:12px}
+.lv-nco>span:not(.lv-nco-add){display:flex;flex-direction:column;min-width:0}
+.lv-nco em{font-style:normal;font-size:11px;color:var(--text-dim)}
+.lv-nco-add{margin-left:auto;font-weight:800;color:var(--text-dim)}
+.lv-nco.in{border-color:rgba(79,209,165,.5);cursor:default}.lv-nco.in .lv-nco-add{color:#4FD1A5}
+.lv-nco:disabled{opacity:1}
+.lv-chap{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:10px}
+.lv-chap button{display:flex;gap:9px;align-items:center;text-align:left;background:#181B21;color:var(--text);border:1px solid var(--hair);border-radius:10px;padding:9px 11px;cursor:pointer;font:600 13px 'Plus Jakarta Sans',sans-serif}
+.lv-chap button:hover{border-color:#F2C43D}
+.lv-srclist{margin:8px 0 0;padding-left:20px;font-size:12px}.lv-srclist li{margin-bottom:4px}
+/* scène */
+.lv-cp-body{flex:1 1 auto;min-height:0;display:flex;gap:22px}
+.lv-cp-col{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0}
+.lv-cp-pan{gap:8px}
+.lv-cp-pan .lv-kicker{font-size:14px}
+.lv-cp-p{margin:0;font-size:20px;line-height:1.42;color:#D5D9DF}.lv-cp-p.sm{font-size:15px;line-height:1.35}
+.lv-cp-p b.gold,.lv-bubble b.gold{color:#F2C43D}
+.lv-cp-big{font-family:Anton,sans-serif;font-size:96px;line-height:1;color:#F2C43D}
+.lv-cp-center{justify-content:center}
+.lv-cp-h{font-family:Anton,sans-serif;font-weight:400;font-size:28px;line-height:1.05;letter-spacing:.01em}
+.lv-cp-fill{flex:1 1 auto;min-height:0}
+.lv-cp-chart{flex:1 1 auto;min-height:0;display:flex}.lv-cp-chart svg{flex:1;min-height:0}
+.lv-cp-leg{display:flex;gap:18px;flex-wrap:wrap;font-size:16px;color:#9AA3AE}.lv-cp-leg i{display:inline-block;width:22px;height:5px;border-radius:3px;vertical-align:middle;margin-right:6px}
+.lv-cp-flux{display:flex;gap:12px;align-items:stretch}.lv-cp-flux>.lv-panel{flex:1}
+.lv-cp-arrow{align-self:center;font-size:38px;color:#8B93A0}
+.lv-cp-nut{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;flex:1 1 auto}
+.lv-cp-letter{font-family:Anton,sans-serif;font-size:110px;line-height:.9}
+.lv-cp-nut dl{margin:4px 0 0;display:grid;grid-template-columns:150px 1fr;gap:7px 12px;font-size:17px;line-height:1.3}
+.lv-cp-nut dt{color:#9AA3AE}.lv-cp-nut dd{margin:0}
+.lv-cp-sig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;flex:1 1 auto}
+.lv-cp-sig .lv-panel{padding:16px 18px;gap:6px}
+.lv-cp-lamp{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.lv-cp-lamp i{width:16px;height:16px;border-radius:50%}
+.lv-cp-lamp.g{color:#4FD1A5}.lv-cp-lamp.g i{background:#4FD1A5;box-shadow:0 0 12px #4FD1A5}
+.lv-cp-lamp.o{color:#F0A23D}.lv-cp-lamp.o i{background:#F0A23D;box-shadow:0 0 12px #F0A23D}
+.lv-cp-lamp.r{color:#E5636B}.lv-cp-lamp.r i{background:#E5636B;box-shadow:0 0 12px #E5636B}
+.lv-cp-v{font-family:Anton,sans-serif;font-size:40px;line-height:1}.lv-cp-v small{font-family:'Plus Jakarta Sans',sans-serif;font-size:15px;color:#9AA3AE}
+.lv-cp-img{margin:0;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px}.lv-cp-img img{flex:1;min-height:0;width:100%;object-fit:cover;border-radius:14px}
+.lv-cp-img figcaption{font-size:15px;color:#C9CED6}
+.lv-cp-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-shrink:0}
+.lv-cp-foot .lv-wolf{max-width:980px}.lv-cp-foot .lv-wolf img{width:84px;height:84px}.lv-cp-foot .lv-bubble{font-size:19px}
+.lv-cp-src{max-width:520px;text-align:right;font-size:12px}
+.lv-cp .lv-stitle{flex-direction:column;align-items:flex-start;gap:6px}.lv-cp .lv-stitle h1{font-size:64px}.lv-cp .lv-stitle p{margin:0;font-size:21px;max-width:1450px}
+.lv-cp-sig .lv-cp-v{font-size:54px}.lv-cp-sig .lv-cp-p.sm{font-size:18px}.lv-cp-sig .lv-cp-h{font-size:30px}

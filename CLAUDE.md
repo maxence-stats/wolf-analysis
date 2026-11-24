@@ -1125,6 +1125,20 @@ https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb. Une SAISON = une NICHE boudé
   rapports annuels) et `histo` (« Ses chiffres dans le temps » : CA, actions en circulation, dividende + payout, 10 / 20 ans / Max).
   `management` et `ratios_historiques` arrivent par le paquet « complement » (skill prompt-live, étapes 5 ter / 5 quater). Fait pour
   K+S (`management-K+S-2026-11-23.json`). K+S : TradingView mélange 12 mois très positifs et exercice 2025 très négatif (dépréciation).
+- **Saison réorganisée + chapitre « Comprendre » (2026-11-24, maquette https://claude.ai/artifact/VS6byzs87Q3VdssjsfVuQN)** :
+  page de la saison = les entreprises TOUT EN HAUT, puis « Le grand secteur » aux branches CLIQUABLES (`branchHtml`, `sectorOf` ; la
+  branche de la saison ouvre les sous-niches de `dossier.niches_etudiees`, chaque entreprise a un « ＋ » qui l'ajoute à la saison,
+  symbole repris des candidates sinon recherche TradingView ; plus de limite de 4 mardis ; `s.branche` force la branche), puis le
+  chapitre « Comprendre le secteur » : écrans COMMUNS à toute la saison, lancés en plein écran avant le live de son choix (`openComp`,
+  `ui.comp`, ← → / Échap / prompteur `a_dire`). Données = `s.comprendre` (paquet Claude `{"contrat":"wolf-live/1","type":"comprendre",
+  branche, titre, sources, ecrans}` importé depuis la page de la saison ; ancien chapitre gardé dans `s.oldComprendre`). Moteur générique
+  (`cpBloc`) : blocs texte / chiffre / flux / nutriments / schema (`plante`, `evaporite`) / image / graphe (séries annuelles, base 100,
+  marques) / perf (performance 1 an EN DIRECT des entreprises de la saison, scanner TradingView) / signaux (feu vert-orange-rouge, valeur
+  relue EN DIRECT par `/api/tv/history` si `sym`, règle `{sens, vert, rouge}`). `**mot**` = en or. Fait pour la chimie agricole
+  (8 écrans sourcés : plante, N-P-K, formation de la potasse, azote et gaz, phosphate et bétail, cycle Banque mondiale 2000-2026,
+  hauts et bas, signaux maïs CBOT:ZC1! / TTF ICEENDEX:TFM1! / urée CBOT:UFV1!) : paquet dans `Desktop\Wolf Academy\LIVE\Engrais
+  mineraux - azote potasse phosphates\comprendre-chimie-agricole-2026-11-24.json`. Pour une autre saison : « prépare le chapitre
+  Comprendre de la saison » → Claude cherche, écrit le paquet et l'importe lui-même.
 - **Loups du live** : un loup par écran (`LOUP_SLOTS`, helper `wolf(rôle)`), fichiers `data/live/loups/<rôle>.png` générés par
   l'utilisateur avec ChatGPT (`docs/prompts-loups-live.md`) et rangés par Claude (« range les loups du live », skill `wolf-live-images`) ;
   fichier absent = repli automatique sur les 4 loups des fiches thèse (`data/live/loup_*.png`).
