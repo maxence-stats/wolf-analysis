@@ -428,8 +428,8 @@ const T = [
         if (s.info) accPl(s.info, 56, L.length ? 552 : 664, 26, s.accent || Y); L.forEach((it, i) => tile(it, 56 + i * 106, 572, 92)); }],
      ['D', 'Question + logo', s => { accTag(s); const it = s.logos[0], inf = OV(s, 'info', TP('contre').auto.info(s));
         accMid([it ? { h: 150, g: 26, d: y => tile(it, 56, y, 150) } : null, accTitle(s, 92)], 130, inf ? 610 : 660); if (inf) accPl(inf, 56, 664, 30, 'rgba(255,255,255,.72)'); }],
-     ['E', 'Match final : 2 logos', s => { accTag(s); const [a, b] = s.logos;
-        accMid([accTitle(s, 92), { h: 110, g: 0, d: y => { tile(a, 56, y, 110); accPl('VS', 186, y + 74, 52, s.accent || Y); tile(b, 262, y, 110); } }]); accFoot(s); }]] },
+     ['E', 'Match final : 2 logos', s => { accTag(s); const [a, b] = s.logos, tt = accTitle(s, 92); if (tt) tt.g = 34;   // les logos ne doivent pas toucher le titre
+        accMid([tt,{ h: 110, g: 0, d: y => { tile(a, 56, y, 110); accPl('VS', 186, y + 74, 52, s.accent || Y); tile(b, 262, y, 110); } }]); accFoot(s); }]] },
  { id: 'focus', name: 'Entreprise à la une', vid: 'Analyse d’une entreprise', pose: 'loupe', note: 'Logo et nom en très grand. Chiffre facultatif (vide = rien).',
   auto: { nom: s => nameOf(s.logo[0]) },
   f: [['logo', 'Entreprise', 'L', 1], ['nom', 'Nom affiché (raccourci)', 'ov'], ['l1', 'Encadré jaune', 'y'], ['l2', 'Ligne blanche', 't'], ['p', 'Chiffre (ex. −35 %, x10, 250 €)', 't']],
