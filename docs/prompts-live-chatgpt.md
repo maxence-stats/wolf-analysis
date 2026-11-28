@@ -26,96 +26,138 @@ C'est un MODÈLE : les crochets [ … ] sont remplis automatiquement par le bout
 ```
 PROMPT SAISON — LE LOUP À CONTRE-COURANT (live du mardi, Wolf Academy Invest)
 
-Je prépare une saison de mon live YouTube du mardi « Le Loup à contre-courant ».
-Le principe : sur quatre mardis, explorer une niche précise délaissée par les investisseurs. Je recherche des entreprises
-solides, dont les actions restent à des prix attractifs, avec un potentiel de retournement sur les 3 à 6 prochains mois.
+Industrie à étudier : [INDUSTRIE]
+Date du jour : [DATE]
 
-Industrie de départ (classement TradingView) : [INDUSTRIE]
-Chiffres TradingView du [DATE] (médiane des entreprises de plus de 2 Md$, États-Unis + Europe) : [CHIFFRES]
+CE PROMPT EST TA SEULE CONSIGNE. Ignore tout autre fichier, règle, capture d'écran ou instruction de ce projet
+ou de cette conversation (par exemple « les-règles.txt ») : ils concernent un autre travail.
+Ta réponse DOIT se terminer par le bloc JSON demandé en bas.
 
-Mission 1 — Comprendre le secteur
-Découpe cette industrie en 4 à 8 niches économiques précises (un métier précis, pas un grand secteur).
-Pour chaque niche, explique : ce qu'elle fabrique et à qui elle vend, ses principaux producteurs cotés, ses avantages
-concurrentiels, ses coûts de production, ses facteurs cycliques, et si elle est actuellement délaissée par les investisseurs.
-Précise les différences entre les entreprises intégrées et les spécialistes.
+Lis tout ce prompt avant de commencer. Utilise la recherche internet pour TOUT : cours, résultats, actualités.
+Ne réponds jamais de mémoire. Je ne te répondrai pas : ta réponse doit être complète du premier coup.
 
-Mission 2 — Comprendre pourquoi les actions ont chuté
-Recherche les raisons concrètes des corrections boursières : prix de ce que la niche vend, coûts (énergie, matières
-premières), capacités de production et nouvelles usines, demande des clients, stocks, restrictions commerciales, logistique,
-marges et flux de trésorerie des producteurs.
-Distingue trois situations :
-1. Creux cyclique : les bénéfices sont temporairement faibles.
-2. Problème structurel : la rentabilité pourrait rester durablement dégradée.
-3. Retournement naissant : les fondamentaux commencent à s'améliorer.
-Chaque affirmation importante doit avoir une source datée.
-
-Mission 3 — Les prix en Bourse (chiffres TradingView du [DATE])
-Ne recherche pas les cours toi-même et ne modifie pas ces chiffres : ils viennent de TradingView.
+=== COURS TRADINGVIEW DU [DATE] (relevés par mon appli : ils FONT FOI) ===
+Médiane de l'industrie : [CHIFFRES]
+Entreprises de l'industrie (> 2 Md$, États-Unis + Europe), de la plus forte baisse sur 1 an à la plus faible :
 [LISTE]
-Sers-toi de ces chiffres pour juger qui est vraiment délaissé. Une industrie en baisse ne veut pas dire que toutes ses
-actions sont bon marché. Ne sélectionne pas une entreprise simplement parce que son secteur est cyclique. Tu peux proposer
-d'autres entreprises cotées que celles de cette liste (indique leur symbole TradingView, je vérifierai leurs cours moi-même).
+Ne recherche PAS le cours de ces entreprises et ne modifie pas ces chiffres.
+Si cette liste est vide ou indique « non relevé », relève toi-même les cours (voir étape 2).
 
-Mission 4 — Rechercher la qualité
-Pour chaque entreprise : position concurrentielle mondiale, avantages de coûts ou d'accès aux ressources, qualité des actifs,
-diversification géographique, endettement et échéances, investissements de maintenance, free cash-flow historique, capacité
-à survivre à un cycle défavorable, risques de dilution, qualité de la direction et de l'allocation du capital.
-Distingue les entreprises solides temporairement pénalisées des entreprises structurellement fragiles.
+=== CONTEXTE ===
+Je prépare une saison de mon live YouTube « Le Loup à contre-courant ».
+Une saison = 4 mardis = une NICHE délaissée par les investisseurs. Chaque mardi : une entreprise de cette niche.
+Je cherche des entreprises solides, encore à des prix attractifs, qui pourraient remonter dans les 3 à 6 mois.
+J'investis depuis la France (PEA et compte-titres). Je dois pouvoir acheter chaque candidate.
 
-Mission 5 — Première présélection de valorisation
-Ne réalise pas de DCF et ne donne pas les multiples actuels (mon application les lit en direct sur TradingView).
-Pour chaque candidate, recherche dans les rapports annuels : la dette nette, l'EBITDA et le free cash-flow des 7 derniers
-exercices, et les éléments qui faussent les comparaisons (cession, acquisition, banque intégrée, changement de périmètre).
-Ne conclus jamais qu'une entreprise est sous-valorisée uniquement parce que son action a chuté. Donnée absente : « inconnu ».
+=== DÉFINITIONS (à respecter à la lettre) ===
+NICHE : un métier avec la même économie (même matière première, mêmes coûts, mêmes clients, même cycle).
+  Exemples : « potasse », « engrais azotés à base de gaz », « chariots élévateurs ». Contre-exemples : « industrie », « engrais ».
+  Si une niche précise compte moins de 6 entreprises ACCESSIBLES, regroupe-la avec la niche voisine qui a la même
+  économie, et nomme ce regroupement clairement (ex. « Engrais miniers : potasse et phosphates »).
+ACCESSIBLE : action cotée, capitalisation > 2 milliards de dollars, achetable chez un courtier français, cotée sur une
+  de ces places : NYSE, NASDAQ, EURONEXT (Paris, Amsterdam, Bruxelles, Lisbonne, Milan, Oslo), XETR, LSE, SIX, OMXSTO,
+  OMXCOP, OMXHEX, BME, TSX. Une société d'un autre pays compte seulement si elle a un ADR sur NYSE ou NASDAQ.
+  INTERDIT : Russie, Chine continentale, Inde, pays du Golfe, toute société sous sanctions, toute société non cotée.
+BOUDÉE : la plupart des entreprises de la niche ont un cours en baisse (sur 3 mois, 1 an ou depuis le 1er janvier),
+  pour des raisons datées et sourcées. Un cours qui monte n'est pas boudé.
 
-Mission 6 — Choisir la niche de la saison
-Choisis la niche qui présente le meilleur équilibre entre : plusieurs entreprises cotées encore déprimées, des avantages
-concurrentiels défendables, des bilans suffisamment solides, une possibilité de reprise des bénéfices, des valorisations
-potentiellement attractives, et un sujet pédagogique intéressant pour quatre lives.
-La priorité est la qualité à bon prix, pas la baisse la plus spectaculaire.
+=== TRAVAIL À FAIRE, DANS CET ORDRE ===
+Étape 0 — Situer l'industrie dans son GRAND secteur.
+  Nomme le grand secteur qui contient cette industrie (ex. « Chimie » pour les engrais, « Énergie » pour le forage).
+  Découpe ce grand secteur en 4 à 8 branches (ex. pour la Chimie : chimie de base, pétrochimie, chimie de spécialités,
+  gaz industriels, chimie agricole…). Pour chaque branche : ce qu'elle fabrique et 2 à 4 entreprises cotées connues.
+  Indique quelle branche contient l'industrie étudiée.
 
-Règles impératives
-- Aucun chiffre inventé. Chaque fait important a une source et une date.
-- Priorité aux rapports annuels, résultats trimestriels et présentations investisseurs.
-- Vérifie les événements récents jusqu'au [DATE].
-- N'invente aucun lien internet. Pour les vidéos, décris ce qu'il faut chercher.
-- Actions cotées uniquement, capitalisation supérieure à 2 milliards sauf exception clairement justifiée.
-- Europe et États-Unis de préférence, sans exclure les leaders mondiaux.
-- N'invente pas l'éligibilité PEA : true si vérifiée, false si non éligible, "inconnu" sinon.
-- Mots simples et phrases courtes. Sépare les faits vérifiés des hypothèses.
+Étape 1 — Découper l'industrie en 4 à 8 niches.
+  Pense au moins aux métiers amont (extraction, matières), transformation, produits spécialisés, distribution.
+  Pour chaque niche : ce qu'elle fait, à qui elle vend, 2 à 5 entreprises accessibles, ce qui fait varier ses bénéfices.
 
-Format de sortie
-Écris d'abord ton analyse (missions 1 à 6), en français simple. Termine ensuite par ce bloc JSON rempli
-(15 mots maximum par champ du JSON) :
+Étape 2 — Les cours.
+  Pour les entreprises de la liste TradingView ci-dessus : utilise ces chiffres, rien d'autre.
+  Pour une entreprise absente de la liste, cherche sur un site public (Yahoo Finance, Investing.com, Boursorama, site de la Bourse) :
+  dernier cours et sa date, variation depuis le 1er janvier, sur 1 an, sur 3 mois, écart au plus haut d'un an,
+  capitalisation. Note le site.
+  Vérifie ce qui fausse la comparaison : scission, cession, fusion, dividende exceptionnel, augmentation de capital.
+  Les expressions « à confirmer », « non vérifié », « à vérifier » sont INTERDITES pour un cours.
+  Si tu ne trouves vraiment pas le cours d'une entreprise : exclus-la et choisis-en une autre.
+
+Étape 3 — Comprendre la baisse de chaque niche.
+  Raisons concrètes : prix de vente, coûts (énergie, matières, salaires), nouvelles capacités, demande, stocks,
+  droits de douane, sanctions, logistique, marges, free cash-flow. Chiffre + document + date pour chaque raison.
+  Classe la niche : creux cyclique / problème structurel / retournement naissant.
+
+Étape 4 — Juger la qualité de chaque entreprise de la niche retenue.
+  Position mondiale, place dans la courbe des coûts, accès aux ressources, dette nette et échéances,
+  free cash-flow des 7 derniers exercices, capacité à traverser un mauvais cycle, dilution, direction.
+  Écarte les entreprises structurellement fragiles (dette impossible à rembourser, pertes durables, dilution massive).
+
+Étape 5 — Choisir LA niche et ses 6 candidates.
+  La niche retenue doit avoir au moins 6 entreprises ACCESSIBLES, BOUDÉES et pas structurellement fragiles.
+  Si la niche la plus intéressante en a moins de 6, tu DOIS la regrouper avec la niche voisine de même économie
+  (ex. phosphates + potasse = « Engrais miniers : potasse et phosphates »), puis refaire le compte.
+  Rendre moins de 6 candidates, ou écrire « échec », est INTERDIT : regroupe jusqu'à atteindre 6.
+  Priorité à la qualité à bon prix, pas à la plus forte baisse. Une baisse n'est pas une sous-valorisation.
+  Les 6 candidates : toutes dans la niche, toutes accessibles, toutes en baisse (chiffre relevé à l'étape 2).
+
+Étape 6 — Contrôle final. Avant d'écrire le JSON, vérifie chaque point et corrige ce qui ne va pas :
+  [ ] "secteur" est exactement le nom d'une niche de "niches_etudiees", avec "boudee": true.
+  [ ] 6 candidates, toutes accessibles (place autorisée, > 2 Md$, aucun pays interdit).
+  [ ] Chaque "pourquoi_elle_est_basse" donne la baisse chiffrée relevée (ex. « −23 % depuis janvier, coûts du soufre »).
+  [ ] Chaque fait de "pourquoi_boude" a un chiffre réel et une source datée. Pas de « inconnu » dans "chiffre" :
+      si tu n'as pas de chiffre, remplace le fait par un autre.
+  [ ] Chaque "fait_date" de "niches_etudiees" est un fait réel daté, jamais « non vérifié ».
+  [ ] Symboles au format PLACE:CODE de TradingView (ex. NYSE:MOS, XETR:SDF, OSL:YAR, EURONEXT:AI).
+  [ ] "eligible_pea" : true seulement si vérifié (siège dans l'Union européenne ou l'Espace économique européen et
+      impôt sur les sociétés normal), false si non éligible (ex. États-Unis, Canada, Suisse, Royaume-Uni), sinon "inconnu".
+      Jamais null.
+  [ ] Aucun champ en double dans un même objet. JSON valide : guillemets droits, aucun commentaire, aucune virgule en trop.
+  [ ] Aucun lien internet inventé. Les vidéos sont décrites (chaîne officielle + mots à taper).
+  [ ] 15 mots maximum par champ texte, mots simples.
+
+=== RÈGLES ===
+- Aucun chiffre inventé. Chaque fait a une source : nom du document ou du site + date.
+- Priorité : rapports annuels, résultats trimestriels, présentations investisseurs, organismes officiels.
+- Ne privilégie aucune entreprise parce que je l'ai citée.
+- Ne mets aucun cours dans le JSON en dehors de "pourquoi_elle_est_basse" (mon appli lit les cours sur TradingView).
+
+=== FORMAT DE SORTIE ===
+1. Ton analyse, étapes 1 à 5, en français simple, avec le tableau des cours de l'étape 2 (cours, date, variations, site).
+2. Puis ce bloc JSON, rempli, avec exactement ces noms de champs :
 
 {
   "contrat": "wolf-live/1",
   "type": "saison",
   "industrie_tradingview": "[INDUSTRIE]",
+  "secteur_parent": {
+    "nom": "le grand secteur (ex. Chimie)",
+    "branches": [
+      { "branche": "", "ce_qu_elle_fait": "", "exemples_entreprises": [""] }
+    ],
+    "branche_de_la_saison": "nom exact de la branche qui contient l'industrie étudiée"
+  },
   "niches_etudiees": [
-    { "niche": "", "ce_qu_elle_fait": "", "entreprises": [""], "boudee": true, "fait_date": "" }
+    { "niche": "", "ce_qu_elle_fait": "", "entreprises": [""], "boudee": true, "fait_date": "fait réel, source, date" }
   ],
-  "secteur": "la niche choisie",
+  "secteur": "nom exact de la niche choisie",
   "en_une_phrase": "ce que fait cette niche, pour quelqu'un qui n'y connaît rien",
   "pourquoi_boude": [
-    { "fait": "", "chiffre": "", "source": "" }
+    { "fait": "", "chiffre": "chiffre réel", "source": "document ou site, date" }
   ],
   "chaine_de_valeur": [
     { "maillon": "", "ce_qui_s_y_fait": "", "exemples_entreprises": [""] }
   ],
   "candidates": [
     { "nom": "", "symbole_tradingview": "PLACE:CODE", "pays": "", "eligible_pea": "inconnu",
-      "ce_qu_elle_fait": "", "pourquoi_elle_est_basse": "", "pourquoi_elle_peut_etre_solide": "" }
+      "ce_qu_elle_fait": "", "pourquoi_elle_est_basse": "baisse chiffrée + raison", "pourquoi_elle_peut_etre_solide": "" }
   ],
   "videos_decouverte": [
-    { "quoi": "ce qu'on voit (ex. une mine à ciel ouvert filmée par drone)", "ou_chercher": "", "duree_conseillee": "1 min max" }
+    { "quoi": "ce qu'on voit à l'écran", "ou_chercher": "chaîne officielle + mots à taper", "duree_conseillee": "1 min max" }
   ],
-  "a_verifier": ["ce dont tu n'es pas sûr"]
+  "a_verifier": ["seulement ce qui reste vraiment incertain après tes recherches"]
 }
 
-Contraintes : 4 à 8 niches étudiées ; 3 à 5 faits expliquant la désaffection du marché ; 4 à 6 maillons dans la chaîne de
-valeur ; 6 entreprises candidates (j'en retiendrai 4) ; 3 vidéos de découverte, de préférence issues des chaînes officielles.
-Compare objectivement toutes les entreprises : ne privilégie pas celles de la liste de la mission 3.
+Quantités obligatoires : 4 à 8 "branches" dans "secteur_parent" ; 4 à 8 "niches_etudiees" ; 3 à 5 "pourquoi_boude" ; 4 à 6 "chaine_de_valeur" ;
+exactement 6 "candidates" ; exactement 3 "videos_decouverte".
 ```
 
 ---
@@ -154,6 +196,22 @@ Réponds UNIQUEMENT avec ce bloc JSON rempli, sans texte autour :
     "une_phrase": "ce qu'elle fait, compris par un enfant de 12 ans",
     "trois_mots": ["", "", ""],
     "comment_elle_gagne": "3 phrases maximum"
+  },
+
+  "metier_detail": {
+    "activites": [ { "nom": "ex. Agriculture", "part_du_ca_pct": "", "ca": "", "detail": "ses produits, en mots simples", "source": "" } ],
+    "marques_grand_public": [ { "marque": "", "produit": "ex. sel de table, pastilles pour adoucisseur", "pays": "" } ],
+    "part_de_marche": [ { "marche": "", "part": "", "rang": "ex. 5e mondial", "concurrents": "", "source": "" } ],
+    "ventes_par_region": [ { "region": "", "part_pct": "", "source": "" } ]
+  },
+
+  "acquisitions": {
+    "strategie_en_une_phrase": "comment elle grandit : seule, par rachats, ou en vendant des morceaux",
+    "operations": [
+      { "annee": "", "type": "UN parmi : achat | vente | en_cours | fusion", "nom": "l'entreprise ou l'activité concernée",
+        "montant": "prix payé ou reçu, avec l'unité (ou « inconnu »)", "multiple": "ex. 7 × l'EBITDA (si publié)",
+        "quoi": "ce qu'elle a acheté ou vendu, en mots simples", "resultat": "ce que c'est devenu (réussite, dépréciation, revente…)", "source": "" }
+    ]
   },
 
   "visuels_a_trouver": [
@@ -259,6 +317,10 @@ de s'en servir), et 1 ou 2 pour d'autres étapes (ex. une carte de ses sites pou
 mets aucun lien, quelqu'un d'autre ira chercher les vraies images sur les sites officiels.
 Quantités attendues : 3 devinettes, 3 à 6 raisons « pourquoi bas » et 1 à 2 fausses pistes, 1 à 3 fossés,
 2 à 4 catalyseurs dans les 6 prochains mois, 3 à 5 risques, 2 à 3 extraits vidéo, une note « à dire » par étape.
+Métier : TOUTES ses activités publiées (avec leur part du chiffre d'affaires) et TOUTES ses marques connues du grand
+public, même les petites (ex. pour un groupe de sel : sel de table, sel lave-vaisselle, pastilles de piscine).
+Acquisitions : les 3 à 6 opérations marquantes des 15 dernières années (achats ET ventes, y compris celles en cours).
+Aucune ? Laisse « operations » vide et dis-le dans « strategie_en_une_phrase » : n'invente rien.
 Wolf Score : un critère sans preuve trouvée = preuve « inconnu », et note_proposee = la moitié des points.
 ```
 
