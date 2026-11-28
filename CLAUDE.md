@@ -1027,6 +1027,14 @@ https://claude.ai/artifact/B4bfYADeVQL6G83Q4kJ6WX (17 modèles, 45 mises en page
   flèche pleine `blockArrow`. Croix « barré » plus fine (0,055). Erreur à éviter : versions D / E logo au centre, flèche de C refaite.
   Toutes les miniatures : « Loup vers la droite » (`st.wx`, px) et « Filtre de couleur » (`st.flt` r/R/v/V, mode `screen` : le fond se colore,
   le loup blanc reste clair). Les modèles ne s'adressent plus par indice (`TP(id)`).
+- **Miniature « À contre-courant » (2026-11-28, `id: 'contre'`, maquettes https://claude.ai/artifact/2jUPiwSMBoWXSTXz3asgXd :
+  S1 + T1-T4 retenues)** : fond = image de l'utilisateur `data/studio/a-contre-courant.webp` (loup qui rame à contre-courant), PAS la
+  banque de loups (option `ownBg` d'un modèle : `render` l'appelle à la place de `bg()`, le panneau « Loup » est masqué). Panneau
+  sombre incliné à gauche + liseré de couleur (jaune / or / orange), texte SANS contour et jamais sur le loup (`accBg`, `accTag`,
+  `accTitle`, `accMid`, `accFoot`). Champs : épisode, nom de série, titre sur 3 lignes (la 3e en couleur), accroche, 4 entreprises
+  max, secteur, petite ligne. Mises en page : A titre seul (S1), B logo + secteur, C secteur + 4 logos, D question + logo (vide =
+  baisse depuis le plus haut calculée), E match final 2 logos. L'utilisateur trouvait le texte trop gros sur les essais V1-V6 : rester
+  autour de 84-104 px pour le titre.
 - **Short « 📄 Fiche thèse » (2026-11-15, `FMT.fiche`, `LOAD.fiche`, `DRAW2.fiche`)** : pub d'une fiche thèse (store `fiches`,
   maquette validée https://claude.ai/artifact/RMcsgjLGNBi2PBckEkGd8V). On CHOISIT la fiche (`p.id`) ; tout le reste est automatique et
   identique pour toutes les entreprises (aucun texte propre à une entreprise écrit en dur) : 4 étapes = graphique (logo, nom, capitalisation

@@ -280,6 +280,28 @@ function bg(st){
   const g = x.createLinearGradient(0, 0, 700, 0); g.addColorStop(0, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 700, 720);
 }
 
+/* ---------- « À contre-courant » (2026-11-28, maquettes S1 / T1-T4 validées : https://claude.ai/artifact/2jUPiwSMBoWXSTXz3asgXd)
+   Fond = image de l'utilisateur (data/studio/a-contre-courant.webp, loup à droite), panneau sombre incliné à gauche bordé de
+   la couleur d'accent ; texte sans contour, jamais sur le loup ; coin bas droit libre. ---------- */
+const ACC_BG = 'data/studio/a-contre-courant.webp';
+function accBg(s){
+  x.fillStyle = '#0B0C0E'; x.fillRect(0, 0, 1280, 720);
+  const im = imgNow(ACC_BG); if (im){ const k = 1588 / im.width; x.drawImage(im, -31, -96, im.width * k, im.height * k); }
+  const poly = pts => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); };
+  x.fillStyle = '#0B0C0E'; poly([[0, 0], [640, 0], [537.6, 720], [0, 720]]);
+  x.fillStyle = s.accent || Y; poly([[630.4, 0], [640, 0], [537.6, 720], [528, 720]]);
+}
+function accPl(s, X, Yb, size, color, max = 450){ s = up(s); const z = fitSize(s, size, max); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = color; x.fillText(s, X, Yb); return x.measureText(s).width; }
+function accTag(s){ const A = s.accent || Y, se = up(s.serie || 'A contre-courant'); x.font = `400 30px ${AF}`; const w = Math.min(x.measureText(se).width, 330);
+  x.fillStyle = A; x.fillRect(56, 56, w + 24, 44); accPl(se, 68, 91, 30, '#000', 330); if (s.ep) accPl('Ep. ' + s.ep, 56 + w + 38, 91, 30, A, 100); }
+// titre sur 1 à 3 lignes (la 3e dans la couleur d'accent)
+function accTitle(s, size){ const L = [[s.t1, '#fff'], [s.t2, '#fff'], [s.t3, s.accent || Y]].filter(l => String(l[0] || '').trim()); if (!L.length) return null;
+  const lh = size * 0.98; return { h: L.length * lh - size * 0.14, g: 0, d: y => L.forEach(([t, c], i) => accPl(t, 56, y + size * 0.84 + i * lh, size, c)) }; }
+// blocs empilés et centrés verticalement entre y0 et y1
+function accMid(items, y0 = 130, y1 = 590){ items = items.filter(Boolean); const H = items.reduce((a, it, i) => a + it.h + (i < items.length - 1 ? it.g : 0), 0);
+  let y = y0 + Math.max(0, (y1 - y0 - H) / 2); items.forEach(it => { it.d(y); y += it.h + it.g; }); }
+function accFoot(s){ if (!s.acc) return; x.fillStyle = s.accent || Y; x.fillRect(56, 614, 450, 4); accPl(s.acc, 56, 664, 38, '#fff'); }
+
 /* ======================= MODÈLES DE MINIATURES ======================= */
 const S_ = (sym, name, logoid) => ({ sym, name, logoid: logoid || null });
 const K_ = k => ({ k });
@@ -390,6 +412,24 @@ const T = [
      ['C', 'Tampon « à acheter ? »', s => { tile(s.logo[0], 40, 60, 260); txt(s.l2, 330, 190, 92, { max: 290 }); txt(nameOf(s.logo[0]), 330, 270, 64, { max: 290, color: Y });
       x.save(); x.translate(330, 470); x.rotate(-0.12); x.lineWidth = 10; x.strokeStyle = '#FF3B3B'; rr(-290, -80, 580, 150, 18); x.stroke(); x.lineWidth = 4; rr(-276, -66, 552, 122, 12); x.stroke();
       const st = up(s.l1 && /achet/i.test(s.l1) ? s.l1 : 'A acheter ?'); x.fillStyle = '#FF3B3B'; x.textAlign = 'center'; x.font = `400 ${fitSize(st, 104, 520)}px ${AF}`; x.fillText(st, 0, 30); x.textAlign = 'left'; x.restore(); txt('A ce prix ?', 40, 670, 70); }]] },
+ { id: 'contre', name: 'À contre-courant', vid: 'Format « À contre-courant » (épisodes)', ownBg: s => accBg(s), need: [NEED.hist],
+  note: 'Ton image (le loup qui rame à contre-courant) en fond, texte dans le panneau de gauche. Lignes vides = non affichées.',
+  auto: { nom: s => nameOf(s.logos[0]), info: s => { const d = drop(s.logos[0], 10); return d.v == null ? '' : sgn(d.v, 0) + ' ' + d.lab; } },
+  f: [['ep', 'Numéro d’épisode', 't'], ['serie', 'Nom de la série', 't'], ['t1', 'Titre · ligne 1', 't'], ['t2', 'Titre · ligne 2', 't'], ['t3', 'Titre · ligne 3 (en couleur)', 'y'],
+      ['acc', 'Accroche (en bas ; phrase sous le secteur en C)', 't'], ['logos', 'Entreprises (B et D : la 1re · C : 4 · E : 2)', 'L', 4], ['nom', 'Nom affiché (B)', 'ov'],
+      ['sect', 'Secteur · pays (B)', 't'], ['info', 'Petite ligne (C : au-dessus des logos · D : vide = baisse calculée)', 'ov'],
+      ['accent', 'Couleur d’accent', 'sel', [['#EEFF41', 'Jaune'], ['#F2C43D', 'Or'], ['#FF8A1F', 'Orange coucher de soleil']]]],
+  d: { ep: '3', serie: 'À contre-courant', t1: 'La', t2: 'Potasse', t3: 'Allemande', acc: 'Tout le monde la fuit', logos: [S_('XETR:SDF', 'K+S')], nom: '', sect: 'Engrais · Allemagne', info: '', accent: '#EEFF41' },
+  v: [['A', 'Titre seul (S1)', s => { accTag(s); accMid([accTitle(s, 104)]); accFoot(s); }],
+     ['B', 'Une entreprise : logo + secteur', s => { accTag(s); const it = s.logos[0];
+        accMid([{ h: 120, g: 24, d: y => { tile(it, 56, y, 120); accPl(OV(s, 'nom', nameOf(it)), 196, y + 58, 56, '#fff', 310); if (s.sect) accPl(s.sect, 196, y + 98, 26, 'rgba(255,255,255,.6)', 310); } }, accTitle(s, 84)]); accFoot(s); }],
+     ['C', 'Le secteur + ses logos', s => { accTag(s); const L = s.logos.slice(0, 4), tt = accTitle(s, 88); if (tt) tt.g = 22;
+        accMid([{ h: 26, g: 20, d: y => accPl('Le secteur', 56, y + 24, 30, 'rgba(255,255,255,.6)') }, tt,s.acc ? { h: 30, g: 0, d: y => accPl(s.acc, 56, y + 28, 34, '#fff') } : null], 130, L.length ? 520 : 650);
+        if (s.info) accPl(s.info, 56, L.length ? 552 : 664, 26, s.accent || Y); L.forEach((it, i) => tile(it, 56 + i * 106, 572, 92)); }],
+     ['D', 'Question + logo', s => { accTag(s); const it = s.logos[0], inf = OV(s, 'info', TP('contre').auto.info(s));
+        accMid([it ? { h: 150, g: 26, d: y => tile(it, 56, y, 150) } : null, accTitle(s, 92)], 130, inf ? 610 : 660); if (inf) accPl(inf, 56, 664, 30, 'rgba(255,255,255,.72)'); }],
+     ['E', 'Match final : 2 logos', s => { accTag(s); const [a, b] = s.logos;
+        accMid([accTitle(s, 92), { h: 110, g: 0, d: y => { tile(a, 56, y, 110); accPl('VS', 186, y + 74, 52, s.accent || Y); tile(b, 262, y, 110); } }]); accFoot(s); }]] },
  { id: 'focus', name: 'Entreprise à la une', vid: 'Analyse d’une entreprise', pose: 'loupe', note: 'Logo et nom en très grand. Chiffre facultatif (vide = rien).',
   auto: { nom: s => nameOf(s.logo[0]) },
   f: [['logo', 'Entreprise', 'L', 1], ['nom', 'Nom affiché (raccourci)', 'ov'], ['l1', 'Encadré jaune', 'y'], ['l2', 'Ligne blanche', 't'], ['p', 'Chiffre (ex. −35 %, x10, 250 €)', 't']],
@@ -521,11 +561,12 @@ async function prep(t, s){
   if ((t.need || []).includes(NEED.yield)) s.logos.forEach(it => { if (it.sym) jobs.push(snap(it.sym).then(v => { if (SNAP[it.sym]) SNAP[it.sym]._v = v; })); });
   if ((t.need || []).includes(NEED.wolf)) jobs.push(wolfFacts().then(v => { ctx.wolf = v; return Promise.all(v.items.concat(v.weekOps || []).map(it => img(tvLogo(it.logoid)))); }).catch(e => { ctx.err = e.message; }));
   if (t.poseOf) ['casque', 'casque_rouge'].forEach(k => jobs.push(img(wolfUrl(k))));
+  if (t.ownBg) jobs.push(img(ACC_BG));
   await Promise.all(jobs);
   return ctx;
 }
 function render(cv, t, st, ctx){ x = cv.getContext('2d'); x.setTransform(cv.width / 1280, 0, 0, cv.height / 720, 0, 0); x.filter = 'none';
-  let ps = st; if (t.poseOf){ try { ps = Object.assign({}, st, { pose: t.poseOf(st, ctx || {}) || st.pose }); } catch(e){} } bg(ps); try { t.v[st.vi][2](st, ctx || {}); } catch(e){ console.warn('Studio', e); } }
+  let ps = st; if (t.poseOf){ try { ps = Object.assign({}, st, { pose: t.poseOf(st, ctx || {}) || st.pose }); } catch(e){} } if (t.ownBg) t.ownBg(st); else bg(ps); try { t.v[st.vi][2](st, ctx || {}); } catch(e){ console.warn('Studio', e); } }
 
 /* ======================= STOCKAGE (fichier studio.json) ======================= */
 let D = null, serverOk = false, dirty = false, saving = false, saveTimer = null, conflict = false, saveErr = null, lastSaved = null, pendingDeleted = [];
@@ -663,7 +704,7 @@ function panel(){
   p.innerHTML = `<div class="sd-phead"><h3>${esc(t.name)}</h3><button type="button" class="sd-chg" data-sd-act="gal">▦ Changer de modèle</button></div><p class="sd-sub">Vidéos : ${esc(t.vid)}${t.note ? ' · ' + esc(t.note) : ''}</p>
    <div class="sd-grp"><span>Mise en page</span><div class="sd-vars">${t.v.map((v, i) => `<button type="button" data-sd-v="${i}" class="${s.vi === i ? 'on' : ''}">${v[0]} · ${esc(v[1])}</button>`).join('')}</div></div>
    ${t.f.map(f => fieldHtml(t, s, f)).join('')}
-   <div class="sd-grp"><span>Loup</span>
+   ${t.ownBg ? '' : `<div class="sd-grp"><span>Loup</span>
     <div class="sd-wtabs"><button type="button" data-sd-wt="fav" class="${ui.wolfTab === 'fav' ? 'on' : ''}">Mes poses${D && D.fav.length ? ' · ★ ' + D.fav.length : ''}</button><button type="button" data-sd-wt="bank" class="${ui.wolfTab === 'bank' ? 'on' : ''}">Toute la banque</button><button type="button" data-sd-wt="mine" class="${ui.wolfTab === 'mine' ? 'on' : ''}">Mes images</button></div>
     ${ui.wolfTab === 'bank' ? '<input class="sd-search" id="sdBankQ" placeholder="Filtrer (nom de fichier ou dossier : panique, emoji, vertical…)" value="' + esc(ui.bankQ) + '"><p class="sd-sub" id="sdBankN"></p>' : ''}
     ${ui.wolfTab === 'mine' ? '<label class="sd-upl">＋ Ajouter une image (fichier, ou Ctrl+V ici)<input type="file" id="sdUpload" accept="image/png,image/jpeg,image/webp" hidden></label>' : ''}
@@ -672,7 +713,7 @@ function panel(){
     <label class="sd-f">Loup vers la droite<select data-sd-k="wx">${[['', 'Non (bord droit de l’image)'], ['40', 'Un peu'], ['80', 'Plus'], ['130', 'Beaucoup'], ['190', 'Au maximum']].map(([v, l]) => `<option value="${v}" ${String(s.wx || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="sd-f">Filtre de couleur (fond translucide)<select data-sd-k="flt">${[['', 'Aucun'], ['r', 'Rouge léger'], ['R', 'Rouge fort'], ['v', 'Vert léger'], ['V', 'Vert fort']].map(([v, l]) => `<option value="${v}" ${String(s.flt || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="sd-f">Position du loup (si l’image est plus haute que la miniature)<select data-sd-k="wy">${[['', 'Haut de l’image (tête entière)'], ['.25', 'Un peu plus bas'], ['.5', 'Centré'], ['1', 'Bas de l’image']].map(([v, l]) => `<option value="${v}" ${String(s.wy == null ? '' : s.wy) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-   </div>`;
+   </div>`}`;
   if (ui.wolfTab === 'bank') bankGrid();
 }
 // Favoris de la banque : chemins gardés dans studio.json (D.fav), affichés dans « Mes poses ».
