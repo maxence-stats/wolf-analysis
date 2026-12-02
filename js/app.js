@@ -721,7 +721,28 @@ const TV_MONEY_FIELDS = ['earnings_per_share_diluted_ttm', 'free_cash_flow_per_s
 // immédiate depuis ce cache (affichage instantané), puis une lecture en direct la remplace. Si TradingView ne répond pas,
 // le serveur renvoie la dernière réponse connue (`stale`) : `tvSnapMeta[tv]` dit d'où viennent les chiffres affichés.
 const tvSnapMeta = {};
+// Site en ligne (téléphone, 2026-12-02) : pas de serveur local, le navigateur lit directement le scanner public TradingView (CORS ouvert).
+// Mêmes champs que $cols dans .claude/static-server.ps1 (Handle-TvSnapshot) : à garder identiques.
+const TV_ONLINE = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const TV_SNAP_FIELDS = 'description,currency,exchange,sector,industry,close,market_cap_basic,price_earnings_ttm,earnings_per_share_diluted_ttm,price_free_cash_flow_ttm,free_cash_flow_per_share_ttm,free_cash_flow_ttm,neg_capital_expenditures_ttm,total_revenue_ttm,dps_common_stock_prim_issue_fy,dividends_yield,return_on_invested_capital_fy,operating_margin,total_shares_outstanding_fundamental,cash_n_short_term_invest_fq,net_debt_fq,logoid,fundamental_currency_code,ebitda_ttm,ebitda_fy,ebitda_fy_h,total_debt_fq,book_value_per_share_fq,enterprise_value_ebitda_ttm,enterprise_value_ebitda_current,price_book_fq,total_revenue_fy_h,earnings_per_share_diluted_fy_h,dps_common_stock_prim_issue_fy_h,free_cash_flow_fy_h,net_income_fy_h,fiscal_period_fy,type,earnings_release_next_date,earnings_per_share_forecast_next_fq,revenue_forecast_next_fq,earnings_release_date,earnings_per_share_fq,earnings_per_share_forecast_fq,revenue_fq,revenue_forecast_fq,eps_surprise_percent_fq,net_margin_ttm,dividends_yield_current,operating_margin_ttm,total_revenue_yoy_growth_ttm,return_on_invested_capital_fq,cash_f_operating_activities_ttm';
+// Copie publiée la plus récente : branche « donnees-publiques » (envoi automatique du PC, js/publier.js) ou data/public/ (bouton
+// « Publier en ligne »). Jamais sur le PC : une panne du serveur local ne doit pas faire passer l'appli en lecture seule.
+const PUBLIC_DATA_URL = 'https://raw.githubusercontent.com/maxence-stats/wolf-analysis/donnees-publiques/';
+async function wolfPublicCopy(name, dateKey){
+  if (!TV_ONLINE) throw new Error('serveur local injoignable');
+  const get = async u => { try{ const r = await fetch(u + '?_=' + Date.now(), { cache:'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined }); return r.ok ? await r.json() : null; }catch(e){ return null; } };
+  const found = (await Promise.all([get(PUBLIC_DATA_URL + name), get('data/public/' + name)])).filter(Boolean);
+  if (!found.length) throw new Error('aucune copie publiée');
+  return found.sort((a, b) => (Date.parse(b[dateKey]) || 0) - (Date.parse(a[dateKey]) || 0))[0];
+}
 async function tvRawSnapshot(tv, cachedFirst){
+  if (TV_ONLINE){
+    const r = await fetch('https://scanner.tradingview.com/symbol?symbol=' + encodeURIComponent(tv) + '&fields=' + TV_SNAP_FIELDS + '&no_404=true', { cache:'no-store' });
+    const d = r.ok ? await r.json() : null;
+    if (!d || !Object.keys(d).length) throw new Error('TradingView indisponible');
+    tvSnapMeta[tv] = { cached:false, stale:false, at: Date.now() };
+    return d;
+  }
   let res = null, lastErr = null;
   for (let i = 0; i < 2 && !res; i++){
     try{ res = await fetch('/api/tv/snapshot?symbol=' + encodeURIComponent(tv) + (cachedFirst ? '&cached=1' : ''), { cache: 'no-store' }); }
@@ -936,7 +957,6 @@ async function tvEnrichPartial(nom, snap){
   return true;
 }
 async function tvLiveRefresh(nom){
-  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // site public : pas de serveur local, on affiche la copie publiée telle quelle
   const hist = companies[nom];
   if (!hist || !hist.length) return;
   if (Date.now() - (tvLiveLast[nom] || 0) < 30000) return;
@@ -951,7 +971,7 @@ async function tvLiveRefresh(nom){
     const tv = (latest.tvSource && String(latest.ticker).includes(':')) ? latest.ticker : (latest.tvSymbol || await tvResolveSymbol(nom));
     if (!tv){ setLabel('⚠ symbole TradingView introuvable pour cette entreprise : chiffres non actualisés', true); tvLiveLast[nom] = 0; return; }
     // 1) première fois dans cette ouverture : la dernière réponse gardée sur le disque s'affiche tout de suite
-    if (!latest.tvLiveAt && !latest.tvCacheShown){
+    if (!TV_ONLINE && !latest.tvLiveAt && !latest.tvCacheShown){
       latest.tvCacheShown = true;
       try{
         const c = await tvFetchSnapshot(tv, true);

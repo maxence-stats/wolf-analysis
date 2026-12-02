@@ -80,6 +80,7 @@ $storeNames = @("portefeuilles", "multiples", "objectifs", "atelier", "prix", "s
 if ($testInstance){ $publicDir = Join-Path $storeDirPath "public-test" } else { $publicDir = Join-Path $root "data\public" }
 $publicNames = @("portefeuille-wolf.json", "atelier.json", "prix.json")
 $maxPublic = 40MB
+$autoPubDir = Join-Path $storeDirPath "publication-auto"
 # Atelier d'analyses (2026-11-10) : images dans un dossier a part (jamais supprimees par le serveur), cache TradingView.
 $atelierMedia = Join-Path $storeDirPath "atelier-media"
 $tvCacheDir = Join-Path $storeDirPath "cache-tv"
@@ -394,13 +395,54 @@ function Handle-PublishFile($req, $res){
   $bytes = Read-BodyBytes $req $res $maxPublic
   if ($null -eq $bytes){ return }
   if ($bytes.Length -lt 2 -or $bytes[0] -ne 123){ Send-Json $res 400 @{ ok = $false; error = "JSON attendu" }; return }
+  # auto=1 : envoi automatique vers le telephone, range a part (data\public est versionne avec le code)
+  $dir = $publicDir
+  if ($req.QueryString["auto"] -eq "1"){
+    $dir = $autoPubDir
+    if ($n -eq "portefeuille-wolf.json"){
+      try { $chk = [System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json } catch { Send-Json $res 400 @{ ok = $false; error = "JSON invalide" }; return }
+      if (-not $chk.D.accounts.wolf -or $chk.D.accounts.pea.ops.Count -gt 0 -or $chk.D.accounts.cto.ops.Count -gt 0){ Send-Json $res 400 @{ ok = $false; error = "comptes personnels presents : refuse" }; return }
+    }
+  }
   try {
-    New-Item -ItemType Directory -Force -Path $publicDir | Out-Null
-    $f = Join-Path $publicDir $n; $tmp = $f + ".tmp"
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $f = Join-Path $dir $n; $tmp = $f + ".tmp"
     [System.IO.File]::WriteAllBytes($tmp, $bytes)
     if (Test-Path $f -PathType Leaf){ [System.IO.File]::Replace($tmp, $f, [NullString]::Value) } else { [System.IO.File]::Move($tmp, $f) }
     Send-Json $res 200 @{ ok = $true }
   } catch { Send-Json $res 500 @{ ok = $false; error = "ecriture impossible" } }
+}
+# Envoi automatique (2026-12-02) : les copies de $autoPubDir deviennent l'UNIQUE commit de la branche donnees-publiques. Index
+# temporaire : la branche de travail, les fichiers et master ne sont jamais touches.
+function Handle-PublishAuto($req, $res){
+  if (-not (Test-WriteGuards $req $res)){ return }
+  if ($null -eq (Read-BodyBytes $req $res)){ return }
+  if ($testInstance){ Send-Json $res 200 @{ ok = $true; test = $true; dir = $autoPubDir }; return }
+  $git = (Get-Command git -ErrorAction SilentlyContinue).Source
+  if (-not $git){ Send-Json $res 500 @{ ok = $false; error = "git introuvable sur ce PC" }; return }
+  $env:GIT_TERMINAL_PROMPT = "0"; $env:GCM_INTERACTIVE = "never"
+  $idx = Join-Path $autoPubDir "index.tmp"
+  try {
+    Remove-Item $idx -Force -ErrorAction SilentlyContinue
+    $env:GIT_INDEX_FILE = $idx
+    foreach ($n in @("portefeuille-wolf.json", "prix.json")){
+      $f = Join-Path $autoPubDir $n
+      if (-not (Test-Path $f -PathType Leaf)){ continue }
+      $sha = ([string](& $git -C $root hash-object -w --no-filters $f)).Trim()
+      & $git -C $root update-index --add --cacheinfo "100644,$sha,$n" | Out-Null
+    }
+    $tree = ([string](& $git -C $root write-tree)).Trim()
+    $commit = ([string](& $git -C $root commit-tree $tree -m ("Donnees du " + (Get-Date -Format "dd/MM/yyyy HH:mm")))).Trim()
+    if ($commit -notmatch '^[0-9a-f]{40}$'){ Send-Json $res 500 @{ ok = $false; error = "git a echoue" }; return }
+    & $git -C $root -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=15 push --quiet --force origin ($commit + ":refs/heads/donnees-publiques") 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0){ Send-Json $res 502 @{ ok = $false; error = "GitHub injoignable" }; return }
+    Send-Json $res 200 @{ ok = $true }
+  } catch { Send-Json $res 500 @{ ok = $false; error = "git a echoue" } }
+  finally {
+    Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
+    Remove-Item Env:GCM_INTERACTIVE -ErrorAction SilentlyContinue
+    Remove-Item $idx -Force -ErrorAction SilentlyContinue
+  }
 }
 function Handle-PublishGo($req, $res){
   if (-not (Test-WriteGuards $req $res)){ return }
@@ -859,7 +901,7 @@ while ($listener.IsListening) {
     $path = [System.Uri]::UnescapeDataString($req.Url.AbsolutePath)
     if ($path -eq "/api/ia/ping") {
       New-Item -ItemType Directory -Force -Path $iaDirPath | Out-Null
-      Send-Json $res 200 @{ ok = $true; writable = $true; v = 25; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
+      Send-Json $res 200 @{ ok = $true; writable = $true; v = 27; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
     } elseif ($path -eq "/api/ia/save") {
       Handle-IaSave $req $res
     } elseif ($path -eq "/api/ia/refresh") {
@@ -884,6 +926,8 @@ while ($listener.IsListening) {
       Handle-TvMemo $req $res
     } elseif ($path -eq "/api/publish/file") {
       Handle-PublishFile $req $res
+    } elseif ($path -eq "/api/publish/auto") {
+      Handle-PublishAuto $req $res
     } elseif ($path -eq "/api/publish/go") {
       Handle-PublishGo $req $res
     } elseif ($path -eq "/api/atelier/fetch") {

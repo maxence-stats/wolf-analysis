@@ -344,12 +344,12 @@ async function load(){
   try { const p = await fetch('/api/ia/ping', { cache: 'no-store' }); const j = await p.json(); serverOk = !!(j && j.ok && j.v >= 9); } catch(e){ serverOk = false; }
   if (!serverOk){
     try {
-      const r = await fetch('data/public/portefeuille-wolf.json?_=' + Date.now(), { cache: 'no-store' });
-      if (!r.ok) throw new Error('aucune copie publiée');
-      const j = await r.json();
-      D = j.D; S = {}; Object.keys(j.hist || {}).forEach(k => { S[k] = Object.assign(E.makeSeries(j.hist[k]), { name: j.hist[k].name }); });
+      const j = await wolfPublicCopy('portefeuille-wolf.json', 'at');
+      const S2 = {}; Object.keys(j.hist || {}).forEach(k => { S2[k] = Object.assign(E.makeSeries(j.hist[k]), { name: j.hist[k].name }); });
+      D = j.D; S = S2;
       RO = true; serverOk = true; loadErr = null; publishedAt = j.at || null; histAt = new Date(j.at || Date.now()); histErr = {}; ui.acc = 'wolf';
-    } catch(e){ D = null; }
+      await livePricesRO();
+    } catch(e){ if (RO) serverOk = true; else D = null; }   // relecture ratée (réseau coupé) : on garde ce qui est affiché
     return;
   }
   try {
@@ -360,6 +360,24 @@ async function load(){
       accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: 'Wolf Portfolio', ops: [], public: true } } };
     loadErr = null;
   } catch(e){ loadErr = e.message; D = null; }
+}
+// Téléphone / site en ligne (2026-12-02) : le dernier cours de chaque titre, des indices et des devises est relu EN DIRECT sur le
+// scanner public TradingView, par-dessus l'historique de la copie publiée. Échec = l'historique publié reste affiché, avec sa date.
+async function livePricesRO(){
+  try {
+    const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ symbols: { tickers: neededSymbols() }, columns: ['close', 'update_time'] }) });
+    const j = await r.json(); let n = 0;
+    (j.data || []).forEach(x => {
+      const c = x.d[0], t = x.d[1]; if (!(c > 0) || !(t > 0)) return;
+      const day = new Date(t * 1000).toISOString().slice(0, 10), s = S[x.s] || (S[x.s] = { ccy: symCcy(x.s), d: [], c: [], name: symName(x.s) });
+      const k = s.d.length - 1;
+      if (k >= 0 && s.d[k] > day) return;
+      if (k >= 0 && s.d[k] === day) s.c[k] = c; else { s.d.push(day); s.c.push(c); }
+      n++;
+    });
+    if (n) histAt = new Date();
+  } catch(e){ /* TradingView injoignable */ }
 }
 // Les enregistrements passent l'un après l'autre (le calculateur de taille de position enregistre aussi dans ce fichier) :
 // deux envois simultanés partiraient de la même révision et le second serait refusé.
@@ -379,6 +397,7 @@ async function saveNow(deleted){
   if (r.status === 409){ await load(); throw new Error('Le fichier a été modifié ailleurs (autre onglet) : données rechargées, refais la saisie (ta saisie est gardée dans le dossier secours).'); }
   if (!r.ok || !j.ok) throw new Error(j.error || 'enregistrement refusé');
   D.revision = j.revision;
+  window.dispatchEvent(new Event('wolf:saved'));   // js/publier.js : envoi automatique vers le téléphone
 }
 function neededSymbols(){
   const syms = new Set([D.config.cac || 'EURONEXT:PX1', D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD']);
@@ -505,7 +524,7 @@ function histPillHtml(){
 function titleHtml(){
   const nErr = Object.keys(histErr).length;
   return `<div class="mp-title"><div><div class="section-label" style="margin:0;">📒 Mes portefeuilles</div>
-      <p>${RO ? 'Wolf Portfolio · copie publiée le ' + (publishedAt ? new Date(publishedAt).toLocaleDateString('fr-FR') + ' à ' + new Date(publishedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · lecture seule' : 'Fichier sur ton PC, sauvegardé à chaque saisie (copies datées + copie dans Documents) · cours TradingView'}</p></div>
+      <p>${RO ? 'Wolf Portfolio · opérations reçues du PC le ' + (publishedAt ? new Date(publishedAt).toLocaleDateString('fr-FR') + ' à ' + new Date(publishedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · lecture seule' : 'Fichier sur ton PC, sauvegardé à chaque saisie (copies datées + copie dans Documents) · cours TradingView'}</p></div>
     <div class="mp-title-right">${histLoading ? '<span class="mp-pill">⏳ Mise à jour des cours TradingView…</span>' : histAt ? histPillHtml() : ''}
       ${nErr ? `<span class="mp-pill warn" title="${esc(Object.keys(histErr).join(', '))}">⚠ ${nErr} cours manquant(s)</span>` : ''}
       ${RO ? '' : '<button class="mp-ghost mp-sizebtn" data-mp-sizing title="Combien acheter selon ton stop et le risque accepté">📐 Taille de position</button>'}
@@ -1702,14 +1721,19 @@ function wire(){
 // Préchargement (2026-11-15, demande de l'utilisateur : « mon portefeuille doit charger tout seul, le reste quand je le demande ») :
 // fichier + cours de tous les titres lus en arrière-plan juste après le démarrage (preload, appelé par app.js), l'onglet s'ouvre
 // alors tout de suite. Une seule lecture en vol : un clic pendant le préchargement attend la même demande au lieu d'en relancer une.
-let loadP = null, histP = null;
+let loadP = null, histP = null, roAt = Date.now();
 function ensureLoaded(){ if (!loadP) loadP = load().finally(() => { if (!D) loadP = null; }); return loadP; }
 // Cours relus dès qu'ils ont plus de 10 minutes (2026-11-20 : avant, ils n'étaient lus qu'UNE fois par ouverture de la page ;
 // un onglet resté ouvert ou un PC sorti de veille gardait les cours de l'avant-veille).
 const HIST_MAX_AGE = 10 * 60 * 1000;
 const histStale = () => !histAt || Date.now() - histAt.getTime() > HIST_MAX_AGE;
 function ensureHistory(force){
-  if (!D || RO) return Promise.resolve();
+  if (RO){   // téléphone : copie et cours relus à chaque retour sur l'appli
+    if (Date.now() - roAt < 60000) return Promise.resolve();
+    roAt = Date.now();
+    return load().then(render);
+  }
+  if (!D) return Promise.resolve();
   if (histP && !force) return histP;
   if (!force && !histStale()) return Promise.resolve();
   const prev = histP || Promise.resolve();
@@ -1732,7 +1756,7 @@ async function onShow(){
 }
 const pageActive = () => { const pg = document.getElementById(PAGE_ID); return !!(pg && pg.classList.contains('active')); };
 // Retour sur l'onglet du navigateur / sortie de veille : cours relus s'ils sont trop vieux.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && histStale()) ensureHistory(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && D && (RO || histStale())) ensureHistory(); });
 // Page ouverte longtemps : relecture toutes les 10 minutes (cache du serveur 30 min, donc sans surcharger TradingView).
 setInterval(() => { if (document.visibilityState === 'visible' && pageActive() && D && histStale()) ensureHistory(); }, 60 * 1000);
 document.addEventListener('click', e => {
@@ -1745,6 +1769,26 @@ async function publicSnapshot(){
   if (RO) return null;
   await load(); if (!D) return null;
   await loadHistory();
+  return buildPublic(D);
+}
+// Envoi automatique : le FICHIER est relu à part (un onglet resté ouvert peut être en retard), sans toucher à la page affichée.
+async function publicSnapshotQuiet(){
+  if (RO) return null;
+  await ensureLoaded(); await ensureHistory(); if (!D) return null;
+  const r = await fetch('/api/store/load?name=portefeuilles', { cache: 'no-store' }), j = await r.json();
+  if (!j.ok || !j.data || !j.data.accounts) return null;
+  const out = buildPublic(j.data), ops = out.D.accounts.wolf.ops;
+  const missing = [...new Set(ops.map(o => o.symbol).filter(s => s && !rawHist[s]))];
+  if (missing.length){   // titre acheté à l'instant : son historique n'est pas encore en mémoire
+    const first = ops.map(o => o.date).sort()[0];
+    const h = await (await fetch('/api/tv/history?symbols=' + encodeURIComponent(missing.join(',')) + '&from=' + E.addDays(first, -40), { cache: 'no-store' })).json();
+    if (h.ok) Object.assign(out.hist, h.data);
+  }
+  if (!Object.keys(out.hist).length) throw new Error('cours TradingView indisponibles');
+  return out;
+}
+function buildPublic(D){
+  const symCcy = sym => (D.symbols[sym] && D.symbols[sym].ccy) || (S[sym] && S[sym].ccy) || 'EUR';
   const wolf = D.accounts.wolf || { label: 'Wolf Portfolio', ops: [] };
   const syms = new Set([D.config.cac || 'EURONEXT:PX1', D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD']);
   wolf.ops.forEach(o => { if (o.symbol) syms.add(o.symbol); });
@@ -1755,5 +1799,5 @@ async function publicSnapshot(){
   return { version: 1, at: new Date().toISOString(), hist,
     D: { version: 1, revision: 0, config: D.config, symbols, accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: wolf.label || 'Wolf Portfolio', ops, public: true } }, trash: [] } };
 }
-window.MP_UI = { onShow, preload, render, publicSnapshot, reload: async () => { await load(); await loadHistory(); }, _state: () => ({ D, S, histErr, ui }) };
+window.MP_UI = { onShow, preload, render, publicSnapshot, publicSnapshotQuiet, reload: async () => { await load(); await loadHistory(); }, _state: () => ({ D, S, histErr, ui }) };
 })();
