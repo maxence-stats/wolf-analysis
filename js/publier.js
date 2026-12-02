@@ -8,7 +8,12 @@
      - Atelier d'analyses (sans la corbeille) et ses images,
      - Prix par secteur,
      - données de l'onglet Analyse (data/tv-analyse.json, choix de l'utilisateur du 2026-11-10).
-   Rien n'est publié automatiquement : uniquement au clic.
+
+   ENVOI AUTOMATIQUE VERS LE TÉLÉPHONE (2026-12-02, demande de l'utilisateur) : le Wolf Portfolio part
+   seul, 15 s après chaque enregistrement, à l'ouverture de l'appli s'il a changé, et au moins toutes les 6 h. Il va sur la
+   branche « donnees-publiques » (un seul commit, remplacé à chaque envoi : ni le code ni master ne sont touchés), lue par
+   wolfPublicCopy() (app.js). Prix par secteur (notes et valorisations :
+   AUTO_PRIX, désactivé tant que l'utilisateur ne l'a pas demandé), l'Atelier et les données de l'onglet Analyse : au clic seulement.
 
    VERSION À JOUR : quand l'onglet redevient visible (ou toutes les 10 minutes), la page compare sa version à celle du
    serveur et se recharge seule s'il y en a une plus récente et qu'aucune saisie n'est en cours.
@@ -62,6 +67,45 @@ function addButton(){
   b.title = 'Met à jour le site public (téléphone, autres ordinateurs) : Wolf Portfolio, Atelier d\'analyses, Prix par secteur, onglet Analyse. Jamais le PEA ni le CTO.';
   b.addEventListener('click', () => publish(b));
   ref.parentNode.insertBefore(b, ref.nextSibling);
+}
+
+/* ---------- envoi automatique vers le téléphone ---------- */
+const AUTO_KEY = 'wolfAutoPub', AUTO_MAX = 6 * 3600 * 1000, AUTO_PRIX = false;
+let autoTimer = null, autoBusy = false, autoWarned = false;
+const autoSoon = ms => { clearTimeout(autoTimer); autoTimer = setTimeout(autoPublish, ms); };
+async function autoPublish(){
+  if (!isLocal) return;
+  if (autoBusy) return autoSoon(15000);
+  autoBusy = true;
+  try {
+    const wolf = window.MP_UI && await MP_UI.publicSnapshotQuiet();
+    if (!wolf) throw new Error('portefeuille illisible');
+    if (wolf.D.accounts.pea.ops.length || wolf.D.accounts.cto.ops.length) throw new Error('copie invalide');
+    const pj = !AUTO_PRIX ? {} : await (await fetch('/api/store/load?name=prix', { cache: 'no-store' })).json();
+    const prix = pj.ok && pj.data ? { version: 1, publishedAt: new Date().toISOString(), items: pj.data.items || {} } : null;
+    const txt = JSON.stringify([wolf.D, prix && prix.items]);
+    let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 ^ txt.charCodeAt(i)) >>> 0;
+    const sig = h + '-' + txt.length;
+    let last = {}; try { last = JSON.parse(localStorage.getItem(AUTO_KEY)) || {}; } catch(e){}
+    if (last.sig !== sig || Date.now() - (last.at || 0) > AUTO_MAX){
+      const send = async (url, body) => { const r = await post(url, body); const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'serveur à redémarrer, relance le raccourci'); };
+      await send('/api/publish/file?auto=1&name=portefeuille-wolf.json', wolf);
+      if (prix) await send('/api/publish/file?auto=1&name=prix.json', prix);
+      await send('/api/publish/auto', {});
+      try { localStorage.setItem(AUTO_KEY, JSON.stringify({ sig, at: Date.now() })); } catch(e){}
+      if (last.sig !== sig) setMsg('📱 Envoyé au téléphone (visible d\'ici 5 minutes).', 'ok');
+    }
+    autoWarned = false;
+  } catch(e){
+    if (!autoWarned) setMsg('⚠ Envoi vers le téléphone impossible : ' + (e.message || 'erreur') + '. Nouvel essai toutes les 5 minutes.', 'err');
+    autoWarned = true; autoSoon(5 * 60 * 1000);
+  }
+  autoBusy = false;
+}
+if (isLocal){
+  window.addEventListener('wolf:saved', () => autoSoon(15000));
+  window.addEventListener('load', () => autoSoon(20000));
+  setInterval(() => autoSoon(0), 30 * 60 * 1000);
 }
 
 /* ---------- toujours la dernière version ---------- */

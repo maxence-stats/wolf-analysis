@@ -932,6 +932,15 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   `atelier.js`, `liste-prix.js` passent en `RO` (lecture seule). Appli installable : `manifest.webmanifest`, `icons/`, pas de
   service worker ; la page se recharge seule si `index.html` annonce une nouvelle version (`js/publier.js`).
 
+- **Téléphone à jour tout seul (2026-12-02, serveur v=27)** : avant, rien ne partait sans clic sur « 🌐 Publier en ligne ». Maintenant
+  `autoPublish()` (js/publier.js) envoie le Wolf Portfolio SEUL (`MP_UI.publicSnapshotQuiet`, fichier relu, jamais PEA/CTO, revérifié par le
+  serveur) 15 s après chaque enregistrement (événement `wolf:saved`), à l'ouverture sur le PC s'il a changé, et toutes les 6 h. Cible :
+  branche `donnees-publiques` (un seul commit remplacé, `Handle-PublishAuto`, index git temporaire : ni master ni le code touchés). Le site
+  en ligne lit `wolfPublicCopy()` (app.js) = la plus récente de cette branche (cache GitHub 5 min) et de `data/public/`, puis relit les cours
+  EN DIRECT sur le scanner TradingView (`livePricesRO`, `tvRawSnapshot` quand `TV_ONLINE`), aussi à chaque retour sur l'appli. Prix par
+  secteur (`AUTO_PRIX = false`), Atelier et historiques de l'onglet Analyse : toujours au clic. Le correctif a été mis sur master SEUL
+  (sans Le Live), puis master fusionné dans la branche de travail pour que « Publier en ligne » continue de passer.
+
 ### Logo, paniers, publications (2026-11-11)
 - **Logo unique = tête de loup `data/wolf-tete.png`** (fournie par l'utilisateur, « garde celui-ci pour tout le site ») : barre de
   marque, pieds de zoom, exports, `WOLF_LOGO_URL`, icônes de l'appli (`icons/`, fond #0D1013). Plus de logo postimg.

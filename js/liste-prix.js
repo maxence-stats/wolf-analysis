@@ -78,8 +78,7 @@ async function load(){
   RO = false;
   try { const p = await fetch('/api/ia/ping', { cache: 'no-store' }); const j = await p.json(); serverOk = !!(j && j.ok && j.v >= 13); } catch(e){ serverOk = false; }
   if (!serverOk){
-    try { const r = await fetch('data/public/prix.json?_=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw new Error('aucune copie publiée');
-      D = await r.json(); D.items = D.items || {}; D.trash = []; RO = true; serverOk = true; publishedAt = D.publishedAt || null; loadErr = null; } catch(e){ D = null; }
+    try { D = await wolfPublicCopy('prix.json', 'publishedAt'); D.items = D.items || {}; D.trash = []; RO = true; serverOk = true; publishedAt = D.publishedAt || null; loadErr = null; } catch(e){ D = null; }
     return;
   }
   try {
@@ -102,7 +101,7 @@ async function save(){
 
     if (r.status === 409){ conflict = true; dirty = true; throw new Error('modifié dans un autre onglet : recharge la page'); }
     if (!r.ok || !j.ok) throw new Error(j.error || 'enregistrement refusé');
-    D.revision = j.revision; lastSaved = new Date();
+    D.revision = j.revision; lastSaved = new Date(); window.dispatchEvent(new Event('wolf:saved'));
   } catch(e){ saveErr = e.message; dirty = true; if (!conflict){ clearTimeout(timer); timer = setTimeout(save, 4000); } }
   saving = false; status();
 }
@@ -261,6 +260,14 @@ async function onShow(force){ if (!D || force === true) await load(); render(); 
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-page="' + PAGE_ID + '"]'); if (b) setTimeout(onShow, 0); });
 // chargé dès l'ouverture de l'appli : la pastille de prix doit être disponible dans l'Atelier sans passer par cette page
 load().catch(() => {});
+// Téléphone : appli restée ouverte en arrière-plan = copie relue au retour (échec = ce qui est affiché reste)
+let roAt = Date.now();
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !RO || Date.now() - roAt < 60000) return;
+  roAt = Date.now(); const old = D;
+  await load(); if (!D){ D = old; RO = true; serverOk = true; }
+  if ($(PAGE_ID) && $(PAGE_ID).classList.contains('active')) render();
+});
 // Valorisation envoyée depuis l'onglet Valorisation (2026-11-11) : met à jour la fiche de l'entreprise (ou la crée) ;
 // l'ancienne valorisation est gardée dans it.history (30 dernières), consultable avec 🕘 sur la ligne. Rien n'est perdu.
 async function upsertFromValo(p){
