@@ -6593,7 +6593,7 @@ const PORTFOLIO_GROUP_PAGES = ['pagePortfolio', 'pageDividende', 'pageMesPortefe
 // retour explicite : l'avoir append en bas de la même page #pageAnalyse forçait à
 // défiler bien plus bas que voulu ("il faut descendre trop bas, ce n'est pas ça que je
 // veux"). Même mécanique de groupe que PORTFOLIO_GROUP_PAGES, juste un second groupe.
-const ANALYSE_GROUP_PAGES = ['pageAnalyse', 'pageValorisation', 'pageDocuments', 'pageRevenus'];
+const ANALYSE_GROUP_PAGES = ['pageAnalyse', 'pageValorisation', 'pageDocuments', 'pageRevenus', 'pageTableauBord'];
 // Secteur/Classement/Watchlist regroupés sous "🔍 Screener" (même pattern que
 // Portefeuille) — demande explicite pour désencombrer la nav principale.
 const SCREENER_GROUP_PAGES = ['pageSecteur', 'pageClassement', 'pageWatchlist', 'pageTvListes', 'pageComparaison', 'pageTierList', 'pageFiltres'];
@@ -6626,6 +6626,7 @@ function switchPage(pageId){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === pageId));
   runDeferredRenders(pageId);
   if (pageId === 'pageValorisation' && typeof scheduleValoFan === 'function') scheduleValoFan();   // éventail : dessiné à la taille réelle
+  if (pageId === 'pageTableauBord' && window.TDB) window.TDB.onShow();   // tableau de bord sur mesure (js/tableau-de-bord.js)
   document.querySelectorAll('.page-nav-btn').forEach(b => b.classList.toggle('active',
     b.dataset.page === pageId ||
     NAV_GROUPS.some(g => b.dataset.group === g.key && g.pages.includes(pageId)) ||
@@ -6667,6 +6668,7 @@ const MOBILE_NAV_MANIFEST = [
   { page:'pageAnalyse', label:'Analyse' },
   { page:'pageValorisation', label:'Valorisation', indent:true },
   { page:'pageDocuments', label:'Documents financiers', indent:true },
+  { page:'pageTableauBord', label:'Tableau de bord (MSTR…)', indent:true },
   { page:'pageRevenus', label:'Revenus', indent:true },
   { group:'💼 Portefeuille', items:[
     { page:'pageDividende', label:'Dividende' },
@@ -7025,6 +7027,7 @@ function renderCompany(nom){
   if (window.ANALYSE_V3) window.ANALYSE_V3.render(nom);
   // Rentabilité & solidité financière (js/solidite.js) : ROIC, marges, quick ratio, dette / fonds propres, rotation des actifs.
   if (window.SOLIDITE) window.SOLIDITE.renderAnalyse((latest.tvSource && String(latest.ticker).includes(':')) ? latest.ticker : (latest.tvSymbol || ''));
+  if (window.TDB) window.TDB.onCompany(nom);   // bouton « 📟 Tableau de bord » si l'entreprise en a un (js/tableau-de-bord.js)
   if (window.FICHES_UI) window.FICHES_UI.render(nom);  // bloc « 📄 Mes fiches thèse » de la Vue d'ensemble (js/fiches-these.js)
 
   renderHistoricalCharts(nom, hist, years, latest);

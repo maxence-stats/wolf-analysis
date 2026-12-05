@@ -512,6 +512,19 @@ en intensité si retour utilisateur, mais **ne pas revenir à des opacités ~0.0
   "Données fournies par Wolf Analysis" + logo en pied de modale (branding)
 - Recherche d'entreprise avec autocomplétion
 
+### Tableaux de bord sur mesure — MSTR (fait, 2026-12-05)
+Sous-onglet « 📟 Tableau de bord » d'Analyse (`#pageTableauBord`, `js/tableau-de-bord.js` = `window.TDB`, CSS `.tdb-*`), bouton visible
+SEULEMENT si l'entreprise affichée a un tableau de bord (registre `DASHBOARDS`, détection par symbole TradingView ; `TDB.onCompany` appelé
+par `renderCompany`). Premier : Strategy (on tape MSTR → fiche TradingView NASDAQ:MSTR). Choix de l'utilisateur : « la vraie NAV, pas de
+trucs bizarres » → **NAV nette = BTC × prix + trésorerie − dette convertible − préférentielles (nominal, STRE en € au taux du jour) ÷ actions
+de BASE** ; mNAV Strategy (EV ÷ BTC) et simple (capi ÷ BTC) affichées à côté ; cascade de l'effet des préférentielles ; BTC point mort ;
+scénarios prix du BTC × multiple de l'actif net (localStorage `wolfTdbMstr`, dans `KEYS`; valeurs proposées par Claude le 2026-12-05 avec leur justification sous chaque carte : 30 000 $ × 0,9 / 60 000 $ × 1,15 / 100 000 $ × 1,4 ; changer `DEF_V` dans le code remet tout le monde sur de nouvelles valeurs par défaut) ; graphiques BTC détenus / sats par action,
+cours vs valeur des BTC par action (multiple brut, depuis 2021), achats par mois ; tables préférentielles / convertibles / 129 achats.
+**Données** : `data/tableaux-de-bord/mstr.json`, relevé par Claude sur strategy.com (données Next.js `/_next/data/<build>/en/{ledger,debt,
+credit/risk,shares}.json`, lues DANS LE NAVIGATEUR : le terminal reçoit 403). « mets à jour MSTR » = relire ces pages et réécrire le fichier.
+Cours en direct TradingView (NASDAQ:MSTR, BITSTAMP:BTCUSD, FX_IDC:EURUSD, NASDAQ:STRC/STRF/STRK/STRD). BTC : `from=2018` car
+`tv_history.py` compte 0,75 barre par jour (crypto 7 j/7). Atelier : dossier « Strategy » rangé Finance › Trésorerie Bitcoin.
+
 ### Onglet Wolf Portfolio (fait, fonctionnel)
 Lit un **deuxième onglet du même Google Sheet publié** : "Wolf portefeuille"
 (`PORTFOLIO_GID = "58524400"`, même `PUBLISHED_ID`/`SHEET_ID` que les données

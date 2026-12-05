@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261124b">
+<link rel="stylesheet" href="css/style.css?v=20261205a">
 </head>
 <body>
 <div class="wrap">
@@ -112,6 +112,7 @@
       <button class="page-subnav-btn active" data-page="pageAnalyse">Vue d'ensemble</button>
       <button class="page-subnav-btn" data-page="pageValorisation">Valorisation</button>
       <button class="page-subnav-btn" data-page="pageDocuments">Documents financiers</button>
+      <button class="page-subnav-btn" data-page="pageTableauBord" id="tdbSubnavBtn" style="display:none" title="Tableau de bord sur mesure de cette entreprise">📟 Tableau de bord</button>
       <button class="page-subnav-btn" data-page="pageRevenus" style="display:none" title="TradingView ne publie pas la répartition des revenus par zone ou par activité">Revenus</button>
     </div>
 
@@ -618,6 +619,11 @@
       </div>
 
       <div id="revenusContent"></div>
+    </div>
+
+    <!-- Tableaux de bord sur mesure par entreprise (2026-12-05, js/tableau-de-bord.js) : MSTR = BTC détenus, NAV, mNAV, achats -->
+    <div id="pageTableauBord" class="page">
+      <div id="tdbRoot"></div>
     </div>
 
     <div id="pagePortfolio" class="page">
@@ -1891,8 +1897,8 @@
   </div>
 </div>
 
-<script src="js/stockage-fichier.js?v=20261115a"></script>
-<script src="js/app.js?v=20261202a"></script>
+<script src="js/stockage-fichier.js?v=20261205a"></script>
+<script src="js/app.js?v=20261205a"></script>
 <script src="js/portefeuille-ia.js?v=20261113a"></script>
 <script src="js/taille-position.js?v=20261115a"></script>
 <script src="js/mes-portefeuilles.js?v=20261202a"></script>
@@ -1907,6 +1913,7 @@
 <script src="js/publier.js?v=20261202b"></script>
 <script src="js/sauvegardes.js?v=20261122a"></script>
 <script src="js/fiches-these.js?v=20261115b"></script>
+<script src="js/tableau-de-bord.js?v=20261205c"></script>
 <script src="js/publications.js?v=20261111j"></script>
 <script src="js/studio.js?v=20261128b"></script>
 <script src="js/live.js?v=20261124b"></script>
