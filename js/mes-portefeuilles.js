@@ -1294,6 +1294,7 @@ function openEdit(id){
   if (o.type === 'BUY' || o.type === 'SELL'){
     const auto = E.netAmount(o.type, o.qty, o.px, o.fx || 1, o.fee || 0);
     if (Math.abs(Math.abs(auto) - Math.abs(o.eur)) > 0.02) f.amount = s2(Math.abs(o.eur));
+    f.amountPrefill = f.amount || null;   // montant repris de l'ancienne opération (voir staleAmount)
   } else if (o.type !== 'ATTRIB') f.amount = s2(Math.abs(o.eur));
   ui.acc = acc; ui.modal = f; ui.msg = null; render();
 }
@@ -1359,8 +1360,19 @@ function formValues(){
   if (f.type === 'DIV' && n('dps') && f.symbol && heldPositions()[f.symbol]) auto = n('dps') * heldPositions()[f.symbol].qty;
   return { qty, px, fee, fx, amount: n('amount'), auto };
 }
+// Modification d'un achat / d'une vente : le montant repris de l'ancienne opération ne suit pas tout seul la quantité,
+// le cours ou les frais (incident ResMed du 12/12 : 3 titres enregistrés pour le prix de 5). Écart signalé au-delà de
+// 1 € ET 1 % (un petit écart d'arrondi ou de frais du relevé d'origine reste normal).
+function staleAmount(){
+  const f = ui.modal; if (!f || !f.editId || !f.amountPrefill || f.amount !== f.amountPrefill) return null;
+  if (f.type !== 'BUY' && f.type !== 'SELL') return null;
+  const v = formValues(); if (v.amount == null || v.auto == null) return null;
+  const a = Math.abs(v.amount), b = Math.abs(v.auto), d = Math.abs(a - b);
+  return d > 1 && d > 0.01 * b ? { kept: a, auto: b } : null;
+}
 function recapHtml(){
   const f = ui.modal, v = formValues(), t = f.type;
+  const stale = staleAmount();
   const net = v.amount != null ? Math.abs(v.amount) : v.auto != null ? Math.abs(v.auto) : null;
   const sign = ['BUY', 'RETRAIT', 'FRAIS'].includes(t) ? -1 : 1;
   const held = f.symbol ? heldPositions()[f.symbol] : null;
@@ -1383,6 +1395,7 @@ function recapHtml(){
     <small>${t === 'BUY' ? 'Débité du compte' : t === 'SELL' ? 'Crédité sur le compte' : t === 'DIV' ? 'Dividende reçu' : t === 'INIT' ? 'Valeur de départ' : t === 'ATTRIB' ? 'Actions gratuites' : 'Mouvement de liquidités'}</small>
     <div class="mp-recap-amt ${t === 'INIT' || t === 'ATTRIB' ? '' : sign > 0 ? 'pos' : 'neg'}">${t === 'ATTRIB' ? '+' + num(v.qty || 0, 4) + ' titres' : net == null ? '—' : (t === 'INIT' ? '' : sign > 0 ? '+' : '−') + eur(net)}</div>
     <div class="mp-recap-lines">${lines.join('')}</div>
+    ${stale ? `<div class="mp-stale-amt">⚠ Le montant <b>${eur(stale.kept)}</b> vient de l'ancienne opération : il ne correspond plus à la quantité × le cours (<b>${eur(stale.auto)}</b>).<button class="refresh-btn" type="button" data-mp-amtauto>Utiliser ${eur(stale.auto)}</button></div>` : ''}
     ${mirror ? `<label class="mp-mirror"><input type="checkbox" data-f="mirror" ${f.mirror !== false ? 'checked' : ''}><span><b>🐺 Reproduire sur le Wolf Portfolio</b><small>× ${String(ratio).replace('.', ',')} : ${esc(mirrorTxt || 'saisis une quantité')}</small></span></label>` : ''}
   </div>`;
 }
@@ -1446,7 +1459,11 @@ function refreshModalBits(){
   const v = formValues();
   f.autoAmount = v.auto != null ? String(Math.abs(+v.auto.toFixed(2))).replace('.', ',') : '';
   const a = document.querySelector('#mpModal [data-f="amount"]'); if (a) a.placeholder = f.autoAmount;
-  const r = document.getElementById('mpRecap'); if (r){ r.innerHTML = recapHtml(); const m = r.querySelector('[data-f="mirror"]'); if (m) m.addEventListener('change', () => { f.mirror = m.checked; }); }
+  const r = document.getElementById('mpRecap'); if (r){ r.innerHTML = recapHtml(); const m = r.querySelector('[data-f="mirror"]'); if (m) m.addEventListener('change', () => { f.mirror = m.checked; }); wireAmtAuto(); }
+}
+function wireAmtAuto(){
+  const b = document.querySelector('#mpRecap [data-mp-amtauto]'); if (!b) return;
+  b.addEventListener('click', () => { const f = ui.modal; f.amount = ''; f.amountPrefill = null; f.staleOk = null; render(); });
 }
 function buildOp(){
   const f = ui.modal, v = formValues();
@@ -1483,6 +1500,12 @@ async function submit(){
   const f = ui.modal;
   let op;
   try { op = buildOp(); } catch(e){ f.error = e.message; render(); return; }
+  const stale = staleAmount(), sk = stale ? f.qty + '|' + f.px + '|' + f.fx + '|' + f.fee : null;
+  if (stale && f.staleOk !== sk){   // 1er clic : on prévient ; un 2e clic garde le montant voulu
+    f.staleOk = sk;
+    f.error = 'Le montant (' + eur(stale.kept) + ') ne suit pas la quantité : clique « Utiliser ' + eur(stale.auto) + ' » ou enregistre encore une fois pour le garder.';
+    render(); return;
+  }
   if (f.editId) return submitEdit(f, op);
   const acc = ui.acc, ops = D.accounts[acc].ops;
   const chk = E.validate(ops.concat([op]));
@@ -1614,7 +1637,7 @@ function wireModal(){
   const sa = m.querySelector('[data-mp-sellall]'); if (sa) sa.addEventListener('click', () => { f.qty = String(heldPositions()[f.symbol].qty).replace('.', ','); render(); });
   m.querySelector('[data-mp-submit]').addEventListener('click', submit);
   const szt = m.querySelector('[data-mp-sztoggle]'); if (szt) szt.addEventListener('click', () => { f.szOpen = !m.querySelector('.mp-sz.open'); render(); });
-  wireSizingUse();
+  wireSizingUse(); wireAmtAuto();
   wireSugg();
   m.querySelectorAll('[data-f]').forEach(el => {
     const k = el.dataset.f;
