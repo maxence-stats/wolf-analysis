@@ -53,7 +53,7 @@ async function img(url){ const im = await loadImg(url); if (IMGC[url]) IMGC[url]
 const tvLogo = id => id ? 'https://s3-symbol-logo.tradingview.com/' + id + '--big.svg' : '';
 const SPECIAL = { chatgpt: ['ChatGPT', 'data/ai-logos/chatgpt.svg'], claude: ['Claude', 'data/ai-logos/claude.svg'], gemini: ['Gemini', 'data/ai-logos/gemini.svg'], grok: ['Grok', 'data/ai-logos/grok.svg'], WOLF: ['Wolf Portfolio', 'data/wolf-tete.png'], EUR: ['Euro', ''], CAC: ['CAC 40', ''], SPX: ['S&P 500', ''] };
 const logoUrl = it => !it ? '' : it.k ? (SPECIAL[it.k] ? SPECIAL[it.k][1] : '') : tvLogo(it.logoid);
-const nameOf = it => !it ? '' : it.k ? (SPECIAL[it.k] ? SPECIAL[it.k][0] : it.k) : (it.name || (it.sym || '').split(':')[1] || '');
+const nameOf = it => !it ? '' : it.alias ? it.alias : it.k ? (SPECIAL[it.k] ? SPECIAL[it.k][0] : it.k) : (it.name || (it.sym || '').split(':')[1] || '');
 // Matières premières (2026-11-20) : la recherche du serveur ne renvoie que des actions et des ETF ; ces lignes sont proposées
 // EN PREMIER quand le texte tapé correspond (nom français ou anglais, sans accents). Symboles et logos vérifiés sur TradingView.
 const COMMOS = [
@@ -206,6 +206,7 @@ function ybox(s, X, Yy, size, o = {}){ s = up(s); const z = fitSize(s, size, (o.
   x.textAlign = 'left'; x.fillStyle = o.ink || '#000'; x.fillText(s, L + pad, Yy); return w + pad * 2; }
 function mixed(parts, X, Yy, size, max = 600){ let cx = X; parts.forEach(([s, yel]) => { const room = max - (cx - X); cx += (yel ? ybox(s, cx, Yy, size, { max: room }) : txt(s, cx, Yy, size, { max: room })) + size * 0.18; }); }
 function tile(it, X, Yy, s, o = {}){
+  const H = !!(o.hid || (it && it.hid));
   x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 18; x.shadowOffsetY = 6; rr(X, Yy, s, s, s * 0.2); x.fillStyle = '#fff'; x.fill(); x.restore();
   x.save(); rr(X + s * 0.07, Yy + s * 0.07, s * 0.86, s * 0.86, s * 0.16); x.clip();
   const k = it && it.k;
@@ -214,13 +215,28 @@ function tile(it, X, Yy, s, o = {}){
     x.fillStyle = Y; x.font = `400 ${s * (k === 'EUR' ? 0.62 : 0.36)}px ${AF}`; x.textAlign = 'center'; x.fillText(t, X + s / 2, Yy + s * (k === 'EUR' ? 0.72 : 0.62)); x.textAlign = 'left'; }
   else { const im = imgNow(logoUrl(it));
     if (k === 'WOLF'){ x.fillStyle = '#14161a'; x.fillRect(X, Yy, s, s); if (im) x.drawImage(im, X + s * 0.12, Yy + s * 0.12, s * 0.76, s * 0.76); }
+    else if (im && H){ const e = s * 0.08; x.filter = `blur(${Math.max(6, s * 0.06)}px) saturate(1.3)`; x.drawImage(im, X - e, Yy - e, s + 2 * e, s + 2 * e); x.filter = 'none'; }
     else if (im) x.drawImage(im, X + s * 0.07, Yy + s * 0.07, s * 0.86, s * 0.86);
     else { x.fillStyle = '#20252C'; x.fillRect(X, Yy, s, s); x.fillStyle = Y; x.font = `400 ${s * 0.5}px ${AF}`; x.textAlign = 'center'; x.fillText(up(nameOf(it)).slice(0, 1) || '?', X + s / 2, Yy + s * 0.68); x.textAlign = 'left'; } }
+  if (H){ x.fillStyle = 'rgba(10,12,16,.32)'; x.fillRect(X, Yy, s, s); }
   x.restore();
+  if (H){ x.save(); x.font = `400 ${s * 0.58}px ${AF}`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = s * 0.06; x.strokeStyle = '#000'; x.strokeText('?', X + s / 2, Yy + s * 0.72); x.fillStyle = '#fff'; x.fillText('?', X + s / 2, Yy + s * 0.72); x.restore(); return; }
   if (o.cross){ x.save(); x.strokeStyle = '#E5262E'; x.lineWidth = s * 0.055; x.lineCap = 'round'; x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 6; x.beginPath(); x.arc(X + s / 2, Yy + s / 2, s * 0.42, 0, 7); x.stroke(); x.beginPath(); x.moveTo(X + s * 0.2, Yy + s * 0.2); x.lineTo(X + s * 0.8, Yy + s * 0.8); x.stroke(); x.restore(); }
   if (o.q){ const r = s * 0.2; x.beginPath(); x.arc(X + s - r * 0.4, Yy + r * 0.4, r, 0, 7); x.fillStyle = Y; x.fill(); x.lineWidth = 3; x.strokeStyle = '#000'; x.stroke(); x.fillStyle = '#000'; x.font = `400 ${r * 1.4}px ${AF}`; x.textAlign = 'center'; x.fillText('?', X + s - r * 0.4, Yy + r * 0.4 + r * 0.5); x.textAlign = 'left'; }
 }
 function qtile(X, Yy, t){ x.fillStyle = Y; rr(X, Yy, t, t, t * 0.16); x.fill(); x.lineWidth = 3; x.strokeStyle = '#000'; x.stroke(); x.fillStyle = '#000'; x.font = `400 ${t * 0.75}px ${AF}`; x.textAlign = 'center'; x.fillText('?', X + t / 2, Yy + t * 0.78); x.textAlign = 'left'; }
+// loupe dessinée (anneau doré + manche vers le bas à droite), le logo remplit le verre
+function loupeLogo(it, cx, cy, R){ x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 30; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fillStyle = '#fff'; x.fill(); x.restore();
+  x.lineCap = 'round'; x.strokeStyle = '#000'; x.lineWidth = R * 0.26; x.beginPath(); x.moveTo(cx + R * 0.74, cy + R * 0.74); x.lineTo(cx + R * 1.2, cy + R * 1.2); x.stroke(); x.strokeStyle = '#2A2118'; x.lineWidth = R * 0.19; x.stroke();
+  const im = imgNow(logoUrl(it)), r = R - R * 0.14; x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip();
+  if (im){ const k2 = it && it.logoid ? 1 : 0.72; x.drawImage(im, cx - r * k2, cy - r * k2, 2 * r * k2, 2 * r * k2); }
+  else { x.fillStyle = '#20252C'; x.fillRect(cx - R, cy - R, 2 * R, 2 * R); x.fillStyle = Y; x.font = `400 ${R}px ${AF}`; x.textAlign = 'center'; x.fillText(up(nameOf(it)).slice(0, 1) || '?', cx, cy + R * 0.36); x.textAlign = 'left'; }
+  x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = R * 0.05; x.beginPath(); x.arc(cx, cy, r * 0.8, Math.PI * 1.08, Math.PI * 1.42); x.stroke(); x.restore();
+  x.lineWidth = R * 0.14; x.strokeStyle = '#D9A441'; x.beginPath(); x.arc(cx, cy, R - R * 0.07, 0, 7); x.stroke(); x.lineWidth = 4; x.strokeStyle = '#000'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.stroke(); }
+// tampon rouge penché (cadre + texte), fond légèrement assombri
+function stampBox(t, cx, cy, size, deg = -12, col = '#FF3B3B'){ t = up(t); if (!t.trim()) return; x.save(); x.translate(cx, cy); x.rotate(deg * Math.PI / 180); const z = fitSize(t, size, 520);
+  const w = x.measureText(t).width, pw = z * 0.24, h = z * 1.14; rr(-w / 2 - pw, -h / 2, w + 2 * pw, h, z * 0.14); x.fillStyle = 'rgba(0,0,0,.42)'; x.fill(); x.lineWidth = z * 0.1; x.strokeStyle = col; x.stroke();
+  x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, z * 0.05); x.restore(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; }
 // flèche droite « pleine » (corps + pointe), jaune contour noir : nette, jamais biscornue
 function blockArrow(x1, y1, x2, y2, o = {}){ const a = Math.atan2(y2 - y1, x2 - x1), L = Math.hypot(x2 - x1, y2 - y1), w = o.w || 34, hw = o.head || w * 1.9, hl = Math.min(L * 0.55, o.hl || w * 1.7);
   x.save(); x.translate(x1, y1); x.rotate(a); x.beginPath(); x.moveTo(0, -w / 2); x.lineTo(L - hl, -w / 2); x.lineTo(L - hl, -hw / 2); x.lineTo(L, 0); x.lineTo(L - hl, hw / 2); x.lineTo(L - hl, w / 2); x.lineTo(0, w / 2); x.closePath();
@@ -430,16 +446,28 @@ const T = [
         accMid([it ? { h: 150, g: 26, d: y => tile(it, 56, y, 150) } : null, accTitle(s, 92)], 130, inf ? 610 : 660); if (inf) accPl(inf, 56, 664, 30, 'rgba(255,255,255,.72)'); }],
      ['E', 'Match final : 2 logos', s => { accTag(s); const [a, b] = s.logos, tt = accTitle(s, 92); if (tt) tt.g = 34;   // les logos ne doivent pas toucher le titre
         accMid([tt,{ h: 110, g: 0, d: y => { tile(a, 56, y, 110); accPl('VS', 186, y + 74, 52, s.accent || Y); tile(b, 262, y, 110); } }]); accFoot(s); }]] },
- { id: 'focus', name: 'Entreprise à la une', vid: 'Analyse d’une entreprise', pose: 'loupe', note: 'Logo et nom en très grand. Chiffre facultatif (vide = rien).',
+ { id: 'focus', name: 'Entreprise à la une', vid: 'Analyse d’une entreprise', pose: 'loupe', need: [NEED.hist], note: 'Logo et nom en très grand. Chiffre facultatif (vide = rien ; en F, vide = baisse depuis le plus haut calculée).',
   auto: { nom: s => nameOf(s.logo[0]) },
-  f: [['logo', 'Entreprise', 'L', 1], ['nom', 'Nom affiché (raccourci)', 'ov'], ['l1', 'Encadré jaune', 'y'], ['l2', 'Ligne blanche', 't'], ['p', 'Chiffre (ex. −35 %, x10, 250 €)', 't']],
-  d: { logo: [S_('EURONEXT:SU', 'Schneider Electric', 'schneider')], nom: '', l1: 'Je l’achète ?', l2: '', p: '', wx: '80' },
+  f: [['logo', 'Entreprise', 'L', 1], ['nom', 'Nom affiché (raccourci)', 'ov'], ['l1', 'Encadré jaune', 'y'], ['l2', 'Ligne blanche', 't'], ['p', 'Chiffre (ex. −35 %, x10, 250 €)', 't'],
+      ['tp', 'Tampon (mise en page G)', 't'], ['yrs', 'Période du chiffre calculé (F)', 'sel', [1, 2, 3, 5, 10]]],
+  d: { logo: [S_('EURONEXT:SU', 'Schneider Electric', 'schneider')], nom: '', l1: 'Je l’achète ?', l2: '', p: '', tp: 'Achat ?', yrs: 3, wx: '80' },
   v: [['A', 'Logo géant + nom', s => { const nm = OV(s, 'nom', nameOf(s.logo[0])); tile(s.logo[0], 40, 40, 380);
         if (s.p) bigFig(s.p, 450, 260, 130, 250); txt(nm, 40, 555, 130, { max: 660 }); ybox(s.l1, 40, 685, 92, { max: 660 }); if (s.l2) txt(s.l2, 450, 395, 60, { max: 260 }); }],
      ['B', 'Logo dans un grand rond', s => { const nm = OV(s, 'nom', nameOf(s.logo[0])); discLogo(s.logo[0], 285, 290, 245);
         txt(nm, 40, 625, 112, { max: 660 }); if (s.l1) ybox(s.l1, 40, 700, 62, { max: 640 }); if (s.p) bigFig(s.p, 560, 150, 110, 220); if (s.l2) txt(s.l2, 560, 225, 50, { max: 220 }); }],
      ['C', 'Nom en très grand, logo + chiffre', s => { const nm = OV(s, 'nom', nameOf(s.logo[0])); txt(nm, 40, 175, 170, { max: 680 }); tile(s.logo[0], 40, 225, 290);
-        if (s.p) bigFig(s.p, 360, 420, 150, 340); else if (s.l2) txt(s.l2, 360, 400, 80, { max: 340 }); ybox(s.l1, 40, 685, 100, { max: 660 }); if (s.p && s.l2) txt(s.l2, 360, 500, 54, { max: 340 }); }]] },
+        if (s.p) bigFig(s.p, 360, 420, 150, 340); else if (s.l2) txt(s.l2, 360, 400, 80, { max: 340 }); ybox(s.l1, 40, 685, 100, { max: 660 }); if (s.p && s.l2) txt(s.l2, 360, 500, 54, { max: 340 }); }],
+     ['D', 'Logo XXL penché', s => { const nm = OV(s, 'nom', nameOf(s.logo[0])); txt(nm, 40, 150, 150, { max: 700 });
+        x.save(); x.translate(300, 430); x.rotate(-6 * Math.PI / 180); tile(s.logo[0], -230, -230, 460); x.restore();
+        if (s.p) bigFig(s.p, 575, 380, 110, 200); if (s.l2) txt(s.l2, 575, s.p ? 460 : 330, 58, { max: 200 }); if (s.l1) ybox(s.l1, 560, 668, 84, { max: 500 }); }],
+     ['E', 'Logo sous la loupe + textes', s => { const nm = OV(s, 'nom', nameOf(s.logo[0])); loupeLogo(s.logo[0], 245, 250, 172);
+        if (s.l2) txt(s.l2, 465, 150, 72, { max: 300 }); if (s.p) bigFig(s.p, 465, 330, 120, 300);
+        txt(nm, 40, 588, 112, { max: 700 }); if (s.l1) ybox(s.l1, 40, 690, 76, { max: 700 }); }],
+     ['F', 'Chiffre choc', s => { const it = s.logo[0], nm = OV(s, 'nom', nameOf(it)), r = drop(it, +s.yrs || 3), p = s.p || (r.v == null ? '' : sgn(r.v));
+        tile(it, 40, 40, 300); if (p) bigFig(p, 380, 230, 200, 400); txt(s.l2 || r.lab, 386, 305, 50, { max: 380 });
+        txt(nm, 40, 540, 150, { max: 700 }); if (s.l1) ybox(s.l1, 40, 680, 96, { max: 640 }); }],
+     ['G', 'Tampon verdict', s => { const nm = OV(s, 'nom', nameOf(s.logo[0])); txt(nm, 40, 140, 130, { max: 700 }); tile(s.logo[0], 40, 175, 400);
+        stampBox(s.tp == null ? 'Achat ?' : s.tp, 520, 420, 120); if (s.l2) txt(s.l2, 470, 230, 58, { max: 280 }); if (s.l1) ybox(s.l1, 40, 690, 72, { max: 640 }); }]] },
  { id: 'radar', name: 'Sur mon radar', vid: 'Analyse hebdo · Watchlist', pose: 'jumelles',
   f: [['l1', 'Encadré jaune', 'y'], ['logos', 'Entreprises', 'L', 4], ['l2', 'Ligne blanche', 't']], d: { l1: 'Sur mon radar', logos: [S_('EURONEXT:ASML', 'ASML', 'asml'), S_('MIL:RACE', 'Ferrari', 'ferrari'), S_('NASDAQ:NVDA', 'Nvidia', 'nvidia')], l2: "J'achete ?" },
   v: [['A', '3 logos à surveiller', s => { ybox(s.l1, 40, 120, 110); s.logos.slice(0, 3).forEach((k, i) => tile(k, 40 + i * 200, 190, 176, { q: 1 })); txt(s.l2, 40, 560, 120); }],
@@ -516,23 +544,33 @@ const T = [
         if (S) tile(S, 40, 60, t, { cross: 1 }); if (B) tile(B, 420, 190, t);
         ybox(s.ls, 40 + t / 2, 60 + t + 70, 56, { align: 'center', bg: '#E5262E', ink: '#fff', max: 300 }); ybox(s.lb, 420 + t / 2, 190 + t + 70, 56, { align: 'center', bg: '#3DFF7A', max: 300 });
         arrow(40 + t + 12, 120, 410, 250, -0.28); txt(s.l1, 40, 650, 100, { max: 660 }); if (s.l2) txt(s.l2, 40, 705, 46, { max: 660, color: '#C9CED6' }); }]] },
- { id: 'progCount', name: 'X actions à la loupe', vid: 'Analyse hebdo (Sommaire)', pose: 'loupe', prog: 1, note: 'Le nombre et les logos viennent du programme du « 🗓 Sommaire hebdo ».',
-  auto: { l0: (s, c) => progItems(s, c).length + ' actions', sem: (s, c) => (c.prog && c.prog.sem) || '' },
-  f: [['prog', 'Programme', 'prog'], ['src', 'Entreprises', 'sel', [['all', 'Watchlist + portefeuille'], ['watch', 'Watchlist seulement'], ['port', 'Portefeuille seulement']]], ['n', 'Combien', 'sel', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]],
-      ['l0', 'Encadré jaune', 'ov'], ['l1', 'Ligne blanche', 't'], ['sem', 'Semaine', 'ov']],
-  d: { prog: '', src: 'all', n: 6, l0: '', l1: 'A la loupe', sem: '' },
-  v: [['A', 'Chiffre en haut, logos dessous', (s, c) => { const H = T.find(z => z.id === 'progCount'), L = progItems(s, c), t = L.length <= 3 ? 170 : 150;
+ { id: 'progCount', name: 'X actions à la loupe', vid: 'Analyse hebdo (Sommaire)', pose: 'loupe', prog: 1, note: 'Logos : les cases remplies, sinon le programme du « 🗓 Sommaire hebdo ». « Flouter » cache un logo (flou + « ? »).',
+  auto: { l0: (s, c) => loupeItems(s, c).length + ' actions', sem: (s, c) => (c.prog && c.prog.sem) || '' },
+  f: [['logos', 'Entreprises (cases vides = programme)', 'L', 6, { slots: 1, fromProg: 1 }], ['prog', 'Programme', 'prog'], ['src', 'Entreprises du programme', 'sel', [['all', 'Watchlist + portefeuille'], ['watch', 'Watchlist seulement'], ['port', 'Portefeuille seulement']]], ['n', 'Combien', 'sel', [[3, '3'], [4, '4'], [5, '5'], [6, '6']]],
+      ['blur', 'Flouter (flou + « ? »)', 'blur'], ['l0', 'Encadré jaune', 'ov'], ['l1', 'Ligne blanche', 't'], ['sem', 'Semaine', 'ov']],
+  d: { logos: [], prog: '', src: 'all', n: 4, blur: [], l0: '', l1: 'A la loupe', sem: '' },
+  v: [['A', 'Chiffre en haut, logos dessous', (s, c) => { const H = TP('progCount'), L = loupeItems(s, c), t = L.length <= 3 ? 170 : 150;
         ybox(OV(s, 'l0', H.auto.l0(s, c)), 40, 160, 140); txt(s.l1, 40, 290, 110);
         L.forEach((k, i) => tile(k, 40 + (i % 3) * (t + 24), 330 + Math.floor(i / 3) * (t + 14), t)); }],
-     ['B', 'Logos en haut, chiffre dessous', (s, c) => { const H = T.find(z => z.id === 'progCount'), L = progItems(s, c), t = 125;
+     ['B', 'Logos en haut, chiffre dessous', (s, c) => { const H = TP('progCount'), L = loupeItems(s, c), t = 125;
         L.forEach((k, i) => tile(k, 40 + (i % 3) * (t + 22), 30 + Math.floor(i / 3) * (t + 16), t));
-        ybox(OV(s, 'l0', H.auto.l0(s, c)), 40, 470, 125); txt(s.l1, 40, 590, 100); txt(OV(s, 'sem', H.auto.sem(s, c)), 40, 680, 58, { color: '#C9CED6' }); }]] }
+        ybox(OV(s, 'l0', H.auto.l0(s, c)), 40, 470, 125); txt(s.l1, 40, 590, 100); txt(OV(s, 'sem', H.auto.sem(s, c)), 40, 680, 58, { color: '#C9CED6' }); }],
+     ['C', 'Titre sur une ligne, 2 × 2 géant (4 au plus)', (s, c) => { const H = TP('progCount'), L = loupeItems(s, c).slice(0, 4);
+        ybox(OV(s, 'l0', H.auto.l0(s, c)) + ' ' + (s.l1 || ''), 40, 112, 74, { max: 780 }); L.forEach((k, i) => tile(k, 40 + (i % 2) * 292, 142 + Math.floor(i / 2) * 292, 272)); }],
+     ['D', 'Titre géant + rangée', (s, c) => { const H = TP('progCount'), L = loupeItems(s, c), n = Math.max(1, L.length), t = Math.min(230, Math.floor((726 - 18 * (n - 1)) / n));
+        ybox(OV(s, 'l0', H.auto.l0(s, c)), 40, 175, 150, { max: 740 }); txt(s.l1, 46, 345, 118, { max: 720 }); L.forEach((k, i) => tile(k, 40 + i * (t + 18), 405 + (230 - t) / 2, t)); }],
+     ['E', 'Gros chiffre jaune', (s, c) => { const H = TP('progCount'), L = loupeItems(s, c), lab = OV(s, 'l0', H.auto.l0(s, c)), m = lab.match(/^\s*(\d+)\s*(.*)$/), X0 = 350;
+        txt(m ? m[1] : String(L.length), 30, 560, 560, { color: Y, max: 300 }); ybox(m ? (m[2] || 'actions') : lab, X0, 165, 124, { max: 470 }); txt(s.l1, X0 + 4, 290, 108, { max: 440 });
+        const big = L.length <= 4, t = big ? 180 : 132, g = big ? 18 : 14, cols = big ? 2 : 3; L.forEach((k, i) => tile(k, X0 + (i % cols) * (t + g), (big ? 316 : 330) + Math.floor(i / cols) * (t + g), t)); }]] }
 ];
 
 // programme du « 🗓 Sommaire hebdo » choisi (vide = le plus récent) et ses entreprises
 const progOf = s => (typeof PROG === 'undefined' ? null : (s.prog && PROG.get(s.prog)) || PROG.list()[0] || null);
 function progItems(s, c){ const pr = c.prog; if (!pr) return []; const w = pr.watch || [], p = pr.port || [];
   return (s.src === 'watch' ? w : s.src === 'port' ? p : w.concat(p)).slice(0, Math.min(6, +s.n || 6)); }
+// logos de « X actions à la loupe » : les cases remplies, sinon le programme ; « Flouter » par position
+function loupeItems(s, c){ const n = Math.min(6, +s.n || 6), m = (s.logos || []).filter(Boolean), L = m.length ? m.slice(0, n) : progItems(s, c), B = s.blur || [];
+  return L.map((it, i) => B.includes(i) ? Object.assign({}, it, { hid: true }) : it); }
 function progOps(c){ const p = (c.prog && c.prog.port) || [], m = p.filter(z => ['achat', 'vente', 'renfo', 'allege'].includes(z.tag)); return m.length ? m : p; }
 // étiquette du programme (Achetée, Vendue…) en pastille sous un logo
 function tagChip(tag, cx, Yy, size){ const tg = PROG.TAGS[tag || '']; if (!tg || !tg[1]) return; const s = up(tg[0]); x.font = `400 ${size}px ${AF}`;
@@ -553,7 +591,7 @@ async function prep(t, s){
   const items = [];
   t.f.forEach(([k, , ty]) => { if (ty === 'L' && Array.isArray(s[k])) items.push(...s[k]); });
   if (t.id === 'resultat' || t.id === 'portefeuille') items.push(K_('WOLF'));
-  if (t.prog || t.progOpt){ const pr = progOf(s); ctx.prog = pr; if (t.prog && (!pr || !((pr.watch || []).length + (pr.port || []).length))) ctx.err = 'Programme vide : compose-le dans l’onglet « 🗓 Sommaire hebdo » (watchlist + portefeuille).'; else if (pr) items.push(...(pr.watch || []), ...(pr.port || [])); }
+  if (t.prog || t.progOpt){ const pr = progOf(s); ctx.prog = pr; if (t.prog && !(s.logos && s.logos.length) && (!pr || !((pr.watch || []).length + (pr.port || []).length))) ctx.err = 'Programme vide : compose-le dans l’onglet « 🗓 Sommaire hebdo » (watchlist + portefeuille).'; else if (pr) items.push(...(pr.watch || []), ...(pr.port || [])); }
   if ((t.need || []).includes(NEED.tier)){ ctx.tier = tierOf(s); ctx.tier.forEach(r => items.push(...r[1])); if (!s.tier && !ctx.tier.some(r => r[1].length)) ctx.err = 'Ta Tier list est vide : classe tes entreprises dans Screener > Tier List, elles apparaîtront ici.'; }
   await Promise.all(items.map(it => ensureLogo(it).catch(() => {})));
   items.forEach(it => { const u = logoUrl(it); if (u) jobs.push(img(u)); });
@@ -629,11 +667,11 @@ function shell(){
   const el = $(PAGE_ID); if (!el) return;
   el.innerHTML = `<div class="sd-wrap">
     <div class="sd-head"><h2>🎬 Wolf Studio</h2>
-      <div class="sd-tabs" role="tablist"><button type="button" data-sd-tab="thumb" class="${ui.tab === 'thumb' ? 'on' : ''}">🖼 Miniatures</button><button type="button" data-sd-tab="short" class="${ui.tab === 'short' ? 'on' : ''}">📱 Shorts</button><button type="button" data-sd-tab="prog" class="${ui.tab === 'prog' ? 'on' : ''}">🗓 Sommaire hebdo</button></div>
+      <div class="sd-tabs" role="tablist"><button type="button" data-sd-tab="thumb" class="${ui.tab === 'thumb' ? 'on' : ''}">🖼 Miniatures</button><button type="button" data-sd-tab="short" class="${ui.tab === 'short' ? 'on' : ''}">📱 Shorts</button><button type="button" data-sd-tab="prog" class="${ui.tab === 'prog' ? 'on' : ''}">🗓 Sommaire hebdo</button><button type="button" data-sd-tab="parc" class="${ui.tab === 'parc' ? 'on' : ''}">🎞 Parcours vidéo</button></div>
       <span id="sdStatus" class="sd-status"></span></div>
     <div id="sdBody"></div></div>`;
   status();
-  ui.tab === 'thumb' ? thumbView() : ui.tab === 'prog' ? PROG.view() : SHORT.view();
+  ui.tab === 'thumb' ? thumbView() : ui.tab === 'prog' ? PROG.view() : ui.tab === 'parc' ? PARC.view() : SHORT.view();
 }
 
 /* ---------- Miniatures ---------- */
@@ -650,7 +688,7 @@ function thumbView(){
         <div class="sd-actions">
           <label class="sd-tog"><input type="checkbox" id="sdZone"> Zone de la durée</label>
           <label class="sd-f sd-title">Nom dans ta bibliothèque<input id="sdItemTitle" value="${esc(ui.itemId && D && D.items[ui.itemId] ? D.items[ui.itemId].title : '')}" placeholder="Ex. Analyse hebdo 46"></label>
-          <div class="sd-btns"><button type="button" class="sd-main" data-sd-act="save">💾 ${ui.itemId ? 'Mettre à jour' : 'Enregistrer'}</button>${ui.itemId ? '<button type="button" data-sd-act="saveas">＋ Enregistrer une copie</button>' : ''}<button type="button" data-sd-act="png">⬇ Télécharger le PNG</button></div>
+          <div class="sd-btns"><button type="button" class="sd-main" data-sd-act="save">💾 ${ui.itemId ? 'Mettre à jour' : 'Enregistrer'}</button>${ui.itemId ? '<button type="button" data-sd-act="saveas">＋ Enregistrer une copie</button>' : ''}<button type="button" data-sd-act="png">⬇ Télécharger le PNG</button>${ui.itemId ? '<button type="button" data-sd-act="parc">🎞 Parcours vidéo</button>' : ''}</div>
         </div>
       </div>
     </div>
@@ -677,14 +715,17 @@ async function galThumbs(){
     THUMBS[i] = sm; put(i);
   }
 }
+const hidBtn = (t, k, it, i) => t.f.some(f => f[2] === 'blur') || !it || it.k ? '' : `<button type="button" class="sd-hid ${it.hid ? 'on' : ''}" data-sd-hid="${k}|${i}" aria-pressed="${it.hid ? 'true' : 'false'}" title="Flouter ce logo (flou + « ? »)">${it.hid ? 'Flouté' : 'Flouter'}</button>`;
 function fieldHtml(t, s, [k, l, ty, n, o]){
   if (ty === 'tier') return tierEditorHtml(s, l);
+  if (ty === 'blur'){ const B = s[k] || [], c = 6, M = (s.logos || []).filter(Boolean);
+    return `<div class="sd-grp"><span>${esc(l)} · clique les logos à cacher</span><div class="sd-vars">${Array.from({ length: c }, (_, i) => `<button type="button" data-sd-blur="${k}|${i}" class="${B.includes(i) ? 'on' : ''}" aria-pressed="${B.includes(i) ? 'true' : 'false'}">${i + 1}${M[i] ? ' · ' + esc(nameOf(M[i])) : ''}${B.includes(i) ? ' · flouté' : ''}</button>`).join('')}</div></div>`; }
   if (ty === 'prog'){ const L = typeof PROG !== 'undefined' ? PROG.list() : [], lab = q => (q.sem || q.titre || 'Programme') + ' · ' + ((q.watch || []).length + (q.port || []).length) + ' entreprises';
     return `<label class="sd-f">${esc(l)} (onglet « 🗓 Sommaire hebdo »)<select id="sdf_${k}" data-sd-k="${k}"><option value="">Le plus récent${L[0] ? ' (' + esc(lab(L[0])) + ')' : ' (aucun)'}</option>${L.map(q => `<option value="${esc(q.id)}" ${s[k] === q.id ? 'selected' : ''}>${esc(lab(q))}</option>`).join('')}</select></label>`; }
   if (ty === 'L' && o && o.slots){ const list = s[k] || [], L = typeof PROG !== 'undefined' ? PROG.list() : [];
     return `<div class="sd-grp"><span>${esc(l)} · ${n} au plus</span>
       <div class="sd-slots">${Array.from({ length: n }, (_, i) => { const it = list[i];
-        return it ? `<div class="sd-slot full"><em>${i + 1}</em><span class="sd-chip">${logoUrl(it) ? `<img src="${esc(logoUrl(it))}" alt="">` : '<i>' + esc(up(nameOf(it)).slice(0, 1)) + '</i>'}${esc(nameOf(it))}<button type="button" data-sd-mv="${k}|${i}|-1" aria-label="Avancer">‹</button><button type="button" data-sd-mv="${k}|${i}|1" aria-label="Reculer">›</button><button type="button" data-sd-rm="${k}|${i}" aria-label="Retirer">✕</button></span></div>`
+        return it ? `<div class="sd-slot full"><em>${i + 1}</em><span class="sd-chip">${logoUrl(it) ? `<img src="${esc(logoUrl(it))}" alt="">` : '<i>' + esc(up(nameOf(it)).slice(0, 1)) + '</i>'}<input class="sd-cname" data-sd-cname="${k}|${i}" value="${esc(nameOf(it))}" size="${Math.max(6, Math.min(22, nameOf(it).length + 1))}" title="Nom affiché (modifiable) : ${esc(it.name || nameOf(it))}" aria-label="Nom affiché"><button type="button" data-sd-mv="${k}|${i}|-1" aria-label="Avancer">‹</button><button type="button" data-sd-mv="${k}|${i}|1" aria-label="Reculer">›</button>${hidBtn(t, k, it, i)}<button type="button" data-sd-rm="${k}|${i}" aria-label="Retirer">✕</button></span></div>`
           : `<div class="sd-slot"><em>${i + 1}</em><input class="sd-search" data-sd-q="${k}" data-sd-slot="${i}" placeholder="Entreprise ${i + 1} : chercher (TradingView)…" autocomplete="off"><div class="sd-sugg" id="sdSugg_${k}_${i}"></div></div>`; }).join('')}</div>
       ${o.fromProg ? `<div class="sd-fromprog"><select id="sdProgPick_${k}">${L.map(q => `<option value="${esc(q.id)}">${esc((q.sem || q.titre || 'Programme') + ' · ' + ((q.watch || []).length + (q.port || []).length) + ' entreprises')}</option>`).join('') || '<option value="">Aucun programme</option>'}</select><select id="sdProgSrc_${k}"><option value="all">Watchlist + portefeuille</option><option value="port">Portefeuille</option><option value="watch">Watchlist</option></select><button type="button" data-sd-fromprog="${k}" ${L.length ? '' : 'disabled'}>⇩ Remplir avec le Sommaire hebdo</button></div>` : ''}
       ${list.length ? `<button type="button" class="sd-clear" data-sd-clear="${k}">Vider les cases</button>` : ''}</div>`; }
@@ -693,7 +734,7 @@ function fieldHtml(t, s, [k, l, ty, n, o]){
   if (ty === 'sel') return `<label class="sd-f">${esc(l)}<select id="sdf_${k}" data-sd-k="${k}">${n.map(o => { const [v, lab] = Array.isArray(o) ? o : [o, o + ' an' + (o > 1 ? 's' : '')]; return `<option value="${esc(v)}" ${String(s[k]) === String(v) ? 'selected' : ''}>${esc(lab)}</option>`; }).join('')}</select></label>`;
   const list = s[k] || [];
   return `<div class="sd-grp"><span>${esc(l)}${n > 1 ? ' · ' + n + ' au plus' : ''}</span>
-    <div class="sd-chips">${list.map((it, i) => `<span class="sd-chip">${logoUrl(it) ? `<img src="${esc(logoUrl(it))}" alt="">` : '<i>' + esc(up(nameOf(it)).slice(0, 1)) + '</i>'}${esc(nameOf(it))}${n > 1 ? `<button type="button" data-sd-mv="${k}|${i}|-1" aria-label="Avancer">‹</button><button type="button" data-sd-mv="${k}|${i}|1" aria-label="Reculer">›</button>` : ''}<button type="button" data-sd-rm="${k}|${i}" aria-label="Retirer">✕</button></span>`).join('')}</div>
+    <div class="sd-chips">${list.map((it, i) => `<span class="sd-chip">${logoUrl(it) ? `<img src="${esc(logoUrl(it))}" alt="">` : '<i>' + esc(up(nameOf(it)).slice(0, 1)) + '</i>'}<input class="sd-cname" data-sd-cname="${k}|${i}" value="${esc(nameOf(it))}" size="${Math.max(6, Math.min(22, nameOf(it).length + 1))}" title="Nom affiché (modifiable) : ${esc(it.name || nameOf(it))}" aria-label="Nom affiché">${n > 1 ? `<button type="button" data-sd-mv="${k}|${i}|-1" aria-label="Avancer">‹</button><button type="button" data-sd-mv="${k}|${i}|1" aria-label="Reculer">›</button>` : ''}${hidBtn(t, k, it, i)}<button type="button" data-sd-rm="${k}|${i}" aria-label="Retirer">✕</button></span>`).join('')}</div>
     <input class="sd-search" data-sd-q="${k}" placeholder="Chercher une entreprise ou un ETF (TradingView)…" autocomplete="off">
     <div class="sd-sugg" id="sdSugg_${k}"></div>
     <div class="sd-presets">${['chatgpt', 'claude', 'gemini', 'grok', 'EUR'].map(p => `<button type="button" data-sd-pre="${k}|${p}">${esc(SPECIAL[p][0])}</button>`).join('')}</div></div>`;
@@ -775,6 +816,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const ds = b.dataset;
   if (ds.sdTab){ if (ui.tab === 'short' && ds.sdTab !== 'short') SHORT.stop(); ui.tab = ds.sdTab; shell(); return; }
   if (PROG.click(b)) return;
+  if (PARC.click(b)) return;
   if (ds.sdTpl != null){ ui.cur = +ds.sdTpl; ui.st = newState(ui.cur); ui.itemId = null; thumbView(); const top = $('sdBody'); if (top) top.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (ds.sdV != null){ ui.st.vi = +ds.sdV; panel(); draw(); return; }
   if (ds.sdWt){ ui.wolfTab = ds.sdWt; if (ds.sdWt === 'bank') bankAt = 0; panel(); return; }
@@ -782,6 +824,8 @@ document.addEventListener('click', e => {
     const on = D.fav.includes(r); b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.title = on ? 'Retirer des favoris' : 'Ajouter aux favoris';
     const wt = page.querySelector('[data-sd-wt="fav"]'); if (wt) wt.textContent = 'Mes poses' + (D.fav.length ? ' · ★ ' + D.fav.length : ''); if (ui.wolfTab === 'fav') panel(); return; }
   if (ds.sdPose){ ui.st.pose = ds.sdPose; page.querySelectorAll('[data-sd-pose]').forEach(z => z.classList.toggle('on', z === b)); draw(); return; }
+  if (ds.sdHid){ const [k, i] = ds.sdHid.split('|'), it = (ui.st[k] || [])[+i]; if (it){ if (it.hid) delete it.hid; else it.hid = true; } panel(); draw(); return; }
+  if (ds.sdBlur){ const [k, i] = ds.sdBlur.split('|'), a = Array.isArray(ui.st[k]) ? ui.st[k] : (ui.st[k] = []), j = a.indexOf(+i); if (j >= 0) a.splice(j, 1); else a.push(+i); panel(); draw(); return; }
   if (ds.sdRm){ const [k, i] = ds.sdRm.split('|'); ui.st[k].splice(+i, 1); panel(); draw(); return; }
   if (ds.sdMv){ const [k, i, d] = ds.sdMv.split('|'), a = ui.st[k], j = +i + +d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; panel(); draw(); return; }
   if (ds.sdPre){ const [k, p] = ds.sdPre.split('|'); addItem(k, K_(p)); return; }
@@ -797,6 +841,7 @@ document.addEventListener('click', e => {
   if (ds.sdAct === 'save'){ saveItem(false); return; }
   if (ds.sdAct === 'saveas'){ saveItem(true); return; }
   if (ds.sdAct === 'png'){ downloadPng(); return; }
+  if (ds.sdAct === 'parc'){ PARC_OPEN(ui.itemId); return; }
   if (ds.sdAct === 'gal'){ const g = $('sdGal'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (ds.sdOpen){ const it = D.items[ds.sdOpen]; const i = T.findIndex(t => t.id === it.tpl); if (i < 0) return; ui.cur = i; ui.st = Object.assign(newState(i), JSON.parse(JSON.stringify(it.state))); ui.itemId = ds.sdOpen; thumbView(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
   if (ds.sdDel){ if (b.dataset.armed !== '1'){ b.dataset.armed = '1'; b.textContent = 'Sûr ?'; setTimeout(() => { if (b.isConnected){ b.dataset.armed = ''; b.textContent = '🗑'; } }, 3000); return; }
@@ -807,6 +852,8 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const page = $(PAGE_ID); if (!page || !page.contains(e.target)) return;
   if (PROG.input(e)) return;
+  if (PARC.input(e)) return;
+  if (e.target.dataset.sdCname){ const [ck, ci] = e.target.dataset.sdCname.split('|'), it = (ui.st[ck] || [])[+ci]; if (it){ const v = e.target.value.trim(); if (v && v !== (it.name || '')) it.alias = v; else delete it.alias; } draw(); return; }
   const k = e.target.dataset.sdK;
   if (k){ const v = e.target.value; ui.st[k] = e.target.tagName === 'SELECT' && v !== '' && !isNaN(+v) ? +v : v; draw(); return; }
   if (e.target.dataset.sdQ){ const kk = e.target.dataset.sdQ, sl = e.target.dataset.sdSlot, q = e.target.value; clearTimeout(suggTimer); suggTimer = setTimeout(() => search(kk, q, sl), 250); return; }
@@ -1977,6 +2024,100 @@ const PROG = (() => {
     change(e){ const t = e.target; if (t.dataset && t.dataset.pgTag){ const [c, i] = t.dataset.pgTag.split('|'), p = cur(); if (p[c] && p[c][+i]){ p[c][+i].tag = t.value; touch(p); draw(); } return true; } return false; }
   };
 })();
+
+/* =================== 🎞 PARCOURS VIDÉO : révéler pas à pas les entreprises d'une miniature enregistrée =================== */
+// La miniature choisie (bibliothèque du Studio) donne la liste des entreprises ; la scène 1600×900 les montre cachées
+// (logo flou + « ? ») et les découvre une par une : → / Espace / clic = suivante, ← = recacher la dernière.
+// Seuls le titre et l'option « partir de la miniature » sont gardés, dans l'élément de la bibliothèque (it.parc).
+const PARC = (() => {
+  let selId = null, stack = [], items = [], fromThumb = false, hideSide = (() => { try { return localStorage.getItem('wolfStudioParcSide') === '1'; } catch(e){ return false; } })();
+  const SKIP = ['EUR', 'CAC', 'SPX', 'WOLF', 'Q'];
+  const saved = () => D ? Object.entries(D.items).sort((a, b) => (b[1].updatedAt || '').localeCompare(a[1].updatedAt || '')) : [];
+  function itemsOf(it){
+    const t = T.find(z => z.id === it.tpl), s = it.state || {}; if (!t) return [];
+    let L = [];
+    if (t.id === 'progCount') L = loupeItems(s, { prog: progOf(s) });
+    else { t.f.forEach(([k, , ty]) => { if (ty === 'L' && Array.isArray(s[k])) L.push(...s[k]); }); if (!L.length && t.prog) L = progItems(s, { prog: progOf(s) }); }
+    const seen = new Set();
+    return L.filter(z => z && !SKIP.includes(z.k) && (z.sym || z.k || z.logoid)).filter(z => { const id = z.sym || z.k || z.name; if (seen.has(id)) return false; seen.add(id); return true; }).slice(0, 10);
+  }
+  const conf = it => (it.parc = it.parc || {});
+  function defTitle(it){ const s = it.state || {}, n = itemsOf(it).length;
+    if (it.tpl === 'progCount') return OV(s, 'l0', n + ' actions') + ' ' + (s.l1 || 'a la loupe');
+    return it.title || (n + ' actions'); }
+  const cleanName = z => tierClean(nameOf(z));
+  function pick(id){ selId = id; const it = D && D.items[id]; items = it ? itemsOf(it) : []; fromThumb = !!(it && it.parc && it.parc.fromThumb); reset(); }
+  function reset(){ stack = fromThumb ? items.map((z, i) => z.hid ? -1 : i).filter(i => i >= 0) : []; base = stack.length; }
+  let base = 0;
+  const cur = () => stack.length ? stack[stack.length - 1] : -1;
+  function next(){ const i = items.findIndex((z, k) => !stack.includes(k)); if (i < 0) return false; stack.push(i); paint(); return true; }
+  function prev(){ if (stack.length <= base) return false; stack.pop(); paint(); return true; }
+  function toggle(i){ const j = stack.indexOf(i); if (j < 0) stack.push(i); else if (j === stack.length - 1 && stack.length > base) stack.pop(); else { stack.splice(j, 1); stack.push(i); } paint(); }
+
+  function stageHtml(){
+    const it = D && D.items[selId]; if (!it) return '';
+    const n = items.length, sz = n <= 3 ? 300 : n <= 4 ? 270 : n <= 5 ? 230 : n <= 6 ? 200 : n <= 8 ? 158 : 128, gap = n <= 6 ? 46 : 26, W = n * sz + (n - 1) * gap, x0 = (1600 - W) / 2;
+    const done = stack.length, c = cur(), lastPos = done ? Math.max(...stack) : -1;
+    const fill = n > 1 ? Math.max(0, Math.min(1, (stack.length ? (Math.max(...stack)) : -0.5) / (n - 1))) : (done ? 1 : 0);
+    const title = conf(it).title || defTitle(it), ci = c >= 0 ? items[c] : null;
+    return `<div class="pc-stage" id="pcStage" style="--sz:${sz}px">
+      <div class="pc-glow"></div>
+      <div class="pc-top"><div class="pc-title"><span>${esc(up(title))}</span></div><div class="pc-count"><b>${done}</b> / ${n}</div></div>
+      <div class="pc-track" style="left:${x0 + sz / 2}px;width:${Math.max(0, W - sz)}px"><i style="width:${fill * 100}%"></i></div>
+      <div class="pc-row" style="left:${x0}px;gap:${gap}px">${items.map((z, i) => { const on = stack.includes(i), isC = i === c, u = logoUrl(z);
+        return `<button type="button" class="pc-card ${on ? 'on' : 'off'} ${isC ? 'cur' : ''}" data-pc-card="${i}" aria-label="${on ? esc(cleanName(z)) : 'Action ' + (i + 1) + ' cachée'}" style="width:${sz}px">
+          <span class="pc-num">${i + 1}</span>
+          <span class="pc-tile" style="height:${sz}px"><span class="pc-in">${u ? `<img src="${esc(u)}" alt="">` : `<em>${esc(up(nameOf(z)).slice(0, 1))}</em>`}</span>${on ? '' : '<span class="pc-q">?</span>'}</span>
+          <span class="pc-name">${on ? esc(up(cleanName(z))) : ''}</span></button>`; }).join('')}</div>
+      <div class="pc-spot">${ci ? `<span class="pc-big">${esc(up(cleanName(ci)))}</span>` : `<span class="pc-big pc-wait">${done >= n ? 'C’EST PARTI' : 'ON COMMENCE ?'}</span>`}</div>
+      <img class="pc-wolf" src="data/wolf-tete.png" alt="">
+    </div>`;
+  }
+  function fit(){ const w = $('pcWrap'), st = $('pcStage'); if (!w || !st) return; const fs = document.fullscreenElement === w;
+    const W = fs ? window.innerWidth : w.clientWidth, H = fs ? window.innerHeight : W * 9 / 16, k = Math.min(W / 1600, H / 900);
+    st.style.transform = `translate(${(W - 1600 * k) / 2}px, ${(H - 900 * k) / 2}px) scale(${k})`; if (!fs) w.style.height = H + 'px'; else w.style.height = ''; }
+  function paint(){ const w = $('pcWrap'); if (!w) return; w.innerHTML = stageHtml(); fit(); const st = $('pcInfo'); if (st) st.textContent = items.length ? `${stack.length} / ${items.length} découvertes · → ou Espace : suivante · ← : recacher · clic sur une carte : la montrer` : ''; }
+  function view(){
+    const el = $('sdBody'); if (!el) return;
+    if (!D){ el.innerHTML = '<p class="sd-sub">Le parcours lit les miniatures enregistrées : lance l’appli avec le raccourci « Wolf Analysis » (serveur local).</p>'; return; }
+    const L = saved().filter(([, it]) => itemsOf(it).length);
+    if (selId && !(D.items[selId] && itemsOf(D.items[selId]).length)) selId = null;
+    if (!selId && L.length) pick(L[0][0]); else if (selId && !items.length) pick(selId);
+    const it = selId && D.items[selId];
+    el.innerHTML = `<div class="pc-layout ${hideSide ? 'pc-noside' : ''}">
+      <aside class="pc-side"><h3>Miniature</h3><p class="sd-sub">Choisis une miniature enregistrée : ses entreprises deviennent les étapes du parcours.</p>
+        <div class="pc-list">${L.length ? L.map(([id, z]) => `<button type="button" class="pc-pick ${id === selId ? 'on' : ''}" data-pc-pick="${id}"><img src="${esc(z.preview || '')}" alt=""><b>${esc(z.title || (T.find(t => t.id === z.tpl) || {}).name || 'Miniature')}</b><span>${itemsOf(z).length} entreprises · ${new Date(z.updatedAt || Date.now()).toLocaleDateString('fr-FR')}</span></button>`).join('') : '<p class="sd-sub">Aucune miniature enregistrée avec des entreprises. Fais-en une dans « 🖼 Miniatures » puis « 💾 Enregistrer ».</p>'}</div>
+        ${it ? `<label class="sd-f">Titre affiché<input id="pcTitle" value="${esc(conf(it).title || '')}" placeholder="${esc(defTitle(it))}"></label>
+        <label class="pc-chk"><input type="checkbox" id="pcFrom" ${fromThumb ? 'checked' : ''}> Partir de la miniature : les logos non floutés sont déjà découverts</label>` : ''}
+      </aside>
+      <section class="pc-main">${it ? `<div class="pc-bar"><button type="button" data-pc="side">${hideSide ? '☰ Afficher le choix des miniatures' : '⇤ Masquer le choix'}</button><button type="button" data-pc="prev">← Recacher</button><button type="button" class="sd-main" data-pc="next">Découvrir la suivante →</button><button type="button" data-pc="reset">↺ Tout recacher</button><button type="button" data-pc="fs">⛶ Plein écran</button></div>
+        <div class="pc-wrap" id="pcWrap" tabindex="0"></div><p class="sd-sub" id="pcInfo"></p>` : ''}</section></div>`;
+    paint();
+  }
+  return {
+    view, fit,
+    click(b){ const d = b.dataset;
+      if (d.pcPick){ pick(d.pcPick); view(); return true; }
+      if (d.pcCard != null){ toggle(+d.pcCard); return true; }
+      if (d.pc === 'side'){ hideSide = !hideSide; try { localStorage.setItem('wolfStudioParcSide', hideSide ? '1' : ''); } catch(e){} view(); return true; }
+      if (d.pc === 'next'){ next(); return true; } if (d.pc === 'prev'){ prev(); return true; } if (d.pc === 'reset'){ reset(); paint(); return true; }
+      if (d.pc === 'fs'){ const w = $('pcWrap'); if (w) (document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen()).then(() => setTimeout(fit, 60)).catch(() => {}); return true; }
+      return false; },
+    stageClick(e){ if (e.target.closest('[data-pc-card]')) return; if (e.target.closest('#pcWrap')) next(); },
+    input(e){ const t = e.target, it = selId && D && D.items[selId]; if (!it) return false;
+      if (t.id === 'pcTitle'){ conf(it).title = t.value.trim(); markDirty(); paint(); return true; }
+      if (t.id === 'pcFrom'){ fromThumb = t.checked; conf(it).fromThumb = fromThumb; markDirty(); reset(); paint(); return true; }
+      return false; },
+    select(id){ pick(id); },
+    key(e){ if (['ArrowRight', 'Space', 'PageDown'].includes(e.code)) return next() || true; if (['ArrowLeft', 'PageUp'].includes(e.code)) return prev() || true; return false; }
+  };
+})();
+const PARC_OPEN = id => { ui.tab = 'parc'; if (id) PARC.select(id); shell(); };
+window.addEventListener('resize', () => { if (ui.tab === 'parc') PARC.fit(); });
+document.addEventListener('fullscreenchange', () => setTimeout(() => { if (ui.tab === 'parc') PARC.fit(); }, 60));
+document.addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || ui.tab !== 'parc') return; const page = $(PAGE_ID); if (!page || !page.classList.contains('active')) return;
+  const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return; if (PARC.key(e)) e.preventDefault(); });
+document.addEventListener('click', e => { if (ui.tab === 'parc' && e.target.closest && !e.target.closest('button')) PARC.stageClick(e); });
 
 /* ---------- clavier (short) : → / ← (ou télécommande) = étapes, Espace = figer l'écran ---------- */
 const shortKeyOk = e => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return false; if (!['Space', 'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp'].includes(e.code)) return false;

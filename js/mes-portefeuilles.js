@@ -220,6 +220,39 @@ function periodPerf(ops, S, rows, from, to){
   const irr = xirr(cfs);
   return { twr: chain(sel), irr, irrPeriod: irr != null ? Math.pow(1 + irr, days / 365) - 1 : null, v0, v1, net, gain: v1 - v0 - net, rows: sel, days };
 }
+/* Bilan LIGNE PAR LIGNE d'une période ]from, to] (2026-12-16) : pour chaque titre, gain ou perte =
+   valeur à la fin + ventes + dividendes − achats − position de départ − valeur au début de la période.
+   La somme des lignes + les frais divers = la plus-value de la période (aucune ligne oubliée, gagnante ou perdante).
+   `avant` = gain fait AVANT le début du suivi sur une position de départ dont le vrai prix de revient est connu (pruEur) :
+   montré à part, il n'appartient pas à la période. */
+function lineBilan(ops, S, from, to){
+  const sorted = sortOps(ops);
+  const start = from ? replay(ops, from) : { pos: {} };
+  const L = {}; let frais = 0;
+  const line = sym => L[sym] = L[sym] || { symbol: sym, v0: 0, buys: 0, sells: 0, divs: 0, init: 0, avant: 0, v1: 0, closed: false };
+  for (const sym in start.pos){ const pe = priceEur(S, sym, from); line(sym).v0 = pe == null ? null : start.pos[sym].qty * pe; }
+  for (const o of sorted){
+    if ((from && o.date <= from) || o.date > to) continue;
+    if (o.type === 'FRAIS'){ frais += o.eur || 0; continue; }
+    if (!o.symbol) continue;
+    const l = line(o.symbol);
+    if (o.type === 'BUY') l.buys += -o.eur;
+    else if (o.type === 'SELL') l.sells += o.eur;
+    else if (o.type === 'DIV') l.divs += o.eur || 0;
+    else if (o.type === 'INIT'){ l.init += o.eur || 0; if (isNum(o.pruEur)) l.avant += (o.eur || 0) - o.qty * o.pruEur; }
+  }
+  const end = replay(ops, to);
+  Object.values(L).forEach(l => {
+    const p = end.pos[l.symbol], pe = p ? priceEur(S, l.symbol, to) : 0;
+    l.closed = !p;
+    l.v1 = p ? (pe == null ? null : p.qty * pe) : 0;
+    l.pnl = l.v0 == null || l.v1 == null ? null : l.v1 + l.sells + l.divs - l.buys - l.init - l.v0;
+    l.base = (l.v0 || 0) + l.init + l.buys;
+    l.pct = l.pnl != null && l.base > 0 ? l.pnl / l.base * 100 : null;
+  });
+  const lines = Object.values(L).filter(l => l.pnl != null && (Math.abs(l.pnl) > 0.005 || l.v1 > 0)).sort((a, b) => b.pnl - a.pnl);
+  return { lines, frais, total: lines.reduce((s, l) => s + l.pnl, 0) + frais, avant: lines.reduce((s, l) => s + l.avant, 0) };
+}
 /* Statistiques sur les positions fermées (et, à part, les positions encore ouvertes au cours du jour). */
 function tradeStats(trades){
   const t = trades.filter(x => x.pct != null);
@@ -267,7 +300,7 @@ function mirrorOp(op, ratio, wolfOps, persoHeldBefore){
 }
 
 window.MP_ENGINE = { sortOps, replay, validate, makeSeries, at, priceEur, valueAt, monthly, periodRows, chain, benchRows, xirr, periodPerf,
-  tradeStats, openAsTrades, netAmount, mirrorOp, daysBetween, isoToday, addDays, monthEnd };
+  tradeStats, openAsTrades, lineBilan, netAmount, mirrorOp, daysBetween, isoToday, addDays, monthEnd };
 
 /* ======================= INTERFACE (refonte 2026-11-08 : cartes de comptes, deux colonnes, logos, saisie en fenêtre) ======================= */
 const PAGE_ID = 'pageMesPortefeuilles';
@@ -466,7 +499,8 @@ function compute(acc){
   if (ui.includeOpen) trades = trades.concat(E.openAsTrades(st, S, today));
   // Cours manquant = valeur sous-estimée : on le dit au lieu d'afficher un chiffre faux sans prévenir.
   const missing = [...new Set(now.missing.concat(...rows.map(r => r.missing)))];
-  return { acc, ops, rows, perf, cac, spx, mrows, mcac, mspx, step, range, now, st, stats: E.tradeStats(trades), trades, today, cacT: E.chain(cac), spxT: E.chain(spx), missing };
+  const bilan = perf ? E.lineBilan(ops, S, perf.rows[0].from, perf.rows[perf.rows.length - 1].to) : null;
+  return { acc, ops, rows, perf, cac, spx, mrows, mcac, mspx, step, range, now, st, stats: E.tradeStats(trades), trades, today, cacT: E.chain(cac), spxT: E.chain(spx), missing, bilan };
 }
 
 /* ---------- rendu de la page ---------- */
@@ -501,6 +535,7 @@ function render(){
       + `<div class="mp-grid"><div class="mp-card mp-span2">${chartCardHtml(c)}</div><div class="mp-card">${kpiHtml(c)}</div></div>`
       + `<div class="mp-grid"><div class="mp-card mp-span2">${positionsHtml(c)}</div><div class="mp-card">${allocationHtml(c)}</div></div>`
       + `<div class="mp-grid mp-grid-eq"><div class="mp-card">${monthsHtml(c)}</div><div class="mp-card">${statsHtml(c)}</div></div>`
+      + `<div class="mp-grid"><div class="mp-card mp-bl-card">${bilanHtml(c)}</div></div>`
       + `<div class="mp-card">${analysisHtml(c)}</div>`
       + `<div class="mp-card">${journalHtml()}</div>`;
   }
@@ -669,10 +704,13 @@ function toolbarHtml(){
 function kpiHtml(c){
   const p = c.perf; if (!p) return '';
   const per = c.range.label || 'depuis le ' + fmtD(E.addDays(p.rows[0].from, 1));
+  // Argent versé = valeur de départ + tous les versements (les retraits ne le réduisent pas) : le chiffre le plus intuitif.
+  const versed = (p.v0 > 0 ? p.v0 : 0) + E.replay(c.ops).flows.filter(f => f.date > p.rows[0].from && f.date <= p.rows[p.rows.length - 1].to && f.amt > 0).reduce((s, f) => s + f.amt, 0);
+  const versedPct = versed > 0 ? p.gain / versed * 100 : null;
   const k = (label, val, sub, kl) => `<div class="mp-kpi"><span>${label}</span><b class="${kl || ''}">${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   return `<h3 class="mp-h">Performance <small>${per}</small></h3><div class="mp-kpis">
-    ${k('Plus-value', sEur(p.gain), 'hors apports', cls(p.gain))}
-    ${k('Performance', pct(p.twr * 100), 'comparable aux indices', cls(p.twr))}
+    ${k('Plus-value', sEur(p.gain), versedPct != null ? 'soit ' + pct(versedPct) + ' de l\'argent versé' : 'hors apports', cls(p.gain))}
+    ${k('Performance', pct(p.twr * 100), 'comme un indice : 1 € placé au départ', cls(p.twr))}
     ${k('Rendement réel (TRI)', pct(p.irrPeriod != null ? p.irrPeriod * 100 : null), p.irr != null && p.days >= 365 ? pct(p.irr * 100) + ' par an' : 'tient compte de tes apports', cls(p.irrPeriod))}
     ${k('Apports nets', sEur(p.net), p.v0 > 0 ? 'valeur de départ ' + eur(p.v0, 0) : '')}
     ${k('vs CAC 40', pct((p.twr - c.cacT) * 100), 'CAC 40 : ' + pct(c.cacT * 100), cls(p.twr - c.cacT))}
@@ -841,6 +879,21 @@ function monthsHtml(c){
       ${chips ? `<div class="mp-chips">${chips}${ops.filter(o => o.symbol).length > 8 ? `<span class="mp-chip">+${ops.filter(o => o.symbol).length - 8}</span>` : ''}</div>` : ''}</div>`;
   }).reverse().join('');
   return `<h3 class="mp-h">Mois par mois</h3><div class="mp-months">${items}</div>`;
+}
+/* « D'où vient ma plus-value » : chaque titre de la période, gagnant ou perdant, vendu ou encore détenu. Total = plus-value. */
+function bilanHtml(c){
+  const b = c.bilan; if (!b || !b.lines.length) return '';
+  const max = Math.max(...b.lines.map(l => Math.abs(l.pnl)), 1);
+  const gains = b.lines.filter(l => l.pnl > 0).reduce((s, l) => s + l.pnl, 0), pertes = b.lines.filter(l => l.pnl <= 0).reduce((s, l) => s + l.pnl, 0);
+  const rows = b.lines.map(l => `<div class="mp-bl-row">${logoHtml(l.symbol, 22)}<div class="mp-bl-name"><b>${esc(symName(l.symbol))}</b>
+      <small>${l.closed ? 'vendue' : 'détenue'}${l.avant ? ' · ' + sEur(l.avant, 0) + ' gagnés avant le suivi, non comptés' : ''}</small></div>
+      <div class="mp-bl-bar"><i class="${cls(l.pnl)}" style="width:${(Math.abs(l.pnl) / max * 100).toFixed(1)}%"></i></div>
+      <div class="mp-trade-res ${cls(l.pnl)}"><b>${sEur(l.pnl, 0)}</b><small>${pct(l.pct)}</small></div></div>`).join('');
+  return `<h3 class="mp-h">D'où vient ma plus-value <small>chaque ligne de la période, gagnante ou perdante</small></h3>
+    <div class="mp-bl-sum"><span>Gains <b class="pos">${sEur(gains, 0)}</b></span><span>Pertes <b class="neg">${sEur(pertes, 0)}</b></span>
+      ${Math.abs(b.frais) > 0.5 ? `<span>Frais divers <b class="neg">${sEur(b.frais, 0)}</b></span>` : ''}<span>Total <b class="${cls(b.total)}">${sEur(b.total, 0)}</b></span></div>
+    <div class="mp-bl">${rows}</div>
+    ${b.avant ? `<p class="mp-hint">Les positions déjà détenues au début du suivi comptent à partir de leur valeur à cette date : ${sEur(b.avant, 0)} gagnés avant ne font pas partie de la période.</p>` : ''}`;
 }
 function statsHtml(c){
   const s = c.stats;

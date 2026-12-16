@@ -525,6 +525,18 @@ credit/risk,shares}.json`, lues DANS LE NAVIGATEUR : le terminal reçoit 403). �
 Cours en direct TradingView (NASDAQ:MSTR, BITSTAMP:BTCUSD, FX_IDC:EURUSD, NASDAQ:STRC/STRF/STRK/STRD). BTC : `from=2018` car
 `tv_history.py` compte 0,75 barre par jour (crypto 7 j/7). Atelier : dossier « Strategy » rangé Finance › Trésorerie Bitcoin.
 
+**Déplacé dans l'onglet VALORISATION (2026-12-05, 2e version, demande de l'utilisateur)** : méthode « ₿ Bitcoin » (`#vvBtcBtn`, visible pour MSTR
+seulement, choisie d'office à l'ouverture de MSTR ; une autre entreprise retrouve sa méthode), rendu dans `#valoBtcRoot` (la page passe en
+`.vv-btc-mode`, le reste de l'onglet est masqué) ; `renderValorisation` et `setValorisationMetric` sont enveloppés par `hookValo()` de
+tableau-de-bord.js. Le bouton 📟 d'Analyse est masqué. Contenu : le calcul pas à pas (BTC par action × prix du BTC en direct + trésorerie −
+dette − préférentielles = actif net), les 3 multiples à ne pas mélanger (cours ÷ actif net = celui des scénarios ; mNAV de Strategy = valeur
+d'entreprise ÷ BTC, celui que publie strategy.com ; capitalisation ÷ BTC = multiple BRUT qui oublie la dette, ≈ 0,76× le 05/12 — à ne pas
+présenter comme « l'action vaut moins que ses bitcoins »), indicateurs, scénarios en phrases, graphiques agrandissables (⤢) : cours + scénarios,
+historique du multiple brut avec moyenne / médiane / plus haut / plus bas (seul historique possible : la dette n'est pas publiée semaine par
+semaine), BTC détenus et sats par action, achats (points au prix payé, taille = volume, ventes en rouge, trait or = prix de revient moyen,
+barres = BTC achetés par mois), ce qui passe avant l'action en barres. Le tableau des 129 achats et les tableaux de dette ont été retirés
+(« je préfère un graphique »).
+
 ### Onglet Wolf Portfolio (fait, fonctionnel)
 Lit un **deuxième onglet du même Google Sheet publié** : "Wolf portefeuille"
 (`PORTFOLIO_GID = "58524400"`, même `PUBLISHED_ID`/`SHEET_ID` que les données
@@ -752,6 +764,13 @@ Les anciennes pages Sheet (Wolf Portfolio, Perso) sont conservées telles quelle
   dans `D.sizing.calc.trash`). Verrouillé (code Perso absent) : seules les lignes Wolf proposées, rien d'enregistré. `save()` est
   désormais en file d'attente (`saveChain`) pour que deux enregistrements ne partent jamais de la même révision.
   Un portefeuille TRADING (swing) a été envisagé puis ABANDONNÉ par l'utilisateur le 2026-11-15 : ne pas le recréer sans demande.
+- **Performance expliquée (2026-12-16, après « 17 %, c'est bizarre »)** : le calcul était juste (pertes comprises) mais mal lu.
+  « Performance » = TWR (1 € placé au départ, comme un indice) : PEA + CTO 2026 = +17,5 % car le PEA (≈ 8 k€) a fait +18 % au 1er
+  semestre et les ≈ 12 k€ versés en juillet-août n'ont rien gagné ensuite. Ajouts : sous « Plus-value », « soit X % de l'argent versé »
+  (valeur de départ + versements) ; carte « D'où vient ma plus-value » (`E.lineBilan` / `bilanHtml`) = chaque titre de la période,
+  gagnant ou perdant, total = plus-value au centime (vérifié : 1 955 € sur 25 lignes) ; gain fait AVANT le suivi sur une position de
+  départ avec `pruEur` affiché à part, non compté (ASML : +322 €). Données à corriger par l'utilisateur : essais SRD (−232,49 € le 03/08,
+  CTO) saisis en RETRAIT au lieu de FRAIS (une perte), et liquidités de départ du PEA manquantes.
 - **Corbeille** : une opération supprimée part dans `D.trash` (même fichier) avec sa copie Wolf ; « ↶ Annuler » juste après,
   ou « ↶ Restaurer » depuis la corbeille sous le journal (`restore(group)`).
 - **Copie MENSUELLE** (serveur v=11, `Ensure-MonthlySnapshot`) : au premier accès de chaque mois (démarrage, lecture ou
@@ -1057,6 +1076,22 @@ https://claude.ai/artifact/B4bfYADeVQL6G83Q4kJ6WX (17 modèles, 45 mises en page
   max, secteur, petite ligne. Mises en page : A titre seul (S1), B logo + secteur, C secteur + 4 logos, D question + logo (vide =
   baisse depuis le plus haut calculée), E match final 2 logos. L'utilisateur trouvait le texte trop gros sur les essais V1-V6 : rester
   autour de 84-104 px pour le titre.
+- **Flou des logos + nouvelles mises en page (2026-12-06, maquettes https://claude.ai/artifact/NeMgSVhZ6qYRr5DR7WGEDt)** : `tile()` floute
+  un logo marqué `it.hid` (ou `o.hid`) et pose un gros « ? » blanc ; bouton « Flouter » sur chaque logo des champs Entreprises de tous les
+  modèles (`hidBtn`, `data-sd-hid`). « X actions à la loupe » (`progCount`) : cases d'entreprises (vides = programme), champ « Flouter » par
+  position (`s.blur`, `loupeItems`), mises en page C (titre sur une ligne + 2 × 2 géant), D (titre géant + rangée, 3 conseillé : 4 déborde
+  sur le loup), E (gros chiffre jaune, titre agrandi). « Entreprise à la une » : D logo XXL penché, E logo sous une loupe dessinée
+  (`loupeLogo`) avec 4 textes, F chiffre choc (vide = baisse depuis le plus haut, période `yrs`), G tampon verdict (`stampBox`, champ `tp`).
+- **🎞 Parcours vidéo (2026-12-06, 4e onglet du Studio, module `PARC`, CSS `.pc-*`)** : on choisit une miniature ENREGISTRÉE ; ses
+  entreprises (champs Entreprises, ou programme du Sommaire pour « X actions à la loupe », `itemsOf`) deviennent les étapes d'une scène
+  1600×900 à montrer en vidéo : cartes numérotées reliées par un trait qui se remplit, logos floutés + « ? », découverte une par une
+  (→ / Espace / clic sur la scène = suivante, ← = recacher, clic sur une carte = la montrer), nom en grand en bas, ⛶ plein écran.
+  Bouton « 🎞 Parcours vidéo » à côté de « Télécharger le PNG » d'une miniature enregistrée. Seuls le titre affiché et l'option « partir de
+  la miniature » (logos non floutés déjà découverts) sont gardés, dans `items.<id>.parc` de studio.json.
+  « ⇤ Masquer le choix » cache la colonne des miniatures (localStorage `wolfStudioParcSide`) : flèches au clavier sans plein écran.
+  Pas d'« ACTION n » (ni sous les cartes cachées ni en bas) ; noms sous les cartes plus petits, 2 lignes au plus.
+- **Nom affiché modifiable** (2026-12-06) : dans les champs Entreprises, le nom d'un logo est une case à modifier (« Hermès » au lieu de
+  « Hermès International SA ») ; gardé dans `it.alias`, que `nameOf` lit en premier (miniatures, shorts, parcours). Vide = nom TradingView.
 - **Short « 📄 Fiche thèse » (2026-11-15, `FMT.fiche`, `LOAD.fiche`, `DRAW2.fiche`)** : pub d'une fiche thèse (store `fiches`,
   maquette validée https://claude.ai/artifact/RMcsgjLGNBi2PBckEkGd8V). On CHOISIT la fiche (`p.id`) ; tout le reste est automatique et
   identique pour toutes les entreprises (aucun texte propre à une entreprise écrit en dur) : 4 étapes = graphique (logo, nom, capitalisation
@@ -1169,6 +1204,19 @@ https://claude.ai/artifact/LcSq6vTYCVsppyiqGp6dcb. Une SAISON = une NICHE boudé
   hauts et bas, signaux maïs CBOT:ZC1! / TTF ICEENDEX:TFM1! / urée CBOT:UFV1!) : paquet dans `Desktop\Wolf Academy\LIVE\Engrais
   mineraux - azote potasse phosphates\comprendre-chimie-agricole-2026-11-24.json`. Pour une autre saison : « prépare le chapitre
   Comprendre de la saison » → Claude cherche, écrit le paquet et l'importe lui-même.
+- **Type de valorisation « Trésorerie bitcoin » (2026-12-05)** : `TYPES_VALO.tresorerie_btc` (étape 5) = NAV nette par action (`TDB.navNow(sym)` de js/tableau-de-bord.js, MSTR seulement : BTC × prix du moment + trésorerie − dette − préférentielles ÷ actions de base) × P/NAV (0,9 / 1,15). Saison « Trésoreries Bitcoin » avec Strategy (dossier et complément écrits par Claude, sans ChatGPT : `Desktop\Wolf Academy\LIVE\Tresoreries Bitcoin\Strategy\`). Pour une société sans produit photographiable, les cartes produits sont des fiches graphiques maison (dites comme telles).
+  **Écrans bitcoin (2026-12-05, maquette https://claude.ai/artifact/TrRRmHTPjPgHnjeCX27jEG)** : pour une société connue de `TDB.has(sym)` (MSTR), « Rentable et solide ? » devient « Solide face au bitcoin ? » (`btcSolidHtml` : P/NAV, mNAV, levier, BTC où l'actif net vaut 0, années de charges couvertes, BTC Yield, prix de revient vs BTC, prochaine échéance + « qui est payé en premier »), « Ses chiffres dans le temps » = BTC détenus, actions de base, satoshis par action, achats par an (`btcHistoHtml`), et l'étape 5 de type `tresorerie_btc` = actif net par action, prix d'entrée à −10/−15/−20 %, tableau BTC 30-200 k$ × multiple 0,7-2×, chat/loup (pas de 0,05) et objectif x5-x7 (`btcValoHtml`). Tout au prix du BTC du moment (`TDB.navNow` renvoie `c` = `calc()`, `data`, `navAt(P)`). Style plus sobre `.lv-sober` / `.lv-btc-*` (titres 44 px). Saison « Trésoreries Bitcoin » : dossier SAISON écrit par Claude (chaîne de valeur, branches, 6 candidates).
+- **Live SOBRE (2026-12-05, demande de l'utilisateur : « trop gros, trop flash », « arrête ces conneries avec le chat, le loup »)** : plus AUCUN loup ni bulle sur les écrans (`bubble()` renvoie '', CSS `#lvStageWrap .lv-wolf{display:none}`), plus de question au public : étape « Devine le chiffre » retirée de `STEPS`, panneau « Le chat note aussi » retiré, « Le pari d'entrée » devient « En un coup d'œil », chat/loup -> Pessimiste/Réaliste (valorisation, verdict « Mon avis »). Bloc CSS « Le Live : version SOBRE » en fin de style.css (titres 44 px, chiffres en Plus Jakarta Sans). Pas de fausse image (cartes « ticker » faites maison) : une carte produit / procédé sans photo n'a plus de cadre vide (classe `noimg`). Chapitre Comprendre « Trésoreries bitcoin » (6 écrans) : `Desktop\Wolf Academy\LIVE\Tresoreries Bitcoin\comprendre-tresoreries-bitcoin-2026-12-05.json`.
+- **Écrans plus visuels (2026-12-05, maquettes validées https://claude.ai/artifact/TrRRmHTPjPgHnjeCX27jEG)** : « Pourquoi c'est bas » = tableau 2 × 2
+  secteur / propre à la société × ça peut passer / ça peut rester + idées reçues tamponnées FAUX (`pourquoiHtml`) ; « Le fossé » = barres
+  `it.fosseChiffres` (paquet complement `fosse_chiffres`) ou preuves + liste des 7 fossés (`fosseHtml`) ; « Ce qui peut la faire remonter » = frise
+  (`cataHtml`) ; « Le risque n°1 » = grand encart (thermomètre du bitcoin pour une trésorerie bitcoin) + les autres en petit (`risqueHtml`) ;
+  « Qui la dirige » avec `management.votes {capital, votes, texte}` = grande photo + barres capital / votes (`mgmtVotesHtml`) ; « Comment c'est
+  fabriqué » d'une trésorerie bitcoin = schéma investisseurs → société → coffre (`btcMachineHtml`, photos = `process.etapes[0..1].f`) ; « Ce qu'elle
+  vend » + `produits_file` = ordre de paiement à côté des cartes. **Combien elle vaut (trésorerie bitcoin) = le graphique de l'appli** (demande de
+  l'utilisateur) : cours hebdo + 3 lignes et dégradé des scénarios du Tableau de bord MSTR (`TDB.navNow().scen`, `btcScen`), le verdict les reprend ;
+  l'ancienne matrice BTC × multiple reste derrière « Tableau bitcoin × multiple » (`ui.btcMx`). Images officielles Strategy (bannières STRC/STRF/
+  STRK/STRD/STRE, Nasdaq, Saylor) : `complement-Strategy-2026-12-05-visuel.json`.
 - **Loups du live** : un loup par écran (`LOUP_SLOTS`, helper `wolf(rôle)`), fichiers `data/live/loups/<rôle>.png` générés par
   l'utilisateur avec ChatGPT (`docs/prompts-loups-live.md`) et rangés par Claude (« range les loups du live », skill `wolf-live-images`) ;
   fichier absent = repli automatique sur les 4 loups des fiches thèse (`data/live/loup_*.png`).

@@ -46,7 +46,7 @@ const VERDICTS = { opportunite: ['Opportunité', '#4FD1A5', 'fusee'], a_surveill
 // L'écran « Ce qu'elle fait » (id 'metier', 2026-11-22) se glisse après le pari d'entrée : on vote à l'instinct, PUIS on découvre
 // le métier en images. Les autres étapes gardent leur numéro (le prompt ChatGPT s'y réfère : a_dire, extraits).
 const STEPS = [
-  ['branches', 'Le grand secteur'], ['secteur', 'Le secteur'], ['chaine', 'La chaîne de valeur'], [1, "Le pari d'entrée"], ['metier', "Ce qu'elle fait"], ['produits', "Ce qu'elle vend"], ['process', "Comment c'est fabriqué"], ['acquisitions', 'Ses acquisitions'], ['management', 'Qui la dirige, qui la possède'], ['solidite', 'Rentable et solide ?'], ['histo', 'Ses chiffres dans le temps'], [2, 'Devine le chiffre'], [3, "Pourquoi c'est bas ?"], [4, 'Le fossé'], [5, 'Combien elle vaut, en gros'],
+  ['branches', 'Le grand secteur'], ['secteur', 'Le secteur'], ['chaine', 'La chaîne de valeur'], [1, 'En un coup d’œil'], ['metier', "Ce qu'elle fait"], ['produits', "Ce qu'elle vend"], ['process', "Comment c'est fabriqué"], ['acquisitions', 'Ses acquisitions'], ['management', 'Qui la dirige, qui la possède'], ['solidite', 'Rentable et solide ?'], ['histo', 'Ses chiffres dans le temps'], [3, "Pourquoi c'est bas ?"], [4, 'Le fossé'], [5, 'Combien elle vaut, en gros'],
   [6, 'Ce qui peut la faire remonter'], [7, 'Le risque n°1'], [8, 'Quand entrer ?'], [9, 'Wolf Score'], [10, 'Le verdict']
 ];
 // Grille du Wolf Score : skill wolf-analyse (étape 6), mêmes critères, mêmes points.
@@ -79,8 +79,18 @@ const TYPES_VALO = {
   // Cyclique (2026-11-22, méthode de l'utilisateur) : FCF normalisé 7 ans ajusté au CA actuel, calculé sur TradingView
   // (VALO_MULTIPLES.cyclicFcf7, le même moteur que l'onglet Valorisation) ; dette nette TradingView déduite.
   cyclique: { nom: 'Cyclique', meth: 'FCF normalisé 10 ans × multiple', base: 'FCF normalisé 10 ans par action', dette: false, mp: 8, mr: 12, auto: true },
-  financiere: { nom: 'Banque, assurance, foncière', meth: 'Actif net par action × P/B', base: 'Actif net par action', dette: false, mp: 0.6, mr: 1 }
+  financiere: { nom: 'Banque, assurance, foncière', meth: 'Actif net par action × P/B', base: 'Actif net par action', dette: false, mp: 0.6, mr: 1 },
+  // Trésorerie bitcoin (2026-12-05, Strategy) : NAV nette par action = (BTC × prix du BTC du moment + trésorerie − dette −
+  // préférentielles) ÷ actions de base, calculée par le tableau de bord (js/tableau-de-bord.js, TDB.navNow) ; multiple = P/NAV.
+  tresorerie_btc: { nom: 'Trésorerie bitcoin', meth: 'NAV nette par action × P/NAV', base: 'NAV nette par action', dette: false, mp: 0.9, mr: 1.15, auto: true, nav: true }
 };
+const navCache = {};
+function navOf(it){
+  const c = navCache[it.sym]; if (c && Date.now() - c.t < 60000) return c.r;
+  if (!c || !c.loading){ navCache[it.sym] = Object.assign({}, c || {}, { loading: true, t: (c && c.t) || 0 });
+    Promise.resolve(window.TDB && window.TDB.navNow ? window.TDB.navNow(it.sym) : null).then(r => { navCache[it.sym] = { r, t: Date.now() }; if (r && typeof renderStage === 'function' && ui.liveOpen) renderStage(); else if (r && typeof render === 'function') render(); }).catch(() => { navCache[it.sym] = { r: null, t: Date.now() }; }); }
+  return c ? c.r : null;
+}
 
 /* ======================= STOCKAGE (fichier live.json) ======================= */
 let D = null, serverOk = false, loaded = false, dirty = false, saving = false, saveTimer = null, conflict = false, saveErr = null, lastSaved = null, pendingDeleted = [];
@@ -372,7 +382,7 @@ function valoDefaults(it){
   const base = vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : null;
   let dette = null; const dn = v.dette_nette || {}; const dv = num(dn.valeur, true), na = num(dn.nombre_actions, true); if (isNum(dv) && isNum(na) && na > 0) dette = dv / na;
   const mh = v.multiples_historiques || {}; const T = TYPES_VALO[type];
-  return { type, base, dette, mp: T.auto ? T.mp : num(mh.bas) || T.mp, mr: T.auto ? T.mr : num(mh.median) || T.mr };
+  return { type, base, dette, mp: T.auto && !T.nav ? T.mp : num(mh.bas) || T.mp, mr: T.auto && !T.nav ? T.mr : num(mh.median) || T.mr };
 }
 // Images : fichiers rangés par le serveur (data/mes-portefeuilles/atelier-media, jamais supprimés). `f` = nom du fichier.
 // Un paquet peut donner `f` (déjà rangé par Claude) ; une adresse internet seule n'est PAS acceptée ici (lien à télécharger
@@ -421,6 +431,8 @@ function importInto(d, target){
       if (d.management){ retire('management', (d.management.dirigeants || [])); keep('management', d.management);
         addImages(t, (d.management.dirigeants || []).filter(x => x.f).map(x => ({ f: x.f, quoi: x.nom, etape: 'management', credit: x.credit, page: x.page }))); }
       if (d.ratios_historiques) keep('ratiosHist', d.ratios_historiques);
+      if (d.fosse_chiffres) keep('fosseChiffres', d.fosse_chiffres);
+      if (d.produits_file) keep('produitsFile', d.produits_file);
       if (Array.isArray(d.produits)){ retire('produits', d.produits); keep('produits', d.produits); addImages(t, d.produits.filter(x => x.f).map(x => ({ f: x.f, quoi: x.nom, etape: 'produits', credit: x.credit, page: x.page }))); }
       if (d.process){ retire('process', (d.process.etapes || []).concat(d.process.encart ? [d.process.encart] : [])); d = Object.assign({ type: 'process' }, d.process); } else { markDirty(); t._lastImport = (t.images || []).length - n0; return t; }
     }
@@ -847,7 +859,8 @@ function lightboxHtml(it){
   return `<div class="lv-lb" data-lv="lb-close"><img src="${esc(mediaUrl(x.f))}" alt="${esc(x.quoi)}"><div class="lv-lb-cap"><b>${esc(x.quoi)}</b>${x.credit ? `<span class="lv-src">${esc(x.credit)}</span>` : ''}<span class="lv-sub">${i + 1} / ${xs.length}</span></div></div>`;
 }
 const title = (t, sub) => `<div class="lv-stitle"><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
-const bubble = (slot, txt) => `<div class="lv-wolf">${wolf(slot)}<div class="lv-bubble">${esc(txt)}</div></div>`;
+// 2026-12-05 : l'utilisateur ne veut plus de loup ni de bulle dans les écrans du live (« c'est pas un truc pour le live »).
+const bubble = () => '';
 function extraitBtn(it, n){ const xs = (it.extraits || []).filter(x => num(x.step) === n && x.url); return xs.map(x => `<button class="lv-btn" data-lv="play" data-id="${x.id}">▶ ${esc(x.quoi || 'Extrait')}${x.from ? ' · ' + esc(x.from) : ''}</button>`).join(''); }
 const tile = (lab, val, cls) => `<div class="lv-tile"><span>${esc(lab)}</span><b class="${cls || ''}">${val}</b></div>`;
 // Logos des entreprises citées dans les écrans d'ouverture : recherche TradingView par le NOM (serveur local), mémorisée
@@ -946,6 +959,7 @@ function donutSvg(parts, size){
 }
 function mgmtHtml(it){
   const M = it.management;
+  if (M && M.votes && isNum(num(M.votes.capital)) && isNum(num(M.votes.votes))) return mgmtVotesHtml(it, M);
   if (!M) return title('QUI LA DIRIGE, QUI LA POSSÈDE', '') + `<div class="lv-nochart">Pas encore recherché. Avant le live : donne le dossier ChatGPT à Claude (skill « prompt live »).</div>`;
   const ds = (M.dirigeants || []).slice(0, 4), A = M.actionnariat || {}, rep = (A.repartition || []).slice(0, 6), COL = ['#F2C43D', '#4A9FE0', '#4FD1A5', '#E5636B', '#8B7FE8', '#C9CED6'];
   const cards = ds.map(x => `<div class="lv-mg-card"><figure${x.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'management').findIndex(y => y.f === x.f))}"` : ''}>${x.f ? `<img src="${esc(mediaUrl(x.f))}" alt="${esc(x.nom)}">` : `<i>${esc(String(x.nom || '?').trim().charAt(0))}</i>`}</figure>
@@ -961,7 +975,114 @@ function mgmtHtml(it){
       ${A.source ? `<i class="lv-mp-src">${esc(A.source)}</i>` : ''}
       ${bubble('management', M.bulle || 'Un patron qui achète ses propres actions avec son argent, ça parle plus qu’un discours.')}</div></div>`;
 }
+// Trésoreries bitcoin (2026-12-05, demande de l'utilisateur, maquette https://claude.ai/artifact/TrRRmHTPjPgHnjeCX27jEG) :
+// « Rentable et solide ? », « Ses chiffres dans le temps » et « Combien elle vaut » remplacés par des écrans propres au bitcoin
+// quand js/tableau-de-bord.js connaît la société (TDB.has, MSTR). Tout est recalculé au prix du BTC du moment (TDB.navNow :
+// bilan data/tableaux-de-bord/mstr.json + cours TradingView). Style plus sobre (titres 44 px, chiffres en police normale).
+const btcTreasury = it => !!(it && it.sym && window.TDB && window.TDB.has && window.TDB.has(it.sym));
+const btcWait = (t, sub) => `<div class="lv-sober lv-btc">${title(t, sub)}<div class="lv-nochart">Lecture du bilan et des cours TradingView…</div></div>`;
+const usdC = (v, d) => isNum(v) ? fr(v, d === undefined ? (Math.abs(v) < 1000 ? 2 : 0) : d) + ' $' : '—';
+const mdC = v => isNum(v) ? fr(v / 1e9, 1) + ' Md$' : '—';
+const DOT = { g: '#4FD1A5', o: '#F2C43D', r: '#E5636B' };
+function btcTile(lab, val, dot, txt, src){
+  return `<div class="lv-btc-t"><div class="lv-btc-k"><i style="background:${DOT[dot] || '#8B93A0'}"></i>${esc(lab)}</div><div class="lv-btc-v">${val}</div><p class="lv-btc-p">${esc(txt)}</p><div class="lv-btc-s">${esc(src)}</div></div>`;
+}
+function btcSolidHtml(it, B){
+  const c = B.c, d = B.data, b = d.bilan, P = B.P, px = B.prixMstr, hd = title('SOLIDE FACE AU BITCOIN ?', 'Les chiffres qui comptent pour une trésorerie bitcoin, pas pour un industriel.');
+  const pnav = c.nav > 0 && isNum(px) ? px / c.navPS : null, mnav = c.mnavStrategy, lev = c.levier * 100, pm = c.btcPointMort, marge = 1 - pm / P;
+  const ans = c.chargesAn > 0 ? c.cash / c.chargesAn : null, yld = b.btcYieldYtd, pru = P / b.pru - 1;
+  const today = new Date().toISOString().slice(0, 10), next = (d.converts || []).map(x => ({ n: x.notional, dt: x.put && x.put >= today ? x.put : x.echeance, nom: x.nom })).filter(x => x.dt >= today).sort((a, z) => a.dt.localeCompare(z.dt))[0];
+  const y28 = (d.converts || []).filter(x => String(x.put && x.put > (next ? next.dt : '') ? x.put : x.echeance).startsWith(String(+((next || {}).dt || today).slice(0, 4) + 1))).reduce((s, x) => s + x.notional, 0);
+  const j = (v, a, z, inv) => !isNum(v) ? '' : inv ? (v >= a ? 'g' : v >= z ? 'o' : 'r') : (v <= a ? 'g' : v <= z ? 'o' : 'r');
+  const tiles = [
+    btcTile('Prix ÷ actif net (P/NAV)', isNum(pnav) ? fr(pnav, 2) + '×' : 'non pertinent', j(pnav, 1, 1.5), isNum(pnav) ? (pnav >= 1 ? 'Tu paies ' + fr((pnav - 1) * 100, 0) + ' % de plus que la valeur nette de ses bitcoins.' : 'Tu achètes ses bitcoins avec ' + fr((1 - pnav) * 100, 0) + ' % de remise.') : 'Actif net négatif.', 'Cours ' + usdC(px) + ' ÷ actif net ' + usdC(c.navPS)),
+    btcTile('mNAV Strategy', fr(mnav, 2) + '×', j(mnav, 1, 1.5), 'Valeur d’entreprise ÷ valeur des bitcoins. La mesure de Strategy.', mdC(c.ev) + ' ÷ ' + mdC(c.btcValue)),
+    btcTile('Levier', fr(lev, 0) + ' %', j(lev, 30, 50), 'Dette + préférentielles ÷ valeur des bitcoins.', mdC(c.dette + c.pref) + ' ÷ ' + mdC(c.btcValue)),
+    btcTile('BTC où l’actif net vaut 0', '≈ ' + usdC(Math.round(pm / 100) * 100, 0), j(marge, 0.7, 0.4, true), 'Le bitcoin peut encore perdre ≈ ' + fr(marge * 100, 0) + ' % avant ce seuil.', '(dette + préf. − trésorerie) ÷ ' + fr(c.btc) + ' BTC'),
+    btcTile('Charges couvertes', isNum(ans) ? fr(ans, 1) + ' ans' : '—', j(ans, 3, 1.5, true), 'Trésorerie de ' + mdC(c.cash) + ' pour ' + mdC(c.chargesAn) + ' de dividendes et intérêts par an.', 'Strategy annonce 3,4 ans (communiqué T3 2026)'),
+    btcTile('BTC par action en ' + String(d.asOf || '').slice(0, 4), isNum(yld) ? sgn(yld, 1, ' %') : '—', isNum(yld) ? (yld < 0 ? 'r' : yld > 5 ? 'g' : 'o') : '', isNum(yld) && yld < 0 ? 'Plus d’actions créées que de bitcoins achetés.' : 'Plus de bitcoins achetés que d’actions créées.', '« BTC Yield », strategy.com'),
+    btcTile('Prix de revient vs BTC', sgn(pru * 100, 0, ' %'), pru >= 0 ? 'g' : pru > -0.2 ? 'o' : 'r', 'Payés ' + usdC(b.pru, 0) + ' en moyenne, valent ' + usdC(P, 0) + '.', 'strategy.com · TradingView'),
+    btcTile('Prochaine échéance', next ? mdC(next.n) : '—', next ? 'o' : '', next ? 'Remboursement possible dès le ' + new Date(next.dt).toLocaleDateString('fr-FR') + (y28 ? ', puis ≈ ' + mdC(y28) + ' l’année suivante.' : '.') : 'Aucune.', 'strategy.com (page Debt)')
+  ].join('');
+  const act = Math.max(0, c.btcValue + c.cash - c.dette - c.pref), tot = c.dette + c.pref + act || 1;
+  const lg = ((it.metierPlus || {}).poles || []).find(p => /logiciel/i.test(p.nom || ''));
+  return `<div class="lv-sober lv-btc">${hd}<div class="lv-btc-body"><div class="lv-btc-grid">${tiles}</div>
+    <div class="lv-btc-side"><div class="lv-btc-k gold">QUI EST PAYÉ EN PREMIER</div><p class="lv-btc-p">Ce qu'il y a dans le coffre (bitcoins + trésorerie) au cours du moment, et qui se sert dans l'ordre.</p>
+      <div class="lv-btc-stack"><div style="flex:${c.dette / tot};background:#3A4350"><span>1. Obligations</span><b>${mdC(c.dette)}</b></div><div style="flex:${c.pref / tot};background:#4A9FE0;color:#0D1013"><span>2. Préférentielles</span><b>${mdC(c.pref)}</b></div><div style="flex:${act / tot};background:#F2C43D;color:#0D1013"><span>3. Actionnaires MSTR</span><b>${mdC(act)}</b></div></div>
+      <p class="lv-btc-p">Soit <b class="gold">${usdC(c.navPS)}</b> par action, pour un cours de ${usdC(px)}.</p>
+      ${lg ? `<p class="lv-btc-note">Le logiciel, à côté : ${esc(lg.ca || '')}. Il ne paie pas les dividendes (≈ ${mdC(b.dividendesAnnuels)} par an).</p>` : ''}
+      <div class="lv-btc-s">Bilan strategy.com au ${new Date(d.asOf).toLocaleDateString('fr-FR')} · BTC ${usdC(P, 0)} (TradingView, ${new Date(B.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})</div></div></div></div>`;
+}
+function btcHistoHtml(it, B){
+  const S = window.SOLIDITE, d = B.data, hd = title('SES CHIFFRES DANS LE TEMPS', 'Plus de bitcoins, mais aussi plus d’actions : qui gagne la course ?');
+  const rows = (d.actions || []).filter((r, i, a) => /-12-31$/.test(r.d) || i === a.length - 1);
+  const Y = rows.map(r => /-12-31$/.test(r.d) ? r.d.slice(0, 4) : new Date(r.d).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }));
+  const btc = rows.map(r => r.btc), sh = rows.map(r => r.basic / 1e6), sats = rows.map(r => r.btc / r.basic * 1e8);
+  const yrs = {}; (d.achats || []).forEach(a => { const y = a[0].slice(0, 4); yrs[y] = yrs[y] || { b: 0, u: 0 }; yrs[y].b += a[1] || 0; yrs[y].u += a[3] || 0; });
+  const AY = Object.keys(yrs).sort(), au = AY.map(y => yrs[y].u / 1e9), ap = AY.map(y => yrs[y].b > 0 ? yrs[y].u / yrs[y].b : null);
+  const x = (a, z) => isNum(a) && isNum(z) && a > 0 ? z / a : null, f0 = v => fr(v, 0);
+  const lastS = sats.length > 1 ? (sats[sats.length - 1] / sats[sats.length - 2] - 1) * 100 : null;
+  const pan = (t, help, trend, cls, svg) => `<div class="lv-btc-c"><div class="lv-row"><b class="lv-btc-ct">${t}</b><span class="lv-grow"></span><span class="lv-btc-tr ${cls}">${trend}</span></div><p class="lv-btc-p dim">${help}</p>${svg}</div>`;
+  const o = { h: 250, w: 640 };
+  return `<div class="lv-sober lv-btc">${hd}<div class="lv-btc-g2">
+    ${pan('Bitcoins détenus', 'En fin d’année', '× ' + fr(x(btc[0], btc[btc.length - 1]), 0) + ' depuis ' + Y[0], 'pos', S.barsSvg(Y, btc, Object.assign({}, o, { fmt: v => f0(v / 1000) + ' k' })))}
+    ${pan('Actions de base (millions)', 'La dilution : chaque émission crée de nouvelles actions', '× ' + fr(x(sh[0], sh[sh.length - 1]), 1) + ' depuis ' + Y[0], 'neg', S.barsSvg(Y, sh, Object.assign({}, o, { color: '#4A9FE0', fmt: f0 })))}
+    ${pan('Satoshis par action', 'Le vrai score : la part de bitcoin derrière chaque action', isNum(lastS) ? sgn(lastS, 0, ' %') + ' sur la dernière période' : '', isNum(lastS) && lastS < 0 ? 'neg' : 'pos', S.barsSvg(Y, sats, Object.assign({}, o, { color: '#4FD1A5', fmt: v => f0(v / 1000) + ' k' })))}
+    ${pan('Achats de bitcoin par an (Md$)', 'Prix moyen payé : ' + AY.map((y, i) => isNum(ap[i]) ? y + ' ' + f0(ap[i] / 1000) + ' k$' : '').filter(Boolean).filter((_, i, a) => i === 0 || i >= a.length - 3).join(' · '), 'Net des ventes', '', S.barsSvg(AY, au, Object.assign({}, o, { color: '#8B93A0', fmt: v => fr(v, 1) })))}
+  </div><div class="lv-btc-s">Registre des achats et page Shares de strategy.com (fin d’année ; dernière colonne = dernier relevé, ${new Date(d.asOf).toLocaleDateString('fr-FR')}).</div></div>`;
+}
+/* Combien elle vaut, trésorerie bitcoin : le graphique de l'appli (cours + 3 scénarios), demande de l'utilisateur 2026-12-05.
+   Scénarios = ceux du tableau de bord MSTR (TDB.navNow().scen : prix du BTC × multiple de l'actif net). Matrice gardée derrière un bouton. */
+function btcScen(B){
+  const S = B && B.scen; if (!S) return null;
+  const px = k => S[k] && isNum(S[k].p) && isNum(S[k].m) ? Math.max(0, B.navAt(S[k].p)) * S[k].m : null;
+  return { pp: px('pess'), pr: px('real'), po: px('opti'), S };
+}
+function btcValoHtml(it, tv, B){
+  if (ui.btcMx) return btcMatrixHtml(it, tv, B);
+  const c = B.c, px = isNum(coursOf(tv)) ? coursOf(tv) : B.prixMstr, sc = btcScen(B) || {}, S = sc.S || {};
+  const f = v => isNum(v) ? usdC(v, v < 20 ? 2 : 0) : '—', pot = v => isNum(v) && isNum(px) && px > 0 ? sgn((v / px - 1) * 100) + ' vs le cours' : '';
+  const yrs = [1, 2, 3, 5, 10].includes(ui.valoYrs) ? ui.valoYrs : 3, w = tv && sliceYears(tv.weekly, yrs);
+  const chart = w ? chartSvg(w, { h: 500, label: 'Cours et scénarios', dot: '#E9EBEE', band: { pp: sc.pp, pr: sc.pr, po: sc.po },
+    lines: [{ v: sc.po, color: '#4FD1A5', label: 'Optimiste ' + f(sc.po) }, { v: sc.pr, color: '#F2C43D', label: 'Réaliste ' + f(sc.pr) }, { v: sc.pp, color: '#E5636B', label: 'Pessimiste ' + f(sc.pp) }] })
+    : '<div class="lv-nochart">Chargement du cours…</div>';
+  const card = (lab, col, k, v) => { const o = S[k] || {}; return `<div class="lv-vc" style="border-left-color:${col}"><div class="lv-row"><span class="lv-vc-k" style="color:${col}">${lab}</span><span class="lv-grow"></span><b>${f(v)}</b></div>
+    <div class="lv-vc-p ${isNum(v) && isNum(px) ? (v >= px ? 'pos' : 'neg') : ''}">${pot(v)}</div><div class="lv-vc-s">BTC à ${isNum(o.p) ? fr(o.p, 0) + ' $' : '?'} × ${isNum(o.m) ? fr(o.m, 2) : '?'} fois l’actif net</div></div>`; };
+  const pill = (on, attr, txt) => `<button class="lv-seg ${on ? 'on' : ''}" ${attr}>${txt}</button>`;
+  const pnav = c.navPS > 0 && isNum(px) ? px / c.navPS : null;
+  return `<div class="lv-sober lv-btc">${title('COMBIEN ELLE VAUT ?', 'Prix de l’action = actif net par action × le multiple que la Bourse voudra bien payer.')}
+    <div class="lv-split"><div class="lv-panel grow"><div class="lv-row lv-legend" style="gap:6px;flex-wrap:wrap"><span class="lv-sub">Cours hebdo TradingView et prix selon 3 scénarios du bitcoin dans 2 à 3 ans</span><span class="lv-grow"></span>
+        ${[1, 2, 3, 5, 10].map(y => pill(y === yrs, `data-lv="vyrs" data-y="${y}"`, y + ' an' + (y > 1 ? 's' : ''))).join('')}</div>
+      <div class="lv-vchart">${chart}</div>
+      <div class="lv-row" style="margin-top:6px"><span class="lv-sub">Bilan d’aujourd’hui, sans nouvelles émissions ni ventes de bitcoin : ce ne sont pas des prévisions. Scénarios réglés dans 📟 Tableau de bord.</span><span class="lv-grow"></span><button class="lv-btn sm" data-lv="btcmx">Tableau bitcoin × multiple</button></div></div>
+      <div class="side lv-vside"><div class="lv-vc now"><span class="lv-vc-k">ACTIF NET PAR ACTION, MAINTENANT</span><b class="gold">${f(c.navPS)}</b>
+          <div class="lv-vc-s">${fr(c.btc)} BTC × ${usdC(B.P, 0)} + trésorerie − dette − préférentielles, ÷ ${fr(B.data.bilan.basic / 1e6, 1)} M d’actions.</div><div class="lv-vc-s">Cours ${f(px)}${isNum(pnav) ? ' = ' + fr(pnav, 2) + '× l’actif net' : ''}.</div></div>
+        ${card('OPTIMISTE', '#4FD1A5', 'opti', sc.po)}${card('RÉALISTE', '#F2C43D', 'real', sc.pr)}${card('PESSIMISTE', '#E5636B', 'pess', sc.pp)}</div></div></div>`;
+}
+function btcMatrixHtml(it, tv, B){
+  const L = it.live, def = valoDefaults(it), V = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, L.valo || {}), c = B.c, px = B.prixMstr;
+  const pnav = c.nav > 0 && isNum(px) ? px / c.navPS : null;
+  const dec = [0.1, 0.15, 0.2].map(x => `<div class="lv-btc-li"><span>−${fr(x * 100, 0)} % sous l’actif net</span><b>${usdC(c.navPS * (1 - x), 2)}</b></div>`).join('');
+  const BT = [30000, 60000, 100000, 150000, 200000], MU = [0.7, 0.8, 1, 1.3, 2];
+  const cell = v => { const r = isNum(px) && px > 0 ? v / px : null; const bg = !isNum(r) ? '#1B2128' : r < 1 ? 'rgba(229,99,107,.22)' : r >= 2 ? 'rgba(79,209,165,.22)' : 'rgba(242,196,61,.13)';
+    return `<div style="background:${bg}"><b>${usdC(v, 0)}</b><span>${isNum(r) ? '× ' + fr(r, 1) + ' vs cours' : ''}</span></div>`; };
+  const mx = `<div class="lv-btc-mx"><div class="h">BTC ↓ · multiple →</div>${MU.map(m => `<div class="h c">${fr(m, 1)}×</div>`).join('')}${BT.map(b => `<div class="r"><b>${fr(b / 1000, 0)} k$</b><span>BTC</span></div>${MU.map(m => cell(Math.max(0, B.navAt(b)) * m)).join('')}`).join('')}</div>`;
+  const step = 0.05, row = (k, lab, col, val) => `<div class="lv-btc-m"><b style="color:${col}">${lab}</b><button class="lv-pm" data-lv="mult" data-k="${k}" data-d="-${step}" aria-label="Baisser">−</button><span>${fr(val, 2)}×</span><button class="lv-pm" data-lv="mult" data-k="${k}" data-d="${step}" aria-label="Monter">+</button><em>${usdC(c.navPS * val)}</em></div>`;
+  const tg = (b, m) => { const v = Math.max(0, B.navAt(b)) * m; return `<div class="lv-btc-li col"><span>BTC ${fr(b / 1000, 0)} k$ · ${fr(m, 1)}× → prix visé <b>${usdC(v, 0)}</b></span><span>Entrer sous <b class="gold">${usdC(v / 5, 0)}</b> (x5) · <b class="gold">${usdC(v / 7, 0)}</b> (x7)</span></div>`; };
+  const types = `<div class="lv-row" style="gap:6px">${Object.entries(TYPES_VALO).map(([k, t]) => `<button class="lv-seg ${V.type === k ? 'on' : ''}" data-lv="vtype" data-k="${k}">${esc(t.nom)}</button>`).join('')}</div>`;
+  return `<div class="lv-sober lv-btc"><div class="lv-row">${title('COMBIEN ELLE VAUT ?', 'Prix de l’action = actif net par action × le multiple que la Bourse voudra bien payer.')}<span class="lv-grow"></span><button class="lv-btn sm" data-lv="btcmx">← Graphique</button></div>${types}
+    <div class="lv-btc-body">
+      <div class="lv-btc-col"><div class="lv-btc-t"><div class="lv-btc-k">ACTIF NET PAR ACTION, MAINTENANT</div><div class="lv-btc-v gold">${usdC(c.navPS)}</div>
+          <p class="lv-btc-p">${fr(c.btc)} BTC × ${usdC(B.P, 0)} + trésorerie − dette − préférentielles, ÷ ${fr(B.data.bilan.basic / 1e6, 1)} M d’actions.</p><p class="lv-btc-p">Cours : <b>${usdC(px)}</b>${isNum(pnav) ? ' soit ' + fr(pnav, 2) + '× l’actif net' : ''}.</p></div>
+        <div class="lv-btc-t"><div class="lv-btc-k">PRIX D’ENTRÉE AVEC UNE DÉCOTE</div>${dec}<p class="lv-btc-p dim">Actif net × (1 − décote), au bitcoin du moment.</p></div></div>
+      <div class="lv-btc-t grow"><div class="lv-btc-k">DANS 2 À 3 ANS : PRIX DE L’ACTION SELON LE BITCOIN ET LE MULTIPLE</div>${mx}
+        <p class="lv-btc-p dim">Bilan d’aujourd’hui, sans nouvelles émissions ni ventes de bitcoin : ce ne sont pas des prévisions. Vert = plus du double du cours, rouge = sous le cours.</p></div>
+      <div class="lv-btc-col"><div class="lv-btc-t"><div class="lv-btc-k">AUJOURD’HUI, DEUX SCÉNARIOS</div>${row('mp', 'Pessimiste', '#E5636B', V.mp)}${row('mr', 'Réaliste', '#4FD1A5', V.mr)}<p class="lv-btc-p dim">Actif net du moment × multiple. Repris dans le verdict.</p></div>
+        <div class="lv-btc-t grow"><div class="lv-btc-k">OBJECTIF X5 À X7</div><p class="lv-btc-p">Un pari spéculatif se juge sur un multiplicateur. Prix d’entrée = prix visé ÷ 5 ou ÷ 7.</p>${tg(100000, 1.3)}${tg(150000, 1.3)}${tg(200000, 1.3)}<p class="lv-btc-p dim" style="margin-top:auto">Aucun rendement garanti.</p></div></div>
+    </div></div>`;
+}
 function solidHtml(it, n){
+  if (btcTreasury(it)){ const B = navOf(it); if (!B || !B.c) return btcWait(n === 'solidite' ? 'SOLIDE FACE AU BITCOIN ?' : 'SES CHIFFRES DANS LE TEMPS', ''); return n === 'solidite' ? btcSolidHtml(it, B) : btcHistoHtml(it, B); }
   const S = window.SOLIDITE, r = S && it.sym ? S.peek(it.sym) : null;
   const head = n === 'solidite' ? title('RENTABLE ET SOLIDE ?', 'Ce que gagne ' + it.nom + ', et ce qu’elle doit. Chiffres TradingView du jour.')
     : title('SES CHIFFRES DANS LE TEMPS', 'Ventes, nombre d’actions, dividende : la tendance de fond.');
@@ -995,6 +1116,97 @@ function solidHtml(it, n){
     <div class="lv-panel"><div class="lv-kicker gold">DIVIDENDE PAR ACTION <span style="color:#4FD1A5">· PAYOUT</span></div><div class="lv-hist-big">${isNum(last(po)) ? fr(last(po), 0) + ' % <small>du bénéfice versé</small>' : isNum(last(dv)) ? fr(last(dv), 2) + ' ' + cy : '—'}</div>
       ${S.barsSvg(Y, dv, { h: 330, w: 460, fmt: v => fr(v, 2) + ' ' + cy, line: { vals: po.map(v => isNum(v) ? Math.min(v, 200) : v), color: '#4FD1A5', fmt: v => fr(v, 0) + ' %' } })}
       <p class="lv-sub">${dv.some(isNum) ? (nCut ? nCut + ' baisse(s) du dividende sur la période.' : 'Aucune baisse du dividende sur la période.') : 'Pas de dividende.'} Payout au-dessus de 100 % : elle verse plus qu’elle ne gagne.</p></div></div>`;
+}
+/* ===== Écrans plus visuels (2026-12-05, maquettes validées : https://claude.ai/artifact/TrRRmHTPjPgHnjeCX27jEG, pages 6, 7, 9, 12 à 16).
+   Pourquoi c'est bas = tableau 2 × 2 (secteur / propre à la société × ça peut passer / ça peut rester) ; Le fossé = barres
+   (it.fosseChiffres, paquet complement « fosse_chiffres ») ou preuves + les 7 fossés ; Ce qui peut la faire remonter = frise ;
+   Le risque n°1 = grand encart (thermomètre du bitcoin pour une trésorerie bitcoin) + les autres risques en petit. ===== */
+function pourquoiHtml(it, need){
+  const d = it.dossier || {}, ps = d.etape3_pourquoi_bas || [], fp = d.etape3_fausses_pistes || [];
+  const chip = (x, col) => `<div class="lv-pq-chip" style="border-left-color:${col}"><b>${esc(x.en_clair || RAISONS[x.raison] || 'Raison')}</b>${x.chiffre ? `<span style="color:${col}">${esc(x.chiffre)}</span>` : ''}${x.preuve ? `<em>${esc(x.preuve)}</em>` : ''}</div>`;
+  const cell = (sc, nat) => { const col = nat === 'durable' ? '#E5636B' : '#4FD1A5';
+    const xs = ps.filter(x => (x.propre_a === 'societe' ? 'societe' : 'tout_le_secteur') === sc && (x.nature === 'durable' ? 'durable' : 'passagere') === nat);
+    return `<div class="lv-pq-cell ${nat}">${xs.length ? xs.map(x => chip(x, col)).join('') : '<i class="lv-pq-none">—</i>'}</div>`; };
+  const src = [...new Set(ps.map(x => x.source).filter(Boolean))].join(' · ');
+  return title("POURQUOI C'EST BAS ?", 'La question qui compte : une raison qui passera, ou une raison qui restera ?') + need + `<div class="lv-pq"><div class="lv-pq-l"><div class="lv-pq-m">
+    <span></span><div class="lv-pq-h">Tout le secteur</div><div class="lv-pq-h">Propre à ${esc(it.nom)}</div>
+    <div class="lv-pq-v g"><span>Ça peut passer</span></div>${cell('tout_le_secteur', 'passagere')}${cell('societe', 'passagere')}
+    <div class="lv-pq-v r"><span>Ça peut rester</span></div>${cell('tout_le_secteur', 'durable')}${cell('societe', 'durable')}</div>${src ? `<i class="lv-src">${esc(src)}</i>` : ''}</div>
+    ${fp.length ? `<div class="lv-pq-side"><div class="lv-kicker gold">LES IDÉES REÇUES</div>${fp.map(f => `<div class="lv-panel lv-pq-faux"><span class="lv-pq-stamp">FAUX</span><b>« ${esc(f.idee_recue)} »</b><p>${esc(f.pourquoi_c_est_faux || '')}</p><i class="lv-src">${esc(f.source || '')}</i></div>`).join('')}<div class="lv-row wrap">${extraitBtn(it, 3)}</div></div>` : ''}</div>`;
+}
+function fosseHtml(it, need){
+  const fo = (it.dossier || {}).etape4_fosse || [], FC = it.fosseChiffres, has = k => fo.filter(f => f.type === k);
+  let left;
+  if (FC && (FC.items || []).length){ const max = Math.max(...FC.items.map(x => num(x.valeur) || 0)) || 1;
+    left = `<div class="lv-panel lv-fo-main"><div class="lv-kicker">${esc(FC.titre || '')}</div><div class="lv-fo-bars">${FC.items.slice(0, 6).map((x, i) => `<div><span>${esc(x.nom)}</span><i><u style="width:${Math.max(0.8, (num(x.valeur) || 0) / max * 100).toFixed(1)}%;background:${i ? '#4A9FE0' : '#F2C43D'}"></u></i><b>${esc(x.texte || fr(num(x.valeur)))}</b></div>`).join('')}</div>
+      ${(FC.stats || []).length ? `<div class="lv-fo-stats">${FC.stats.map((x, i) => `<div><b class="${i < 2 ? 'gold' : ''}">${esc(x.valeur)}</b><span>${esc(x.texte)}</span></div>`).join('')}</div>` : ''}${FC.source ? `<i class="lv-src">${esc(FC.source)}</i>` : ''}</div>`;
+  } else left = `<div class="lv-fo-proofs">${fo.length ? fo.map(f => `<div class="lv-panel lv-fo-proof"><div class="lv-kicker gold">${esc(FOSSES[f.type] || f.type)}</div><p>${esc(f.preuve)}</p><i class="lv-src">${esc(f.source || '')}</i></div>`).join('') : '<div class="lv-nochart">Aucun fossé prouvé dans le dossier.</div>'}</div>`;
+  const list = Object.entries(FOSSES).filter(([k]) => k !== 'aucun').map(([k, t]) => { const xs = has(k), unv = xs.length && xs.every(x => /non v[ée]rifi|d[ée]clar/i.test((x.preuve || '') + ' ' + (x.source || ''))), st = !xs.length ? '' : unv ? 'o' : 'g';
+    return `<div class="lv-fo-li ${st}"><span>${st ? '✓' : ''}</span><div><b>${esc(t)}</b>${xs.length && FC ? `<em>${esc(xs[0].preuve)}</em>` : ''}</div></div>`; }).join('');
+  return title('LE FOSSÉ', (FC && FC.sous_titre) || "Qu'est-ce qui la protège des concurrents ?") + need + `<div class="lv-fo">${left}<div class="lv-panel lv-fo-side"><div class="lv-kicker gold">LES 7 FOSSÉS POSSIBLES</div>${list}<p class="lv-sub">Vert = prouvé · or = déclaré, non vérifié · gris = pas de preuve.</p><div class="lv-row wrap">${extraitBtn(it, 4)}</div></div></div>`;
+}
+function cataHtml(it, need){
+  const cs = ((it.dossier || {}).etape6_catalyseurs || []).slice(0, 6), n = Math.max(1, cs.length);
+  const pc = x => { const k = plainTxt(x || ''); return /forte|elev|haute/.test(k) ? '#4FD1A5' : /moyen/.test(k) ? '#F2C43D' : '#8B93A0'; };
+  const card = c => `<div class="lv-panel lv-ct-card"><div class="lv-ct-date">${esc(c.date || 'date ?')}</div><b>${esc(c.evenement)}</b><p>${esc(c.pourquoi_ca_peut_faire_monter || '')}</p>${c.probabilite ? `<span class="lv-ct-p">Probabilité : <b style="color:${pc(c.probabilite)}">${esc(c.probabilite)}</b></span>` : ''}<i class="lv-src">${esc(c.source || '')}</i></div>`;
+  const cols = `grid-template-columns:repeat(${n},minmax(0,1fr))`;
+  return title('CE QUI PEUT LA FAIRE REMONTER', 'Les rendez-vous des prochains mois') + need + `<div class="lv-ct">
+    <div class="lv-ct-row top" style="${cols}">${cs.map((c, i) => i % 2 ? '<span></span>' : card(c)).join('')}</div>
+    <div class="lv-ct-line" style="${cols}">${cs.map(() => '<span><i></i></span>').join('')}</div>
+    <div class="lv-ct-row" style="${cols}">${cs.map((c, i) => i % 2 ? card(c) : '<span></span>').join('')}</div></div><div class="lv-row"><span class="lv-grow"></span>${extraitBtn(it, 6)}</div>`;
+}
+function risqueHtml(it, need){
+  const rs = ((it.dossier || {}).etape7_risques || []).slice(0, 5), r1 = rs[0], others = rs.slice(1);
+  if (!r1) return title('LE RISQUE N°1', '') + need;
+  const B = btcTreasury(it) && navOf(it);
+  let top;
+  if (B && B.c && isNum(B.c.btcPointMort) && isNum(B.P)){
+    const pm = B.c.btcPointMort, now = B.P, ach = (B.data && B.data.achats) || [], cost = ach.length ? ach[ach.length - 1][5] : null;
+    const sm = String(r1.signal_a_surveiller || '').match(/(\d[\d\s  .]*)\s*\$/), sig = sm ? num(sm[1].replace(/[\s  .]/g, '')) : null;
+    const max = Math.max(now, cost || 0) * 1.35, X = v => (v / max * 100).toFixed(1);
+    const mk = (v, lab, col, up) => isNum(v) ? `<div class="lv-th-mk ${up ? 'up' : ''}" style="left:${X(v)}%"><i style="background:${col}"></i><b style="color:${col}">${usdC(v, 0)}</b><span>${esc(lab)}</span></div>` : '';
+    top = `<div class="lv-panel lv-th"><div class="lv-th-head"><b class="neg">${sgn((pm / now - 1) * 100)}</b><span>C’est la baisse que le bitcoin peut encore encaisser avant que l’actif net des actionnaires tombe à zéro.</span></div>
+      <div class="lv-th-bar"><div class="lv-th-grad" style="background:linear-gradient(90deg,#E5636B 0%,#E5636B ${X(pm)}%,#F0A23D ${X(sig || pm * 1.6)}%,#F2C43D ${X(now)}%,#4FD1A5 ${X(cost || now * 1.6)}%,#4FD1A5 100%)"></div>
+        ${mk(pm, 'L’actif net vaut 0', '#E5636B', true)}${mk(sig, 'Signal d’alarme', '#F0A23D', false)}${mk(now, 'Aujourd’hui', '#F2C43D', true)}${mk(cost, 'Prix moyen payé par ' + it.nom, '#E9EBEE', false)}</div>
+      <p class="lv-sub">${esc(r1.risque)} · ${esc(r1.chiffre_exposition || '')}</p><i class="lv-src">${esc(r1.source || '')} · bitcoin TradingView en direct</i></div>`;
+  } else top = `<div class="lv-panel lv-rk1"><div class="lv-rk-n">1</div><div><h2>${esc(r1.risque)}</h2><p class="lv-rk-x">${esc(r1.chiffre_exposition || '')}</p><p>À surveiller : <b>${esc(r1.signal_a_surveiller || '?')}</b></p><i class="lv-src">${esc(r1.source || '')}</i></div></div>`;
+  return title('LE RISQUE N°1', B ? String(r1.risque) + ' : jusqu’où peut-il tomber avant que l’action ne vaille plus rien ?' : 'Ce qui peut tout faire rater') + need + `<div class="lv-rk">${top}
+    ${others.length ? `<div class="lv-rk-others" style="grid-template-columns:repeat(${others.length},minmax(0,1fr))">${others.map((r, i) => `<div class="lv-panel lv-rk-o"><span>${esc(r.rang || i + 2)}</span><div><b>${esc(r.risque)}</b><p>${esc(r.chiffre_exposition || '')}</p><em>À surveiller : ${esc(r.signal_a_surveiller || '?')}</em></div></div>`).join('')}</div>` : ''}
+    <div class="lv-row"><span class="lv-grow"></span>${extraitBtn(it, 7)}</div></div>`;
+}
+// « Comment tourne la machine » d'une trésorerie bitcoin : schéma Bourse → société → coffre, et ce qui en ressort.
+function btcMachineHtml(it, B, p){
+  const c = B.c, d = B.data || {}, y = String(new Date().getFullYear()), ach = (d.achats || []).filter(a => String(a[0]).startsWith(y));
+  const bought = ach.filter(a => a[1] > 0).reduce((t, a) => t + a[1], 0), sold = -ach.filter(a => a[1] < 0).reduce((t, a) => t + a[1], 0);
+  const es = (p && p.etapes) || [], im = i => es[i] && es[i].f ? mediaUrl(es[i].f) : '', yld = d.bilan && d.bilan.btcYieldYtd;
+  const node = (cx, img, col, t1, t2, id) => (img ? `<clipPath id="${id}"><circle cx="${cx}" cy="150" r="92"/></clipPath><image href="${esc(img)}" x="${cx - 92}" y="58" width="184" height="184" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : `<circle cx="${cx}" cy="150" r="92" fill="#1B2128"/>`)
+    + `<circle cx="${cx}" cy="150" r="92" fill="none" stroke="${col}" stroke-width="4"/><text x="${cx}" y="275" text-anchor="middle" font-size="20" font-weight="700" fill="#E9EBEE">${t1}</text><text x="${cx}" y="299" text-anchor="middle" font-size="15" fill="#8B93A0">${t2}</text>`;
+  const svg = `<svg viewBox="0 0 1000 480" width="100%" height="100%" class="lv-mc-svg"><defs><marker id="lvA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#F2C43D"/></marker><marker id="lvR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E5636B"/></marker></defs>
+    ${node(150, im(0), '#4A9FE0', 'LES INVESTISSEURS', 'achètent en Bourse', 'lvC1')}${node(500, im(1), '#F2C43D', esc(it.nom.toUpperCase()), 'lève et achète', 'lvC2')}
+    <circle cx="850" cy="150" r="92" fill="#F2C43D"/><text x="850" y="142" text-anchor="middle" font-family="Anton" font-size="44" fill="#0D1013">${fr(c.btc)}</text><text x="850" y="178" text-anchor="middle" font-size="19" font-weight="700" fill="#0D1013">BTC au coffre</text>
+    <text x="850" y="275" text-anchor="middle" font-size="20" font-weight="700" fill="#E9EBEE">LE COFFRE</text><text x="850" y="299" text-anchor="middle" font-size="15" fill="#8B93A0">gardé, presque jamais vendu</text>
+    <path d="M250 130 L398 130" stroke="#F2C43D" stroke-width="4" marker-end="url(#lvA)"/><text x="324" y="112" text-anchor="middle" font-size="17" font-weight="700" fill="#F2C43D">① lever de l’argent</text><text x="324" y="160" text-anchor="middle" font-size="13" fill="#8B93A0">actions + crédit</text>
+    <path d="M600 130 L748 130" stroke="#F2C43D" stroke-width="4" marker-end="url(#lvA)"/><text x="674" y="112" text-anchor="middle" font-size="17" font-weight="700" fill="#F2C43D">② acheter du BTC</text><text x="674" y="160" text-anchor="middle" font-size="13" fill="#8B93A0">${fr(bought)} BTC en ${y}</text>
+    <path d="M500 330 C500 430 160 430 150 330" fill="none" stroke="#E5636B" stroke-width="4" marker-end="url(#lvR)"/><text x="325" y="455" text-anchor="middle" font-size="17" font-weight="700" fill="#E5636B">③ payer ≈ ${fr(c.chargesAn / 1e9, 2)} Md$ par an de dividendes et d’intérêts</text>
+    ${sold ? `<path d="M850 330 C850 400 640 400 590 360" fill="none" stroke="#E5636B" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#lvR)"/><text x="760" y="425" text-anchor="middle" font-size="15" fill="#E5636B">${fr(sold)} BTC vendus en ${y}</text>` : ''}</svg>`;
+  const ch = p && p.chiffre, en = p && p.encart;
+  return title(String((p && p.titre) || 'COMMENT TOURNE LA MACHINE').toUpperCase(), 'L’argent entre par la Bourse, devient du bitcoin, et coûte des dividendes chaque année.') + `<div class="lv-mc"><div class="lv-panel lv-mc-main">${svg}</div><div class="lv-mc-side">
+    ${isNum(yld) ? `<div class="lv-panel"><div class="lv-kicker">④ LE SCORE QUI COMPTE</div><div class="lv-mc-v ${yld < 0 ? 'neg' : 'pos'}">${sgn(yld, 1)}</div><p>de bitcoin par action depuis le 1er janvier (« BTC Yield »).</p></div>` : ''}
+    ${ch ? `<div class="lv-panel"><div class="lv-kicker">${esc(String(ch.label || '').toUpperCase())}</div><div class="lv-mc-v gold">${esc(ch.valeur || '')}</div><p>${esc(ch.texte || '')}</p></div>` : ''}
+    ${en ? `<div class="lv-panel lv-mc-warn"><div class="lv-kicker" style="color:#E5636B">${esc(String(en.titre || '').toUpperCase())}</div><p>${esc(en.texte || '')}</p></div>` : ''}
+    <i class="lv-src">strategy.com (registre des achats, bilan) · photos : ${esc([es[0] && es[0].credit, es[1] && es[1].credit].filter(Boolean).join(' · '))}</i></div></div>`;
+}
+// « Qui la dirige » avec un écart capital / votes (management.votes) : grande photo du fondateur, deux barres, l'équipe en petit.
+function mgmtVotesHtml(it, M){
+  const V = M.votes, ds = M.dirigeants || [], hero = ds.find(x => x.f) || ds[0], team = ds.filter(x => x !== hero).slice(0, 3), A = M.actionnariat || {};
+  const bar = (lab, v, col) => `<div class="lv-mv-bar"><div class="lv-row"><span>${esc(lab)}</span><span class="lv-grow"></span><b style="color:${col}">${fr(v, 1)} %</b></div><i><u style="width:${Math.min(100, v)}%;background:${col}"></u></i></div>`;
+  const holder = (A.notifies || [])[0];
+  return title(String(M.titre || 'QUI LA DIRIGE, QUI LA POSSÈDE').toUpperCase(), M.sous_titre || '') + `<div class="lv-mv">
+    <figure class="lv-mv-hero" ${hero && hero.f ? `style="background-image:url('${esc(mediaUrl(hero.f))}')"` : ''}><figcaption><b>${esc(hero ? hero.nom : '')}</b><span>${esc(hero ? [hero.role, hero.depuis].filter(Boolean).join(' · ') : '')}</span><span>${esc(hero ? hero.parcours || '' : '')}</span>${hero && hero.credit ? `<i class="lv-src">${esc(hero.credit)}</i>` : ''}</figcaption></figure>
+    <div class="lv-mv-main"><div class="lv-panel lv-mv-votes"><div class="lv-kicker">CE QU’IL POSSÈDE, CE QU’IL DÉCIDE</div>${bar('Part du capital', V.capital, '#4A9FE0')}${bar('Part des votes', V.votes, '#F2C43D')}${V.texte ? `<p>${esc(V.texte)}</p>` : ''}</div>
+      <div class="lv-mv-team">${team.map(x => `<div class="lv-panel"><i>${esc(String(x.nom || '?').split(/\s+/).map(w => w.charAt(0)).join('').slice(0, 2))}</i><b>${esc(x.nom)}</b><span>${esc([x.role, x.depuis].filter(Boolean).join(' · '))}</span><p>${esc(x.achats || x.parcours || '')}</p></div>`).join('')}
+        ${holder ? `<div class="lv-panel"><i>★</i><b>${esc(holder.nom)}</b><span>1er actionnaire déclaré</span><p>${esc(holder.part || '')} · ${esc(holder.detail || '')}</p></div>` : ''}</div>
+      ${A.source ? `<i class="lv-src">${esc(A.source)}</i>` : ''}</div></div>`;
 }
 function stepHtml(it, tv, spx){
   const d = it.dossier || {}, L = it.live, n = ui.step;
@@ -1032,10 +1244,11 @@ function stepHtml(it, tv, spx){
   if (n === 'produits'){
     const ps = (it.produits || []).slice(0, 8);
     if (!ps.length) return title('CE QUE VEND ' + it.nom.toUpperCase(), '') + `<div class="lv-nochart">Pas encore de produits. Avant le live : donne le dossier ChatGPT à Claude (skill « prompt live »).</div>`;
-    const cols = ps.length > 6 ? 4 : ps.length > 4 ? 3 : ps.length;
-    return title('CE QUE VEND ' + it.nom.toUpperCase() + ', CONCRÈTEMENT', 'Les familles de produits, leurs marques et qui les achète.')
-      + `<div class="lv-prod" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${ps.map(x => `<div class="lv-prod-card"><figure${x.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'produits').findIndex(y => y.f === x.f))}"` : ''}>${x.f ? `<img src="${esc(mediaUrl(x.f))}" alt="${esc(x.nom)}"${x.fit === 'contain' ? ' class="contain"' : ''}>` : ''}${x.pole ? `<span class="lv-prod-pole">${esc(x.pole)}</span>` : ''}${x.part ? `<span class="lv-prod-part">${esc(x.part)}</span>` : ''}</figure>
-        <div class="lv-prod-txt"><h3>${esc(x.nom)}</h3>${x.marques ? `<div class="lv-prod-brand">${esc(x.marques)}</div>` : ''}<p>${esc(x.usage || '')}</p>${x.clients ? `<p class="lv-prod-cli">→ ${esc(x.clients)}</p>` : ''}</div></div>`).join('')}</div>`;
+    const cols = ps.length > 6 ? 4 : ps.length > 4 ? 3 : ps.length, PF = it.produitsFile;
+    const file = PF && (PF.items || []).length ? `<div class="lv-panel lv-pf"><div class="lv-kicker gold">${esc(String(PF.titre || 'QUI EST PAYÉ EN PREMIER').toUpperCase())}</div><div class="lv-pf-stack">${PF.items.map((x, i) => `<div style="flex:${num(x.poids) || 1};background:${x.couleur || ['#3A4350', '#2E6FA8', '#4A9FE0', '#6FB4EA', '#94C8F0', '#B9DBF5', '#F2C43D'][i % 7]};color:${i ? '#0D1013' : '#E9EBEE'}"><span>${esc(x.nom)}</span><b>${esc(x.valeur || '')}</b></div>`).join('')}</div>${PF.texte ? `<p>${esc(PF.texte)}</p>` : ''}${PF.source ? `<i class="lv-src">${esc(PF.source)}</i>` : ''}</div>` : '';
+    return title('CE QUE VEND ' + it.nom.toUpperCase() + (PF ? '' : ', CONCRÈTEMENT'), PF ? (PF.sous_titre || 'Chaque titre a son rendement et sa place dans la file.') : 'Les familles de produits, leurs marques et qui les achète.')
+      + (file ? '<div class="lv-pf-wrap">' : '') + `<div class="lv-prod" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${ps.map(x => `<div class="lv-prod-card${x.f ? '' : ' noimg'}"><figure${x.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'produits').findIndex(y => y.f === x.f))}"` : ''}>${x.f ? `<img src="${esc(mediaUrl(x.f))}" alt="${esc(x.nom)}"${x.fit === 'contain' ? ' class="contain"' : ''}>` : ''}${x.pole ? `<span class="lv-prod-pole">${esc(x.pole)}</span>` : ''}${x.part ? `<span class="lv-prod-part">${esc(x.part)}</span>` : ''}</figure>
+        <div class="lv-prod-txt"><h3>${esc(x.nom)}</h3>${x.marques ? `<div class="lv-prod-brand">${esc(x.marques)}</div>` : ''}<p>${esc(x.usage || '')}</p>${x.clients ? `<p class="lv-prod-cli">→ ${esc(x.clients)}</p>` : ''}</div></div>`).join('')}</div>` + (file ? file + '</div>' : '');
   }
   if (n === 'metier'){
     const m = d.etape1_metier || {}, xs = imgsFor(it, 'metier').slice(0, 4), cls = 'lv-mosaic n' + xs.length;
@@ -1047,10 +1260,11 @@ function stepHtml(it, tv, spx){
   }
   if (n === 'process'){
     const p = procOf(it), es = p ? p.etapes.slice(0, 6) : [];
+    if (btcTreasury(it)){ const B = navOf(it); if (B && B.c) return btcMachineHtml(it, B, p); }
     if (!es.length) return title('COMMENT ' + it.nom.toUpperCase() + ' FABRIQUE', '') + `<div class="lv-nochart">Pas encore de procédé. Avant le live : demande à Claude « explique le procédé de ${esc(it.nom)} dans le live ».</div>`;
     const ch = p.chiffre, en = p.encart;
     return title(String(p.titre || ('COMMENT ' + it.nom + ' FABRIQUE')).toUpperCase(), p.sous_titre || '')
-      + `<div class="lv-proc" style="grid-template-columns:repeat(${es.length},minmax(0,1fr))">${es.map((e, i) => `<div class="lv-proc-card">
+      + `<div class="lv-proc" style="grid-template-columns:repeat(${es.length},minmax(0,1fr))">${es.map((e, i) => `<div class="lv-proc-card${e.f ? '' : ' noimg'}">
           <figure${e.f ? ` data-lv="lb-open" data-i="${Math.max(0, imgsFor(it, 'process').findIndex(x => x.f === e.f))}"` : ''}>${e.f ? `<img src="${esc(mediaUrl(e.f))}" alt="${esc(e.titre)}">` : ''}<span class="lv-proc-n">${i + 1}</span>${i < es.length - 1 ? '<span class="lv-proc-arrow" aria-hidden="true">➜</span>' : ''}</figure>
           <div class="lv-proc-txt"><h3>${esc(e.titre)}</h3><p>${esc(e.texte)}</p>${e.credit ? `<i>${esc(e.credit)}</i>` : ''}</div></div>`).join('')}</div>`
       + `<div class="lv-proc-foot">${ch ? `<div class="lv-panel lv-proc-chiffre"><div class="lv-kicker gold">${esc(ch.label || '')}</div><div class="lv-proc-big">${esc(ch.valeur || '')}</div><p>${esc(ch.texte || '')}</p></div>` : ''}
@@ -1077,34 +1291,11 @@ function stepHtml(it, tv, spx){
       return `<div class="lv-panel"><div class="lv-kicker gold">QUESTION ${i + 1}</div><p class="lv-q">${esc(q.question)}</p><div class="lv-reveal">${on ? `<b>${esc(q.reponse)} ${esc(q.unite || '')}</b>` : '<span>?</span>'}</div>
         ${on ? `<p class="lv-sub big">${esc(q.comparaison_parlante || '')}</p><div class="lv-src">${esc(q.source || '')}</div>` : ''}<button class="lv-btn gold wide" data-lv="rev" data-i="${i}">${on ? 'Cacher' : 'Révéler'}</button></div>`; }).join('')}</div>${bubble('devine', 'À vous de jouer. Moi, je connais déjà la réponse.')}`;
   }
-  if (n === 3){
-    const ps = d.etape3_pourquoi_bas || [], fp = d.etape3_fausses_pistes || [];
-    return title("POURQUOI C'EST BAS ?", 'Oubliée, ou vraiment cassée ?') + need + `<div class="lv-split"><div class="grow"><p class="lv-sub">Un clic : retenue · deux clics : fausse piste · trois : on efface</p><div class="lv-g2">${ps.map((p, i) => { const s = L.pistes[i] || 0;
-        return `<button class="lv-piste s${s}" data-lv="piste" data-i="${i}"><span class="lv-mark">${s === 1 ? '✓' : s === 2 ? '✕' : ''}</span><span><b>${esc(RAISONS[p.raison] || p.raison || 'Raison')}${p.en_clair ? ' — ' + esc(p.en_clair) : ''}</b><em>${esc(p.preuve || '')} ${esc(p.chiffre || '')}${p.date ? ' · ' + esc(p.date) : ''}</em><i class="lv-src">${esc(p.source || '')}${p.nature ? ' · ' + (p.nature === 'durable' ? 'durable' : 'passagère') : ''}</i></span></button>`; }).join('')}</div>
-        ${fp.length ? `<h3 class="lv-h3">Les idées reçues</h3><div class="lv-g2">${fp.map((f, i) => { const on = !!L.fausses[i]; return `<button class="lv-piste ${on ? 's2' : ''}" data-lv="fausse" data-i="${i}"><span class="lv-mark">${on ? '✕' : '?'}</span><span><b>${esc(f.idee_recue)}</b>${on ? `<em>${esc(f.pourquoi_c_est_faux || '')}</em><i class="lv-src">${esc(f.source || '')}</i>` : ''}</span></button>`; }).join('')}</div>` : ''}</div>
-      <div class="lv-panel side"><div class="lv-kicker gold">LE PROBLÈME EST…</div><div class="lv-row">${[['tout_le_secteur', 'Tout le secteur'], ['societe', 'Propre à ' + it.nom]].map(([k, t]) => `<button class="lv-seg big ${L.scope === k ? 'on' : ''}" data-lv="scope" data-k="${k}">${esc(t)}</button>`).join('')}</div>
-        <p class="lv-sub">Selon ChatGPT : ${ps.filter(p => p.propre_a === 'societe').length} raison(s) propre(s) à l'entreprise, ${ps.filter(p => p.propre_a === 'tout_le_secteur').length} commune(s) au secteur.</p>
-        <div class="lv-row wrap">${extraitBtn(it, 3)}</div>${bubble('pourquoi', 'Une action basse n’est pas forcément une bonne affaire.')}</div></div>`;
-  }
-  if (n === 4){
-    const fo = d.etape4_fosse || [];
-    return title("LE FOSSÉ", "Qu'est-ce qui la protège des concurrents ?") + need + `<div class="lv-g4">${Object.entries(FOSSES).map(([k, t]) => { const pr = fo.filter(f => f.type === k), on = !!L.fosse[k];
-      return `<button class="lv-fosse ${on ? 'on' : ''} ${pr.length ? 'has' : ''}" data-lv="fosse" data-k="${k}"><b>${esc(t)}</b>${pr.map(p => `<em>${esc(p.preuve)}</em><i class="lv-src">${esc(p.source || '')}</i>`).join('')}${on ? '<span class="lv-ok">✓ retenu</span>' : ''}</button>`; }).join('')}</div>
-      <div class="lv-row">${bubble('fosse', 'Sans fossé, le château finit par tomber.')}<span class="lv-grow"></span>${extraitBtn(it, 4)}</div>`;
-  }
+  if (n === 3) return pourquoiHtml(it, need);
+  if (n === 4) return fosseHtml(it, need);
   if (n === 5) return valoHtml(it, tv);
-  if (n === 6){
-    const cs = d.etape6_catalyseurs || [];
-    return title('CE QUI PEUT LA FAIRE REMONTER', 'Dans les 3 à 6 prochains mois') + need + `<div class="lv-g2">${cs.map((c, i) => { const on = !!L.cata[i];
-      return `<button class="lv-piste ${on ? 's1' : ''}" data-lv="cata" data-i="${i}"><span class="lv-mark">${on ? '✓' : ''}</span><span><b>${esc(c.evenement)}</b><em>${esc(c.pourquoi_ca_peut_faire_monter || '')}</em><i class="lv-src">${esc(c.date || 'date ?')} · ${esc(c.source || '')}</i></span></button>`; }).join('')}</div>
-      <div class="lv-row">${bubble('catalyseur', 'Le bon moment, c’est avant que tout le monde le voie.')}<span class="lv-grow"></span>${extraitBtn(it, 6)}</div>`;
-  }
-  if (n === 7){
-    const rs = d.etape7_risques || [];
-    return title('LE RISQUE N°1', 'Ce qui peut tout faire rater') + need + `<div class="lv-g2">${rs.map((r, i) => { const on = L.risque === i;
-      return `<button class="lv-piste ${on ? 's2' : ''}" data-lv="risque" data-i="${i}"><span class="lv-mark">${on ? '!' : esc(r.rang || i + 1)}</span><span><b>${esc(r.risque)}</b><em>${esc(r.chiffre_exposition || '')}</em><i class="lv-src">À surveiller : ${esc(r.signal_a_surveiller || '?')} · ${esc(r.source || '')}</i></span></button>`; }).join('')}</div>
-      <div class="lv-row">${bubble('risque', 'Je regarde toujours ce qui peut mal tourner.')}<span class="lv-grow"></span>${extraitBtn(it, 7)}</div>`;
-  }
+  if (n === 6) return cataHtml(it, need);
+  if (n === 7) return risqueHtml(it, need);
   if (n === 8){
     const w = tv && sliceYears(tv.weekly, ui.techRange), sx = stats(tv, null), T8 = L.tech || {};
     const checks = [['sous200', 'Sous la moyenne 200 semaines', sx.sous200], ['creux', 'Double creux sur un support'], ['couloir', 'Sortie du couloir baissier'], ['cou', 'Ligne de cou cassée en clôture hebdo']];
@@ -1112,7 +1303,7 @@ function stepHtml(it, tv, spx){
     return title('QUAND ENTRER ?', 'Le fondamental dit quoi. Le graphique dit quand.') + `<div class="lv-split"><div class="lv-panel grow"><div class="lv-row lv-legend"><span><i class="w"></i>Cours hebdo</span><span><i class="v"></i>Moyenne 200 semaines</span><span class="lv-grow"></span>${[1, 2, 5].map(y => `<button class="lv-seg ${ui.techRange === y ? 'on' : ''}" data-lv="trange" data-y="${y}">${y}a</button>`).join('')}</div>
       ${tv ? chartSvg(w, { sma: true, full: tv.weekly, h: 500, label: 'Cours et moyenne 200 semaines' }) : '<div class="lv-nochart">Chargement des cours TradingView…</div>'}<p class="lv-sub">Trace supports, couloir et ligne de cou au stylo (Alt+D).</p></div>
       <div class="lv-panel side"><div class="lv-kicker gold">MA CHECK-LIST TECHNIQUE</div>${checks.map(([k, t, auto]) => { const on = auto != null ? auto : !!T8[k]; return `<button class="lv-check ${on ? 'on' : ''}" data-lv="tech" data-k="${k}" ${auto != null ? 'disabled title="Calculé sur TradingView"' : ''}><span class="lv-mark">${on ? '✓' : ''}</span>${esc(t)}${auto != null ? ' <i class="lv-src">(auto)</i>' : ''}</button>`; }).join('')}
-        <div class="lv-kicker gold" style="margin-top:12px">SIGNAL DU LOUP</div><div class="lv-sig">${sig.map(([k, t, c]) => `<button class="lv-seg ${L.signal === k ? 'on' : ''}" style="${L.signal === k ? 'background:' + c + ';color:#101216' : ''}" data-lv="signal" data-k="${k}">${t}</button>`).join('')}</div>
+        <div class="lv-kicker gold" style="margin-top:12px">SIGNAL</div><div class="lv-sig">${sig.map(([k, t, c]) => `<button class="lv-seg ${L.signal === k ? 'on' : ''}" style="${L.signal === k ? 'background:' + c + ';color:#101216' : ''}" data-lv="signal" data-k="${k}">${t}</button>`).join('')}</div>
         ${bubble('technique', isNum(sx.m200) ? 'Moyenne 200 semaines : ' + fr(sx.m200, 2) + '. Cours : ' + fr(sx.last, 2) + '.' : 'Patience : on attend que le graphique confirme.')}</div></div>`;
   }
   if (n === 9) return scoreHtml(it);
@@ -1126,6 +1317,7 @@ function cyclicOf(tv){
 }
 function valoBase(it, tv, T){
   // Cyclique : FCF TradingView déjà après intérêts payés -> pas de dette retirée (sinon comptée deux fois), sauf saisie à la main.
+  if (T.nav){ const n = navOf(it); return { base: n ? n.navPS : null, dette: 0, cyc: null, nav: n }; }
   if (T.auto){ const c = cyclicOf(tv), man = num(it.prep.dette); return { base: c && c.fcfNormPS, dette: isNum(man) ? man : 0, cyc: c, man: isNum(man) }; }
   return { base: num(it.prep.base), dette: T.dette ? (num(it.prep.dette) || 0) : 0, cyc: null };
 }
@@ -1162,6 +1354,8 @@ function valoResult(it, tv){
 function valoResultLive(it, tv){
   const L = it.live, def = valoDefaults(it), V = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, L.valo || {}), T = TYPES_VALO[V.type] || TYPES_VALO.cash_regulier;
   const { base, dette } = valoBase(it, tv, T), cours = coursOf(tv);
+  if (T.nav && btcTreasury(it)){ const B = navOf(it), sc = B && B.c && btcScen(B);
+    if (sc && isNum(sc.pr)) return { pp: sc.pp, pr: sc.pr, po: sc.po, cours, type: V.type, mp: sc.S.pess.m, mr: sc.S.real.m, ccy: 'USD' }; }
   if (!isNum(base)) return null;
   const pp = Math.max(0, base * V.mp - dette), pr = Math.max(0, base * V.mr - dette);
   return { pp, pr, cours, type: V.type, mp: V.mp, mr: V.mr, ccy: (tv && tv.snap && tv.snap.currency) || (tv && tv.weekly && tv.weekly.ccy) || '' };
@@ -1192,6 +1386,8 @@ function valoTabHtml(it, tv, tab){
 function valoHtml(it, tv){
   const tabV = !(it.live && it.live.valoLive) && valoFromTab(it, tv);
   if (tabV && isNum(tabV.pr)) return valoTabHtml(it, tv, tabV);
+  { const L0 = it.live, d0 = valoDefaults(it), V0 = Object.assign({ type: d0.type }, L0.valo || {});
+    if ((TYPES_VALO[V0.type] || {}).nav && btcTreasury(it)){ const B = navOf(it); return B && B.c ? btcValoHtml(it, tv, B) : btcWait('COMBIEN ELLE VAUT ?', ''); } }
   const L = it.live, def = valoDefaults(it), V = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, L.valo || {}), T = TYPES_VALO[V.type];
   const r = valoResult(it, tv), vb = valoBase(it, tv, T), base = vb.base, dette = vb.dette, cyc = vb.cyc, step = V.mr < 3 ? 0.1 : 0.5, dec = step < 1 ? 1 : 1;
   const cur = r ? ccySym(r.ccy) : '';
@@ -1205,31 +1401,32 @@ function valoHtml(it, tv){
   const row = (k, lab, col, val) => `<div class="lv-mrow" style="border-top-color:${col}"><div class="grow"><b style="color:${col}" class="lv-anton">${lab}</b><span class="lv-sub">Multiple choisi</span></div><button class="lv-pm" data-lv="mult" data-k="${k}" data-d="-${step}" aria-label="Baisser">−</button><span class="lv-anton lv-mult">${fr(val, dec)}x</span><button class="lv-pm" data-lv="mult" data-k="${k}" data-d="${step}" aria-label="Monter">+</button></div>`;
   return title('COMBIEN ELLE VAUT, EN GROS', 'On ne cherche pas le centime. Chère ou pas chère ?') + (it.live && it.live.valoLive && valoFromTab(it, tv) ? `<div class="lv-row"><span class="lv-grow"></span><button class="lv-btn sm gold" data-lv="vlive">↩ Reprendre ma valorisation de l'onglet</button></div>` : '') + `<div class="lv-g4 types">${Object.entries(TYPES_VALO).map(([k, t]) => `<button class="lv-type ${V.type === k ? 'on' : ''}" data-lv="vtype" data-k="${k}"><b>${esc(t.nom)}</b><span>${esc(t.meth)}</span></button>`).join('')}</div>
     <div class="lv-split"><div class="side wide"><div class="lv-panel lv-kv big"><span>${esc(T.base)}</span><b class="lv-anton">${isNum(base) ? fr(base, 2) + ' ' + cur : T.auto ? (tv ? 'TradingView incomplet' : '…') : 'à remplir en préparation'}</b></div>
+      ${vb.nav ? `<p class="lv-sub big">${fr(vb.nav.btc)} BTC × ${fr(vb.nav.P, 0)} $ (prix du moment) + trésorerie − dette − préférentielles, ÷ actions de base (bilan Strategy au ${new Date(vb.nav.asOf).toLocaleDateString('fr-FR')}).</p>` : ''}
       ${cyc && cyc.rows ? `<p class="lv-sub big">Marge de free cash-flow moyenne sur ${cyc.n} ans : <b>${fr(cyc.marge * 100, 1)} %</b> × chiffre d'affaires des 12 derniers mois. Les mauvaises années comptent aussi.</p>` : ''}
-      ${row('mp', 'LE CHAT · PESSIMISTE', '#E5636B', V.mp)}${row('mr', 'LE LOUP · RÉALISTE', '#4FD1A5', V.mr)}
+      ${row('mp', 'PESSIMISTE', '#E5636B', V.mp)}${row('mr', 'RÉALISTE', '#4FD1A5', V.mr)}
       <p class="lv-sub">Prix = ${isNum(base) ? fr(base, 2) : '?'} × multiple${T.dette ? ' − ' + fr(dette, 2) + ' de dette nette par action' : ''}.</p></div>
     <div class="lv-panel grow"><div class="lv-kicker gold">LE PRIX JUSTE, EN ORDRE DE GRANDEUR</div><h2 class="lv-anton lv-xl">${r ? (Math.round(Math.min(r.pp, r.pr)) === Math.round(Math.max(r.pp, r.pr)) ? 'env. ' + fr(Math.round(r.pr)) : 'entre ' + fr(Math.round(Math.min(r.pp, r.pr))) + ' et ' + fr(Math.round(Math.max(r.pp, r.pr)))) + ' ' + cur : '—'}</h2>
       ${scale || (tv ? '' : '<div class="lv-nochart">Chargement du cours…</div>')}
-      <div class="lv-g2"><div class="lv-tile"><span>Même la foule pessimiste dit</span><b class="${r && r.pp >= r.cours ? 'pos' : 'neg'}">${r ? pot(r.pp) : '—'}</b></div>
-        <div class="lv-tile lv-inl">${wolf('valo', 'lv-mini')}<div><span>Le loup dit</span><b class="${r && r.pr >= r.cours ? 'pos' : 'neg'}">${r ? pot(r.pr) : '—'}</b></div></div></div></div></div>`;
+      <div class="lv-g2"><div class="lv-tile"><span>Scénario pessimiste</span><b class="${r && r.pp >= r.cours ? 'pos' : 'neg'}">${r ? pot(r.pp) : '—'}</b></div>
+        <div class="lv-tile"><span>Scénario réaliste</span><b class="${r && r.pr >= r.cours ? 'pos' : 'neg'}">${r ? pot(r.pr) : '—'}</b></div></div></div></div>`;
 }
 function scoreHtml(it){
   const L = it.live, sc = scoreOf(it), ws = ((it.dossier || {}).etape9_wolf_score) || {}, bi = Math.min(ui.bloc || 0, WS.length - 1), B = WS[bi], pr = ws[B.id] || [];
-  return `<div class="lv-split"><div class="lv-tabs"><h1 class="lv-anton">WOLF SCORE</h1><p class="lv-sub">On le remplit ensemble, bloc par bloc.</p>
+  return `<div class="lv-split"><div class="lv-tabs"><h1 class="lv-anton">WOLF SCORE</h1><p class="lv-sub">Bloc par bloc, preuves à l’appui.</p>
     ${sc.blocs.map((b, i) => `<button class="lv-tab ${i === bi ? 'on' : ''}" data-lv="bloc" data-i="${i}"><span class="lv-row"><b class="grow">${esc(b.nom)}</b><b>${fr(b.got, 1)} / ${b.max}</b></span><span class="lv-bar"><i style="width:${(b.got / b.max * 100).toFixed(0)}%"></i></span></button>`).join('')}</div>
     <div class="lv-panel grow"><div class="lv-row"><h2 class="lv-anton">${esc(B.nom.toUpperCase())}</h2><span class="lv-sub big">${fr(sc.blocs[bi].got, 1)} / ${sc.blocs[bi].max}</span></div>
       <div class="lv-wsh"><span class="grow">CRITÈRE · CE QU'ON A VU</span><span>TA NOTE (« ? » = pas de preuve, moitié des points)</span></div>
       ${B.lines.map(([c, pts], i) => { const k = B.id + ':' + i, v = L.score[k], p = pr[i] || {};
         return `<div class="lv-wsl"><div class="grow"><b>${esc(c)} · /${pts}</b><span class="lv-sub">${esc(p.preuve || '—')}</span></div><div class="lv-pills">${[...Array(pts + 1).keys(), 'q'].map(x => `<button class="${v === x ? (x === 'q' ? 'q' : 'on') : ''}" data-lv="score" data-k="${k}" data-v="${x}">${x === 'q' ? '?' : x}</button>`).join('')}</div></div>`; }).join('')}</div>
-    <div class="lv-side"><div class="lv-panel center">${wolf('score', 'lv-mid')}<div class="lv-kicker gold">NOTE EN DIRECT</div><div class="lv-anton lv-score">${fr(sc.tot, 1)}</div><div class="lv-sub big">sur 100</div><div class="lv-bar thick"><i style="width:${sc.tot.toFixed(0)}%"></i></div><div class="lv-sub">${sc.done} critères notés sur ${sc.n}</div></div>
-      <div class="lv-panel"><div class="lv-kicker gold">LE CHAT NOTE AUSSI</div><p class="lv-sub">Tapez votre note sur 10 dans le chat. Tu reportes la moyenne.</p><input class="lv-bigin" data-lvl="chatNote" inputmode="decimal" value="${isNum(L.chatNote) ? fr(L.chatNote, 1) : ''}" placeholder="ex. 6,4" aria-label="Note moyenne du chat sur 10"></div></div></div>`;
+    <div class="lv-side"><div class="lv-panel center"><div class="lv-kicker gold">NOTE</div><div class="lv-anton lv-score">${fr(sc.tot, 1)}</div><div class="lv-sub big">sur 100</div><div class="lv-bar thick"><i style="width:${sc.tot.toFixed(0)}%"></i></div><div class="lv-sub">${sc.done} critères notés sur ${sc.n}</div></div>
+      </div></div>`;
 }
 function verdictHtml(it, tv){
   const L = it.live, d = it.dossier || {}, sc = scoreOf(it), g = d.verdict_chatgpt || {}, gv = VERDICTS[g.verdict], r = L.res || valoResult(it, tv), lv = VERDICTS[L.verdict];
   const cur = r ? ccySym(r.ccy) : '';
   return `<div class="lv-inl" style="margin-bottom:18px">${logo(it, 80)}<div><div class="lv-sub big">${esc(it.nom)}</div><h1 class="lv-huge">LE VERDICT</h1></div></div>
-  <div class="lv-g4 tall" style="grid-template-columns:1fr">
-    <div class="lv-panel gold-b"><div class="lv-inl">${wolf(L.verdict || 'a_surveiller', 'lv-mid')}<div><div class="lv-kicker gold">LE LOUP</div><h2 class="lv-anton" style="color:${lv ? lv[1] : '#F2C43D'}">${lv ? esc(lv[0].toUpperCase()) : 'À TOI DE TRANCHER'}</h2></div></div>
+  <div class="lv-g4" style="grid-template-columns:1fr;max-width:900px">
+    <div class="lv-panel gold-b"><div><div class="lv-kicker gold">MON AVIS</div><h2 class="lv-anton" style="color:${lv ? lv[1] : '#F2C43D'}">${lv ? esc(lv[0].toUpperCase()) : '—'}</h2></div>
       <div class="lv-row">${Object.entries(VERDICTS).map(([k, v]) => `<button class="lv-seg ${L.verdict === k ? 'on' : ''}" data-lv="verdict" data-k="${k}">${esc(v[0])}</button>`).join('')}</div>
       <div class="lv-row"><div class="lv-tile"><span>Wolf Score</span><b>${fr(sc.tot, 1)} / 100</b></div><div class="lv-tile"><span>Prix pessimiste</span><b>${r ? fr(r.pp, r.pp < 20 ? 2 : 0) + ' ' + cur : '—'}</b></div><div class="lv-tile"><span>Prix juste</span><b>${r ? '≈ ' + fr(r.pr, r.pr < 20 ? 2 : 0) + ' ' + cur : '—'}</b></div></div><p class="lv-sub">Mon avis, pas un conseil en investissement.</p></div>
   </div>
@@ -1250,9 +1447,8 @@ function matchHtml(){
     return `<div class="lv-panel ${win ? 'gold-b' : ''} lv-mcard">${win ? '<svg class="lv-crown" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 36 L10 6 L24 22 L32 2 L40 22 L54 6 L60 36 Z" fill="#F2C43D" stroke="#101216" stroke-width="2"/></svg>' : ''}
       <div class="lv-inl">${logo(e, 54)}<b class="lv-anton">${esc(e.nom.toUpperCase())}</b></div>
       ${t.blocs.map(b => `<div class="lv-bl"><span class="lv-row"><span class="lv-sub grow">${esc(b.nom)}</span><b>${fr(b.got, 1)} / ${b.max}</b></span><span class="lv-bar"><i style="width:${(b.got / b.max * 100).toFixed(0)}%;${win ? 'background:#F2C43D' : ''}"></i></span></div>`).join('')}
-      ${wolf(win ? 'match' : (e.live.verdict || 'a_surveiller'), 'lv-mid lv-center')}
       <div class="lv-row"><div><span class="lv-sub">Wolf Score</span><div class="lv-anton lv-l ${win ? 'gold' : ''}">${fr(t.tot, 0)} / 100</div></div><span class="lv-grow"></span><div style="text-align:right"><span class="lv-sub">Potentiel</span><div class="lv-anton lv-l ${r && r.pr >= r.cours ? 'pos' : 'neg'}">${r && isNum(r.cours) ? sgn((r.pr / r.cours - 1) * 100) : '—'}</div></div></div>
-      <div class="lv-row lv-sub"><span>Chat : ${isNum(e.live.chatNote) ? fr(e.live.chatNote, 1) : '—'}</span><span class="lv-grow"></span><span>${v ? esc(v[0]) : ''}</span></div></div>`; }).join('')}</div>
+      <div class="lv-row lv-sub"><span></span><span class="lv-grow"></span><span>${v ? esc(v[0]) : ''}</span></div></div>`; }).join('')}</div>
   <div class="lv-sfoot"><button class="lv-btn sm" data-lv="live-close">✕ Quitter</button><span class="lv-grow"></span>
     ${s.winner ? `<span class="lv-sub">👑 Couronnée le ${esc(s.winner.date)} au cours de ${fr(s.winner.cours, 2)}</span>` : `<button class="lv-btn gold" data-lv="crown">👑 Couronner la gagnante et la suivre 6 mois</button>`}</div>`;
 }
@@ -1405,10 +1601,11 @@ document.addEventListener('click', async e => {
     case 'scope': it.live.scope = b.dataset.k; markDirty(); renderStage(); break;
     case 'fosse': it.live.fosse[b.dataset.k] = !it.live.fosse[b.dataset.k]; markDirty(); renderStage(); break;
     case 'vyrs': ui.valoYrs = num(b.dataset.y); renderStage(); break;
+    case 'btcmx': ui.btcMx = !ui.btcMx; renderStage(); break;
     case 'vmeth': it.live.valoMeth = b.dataset.k; markDirty(); renderStage(); break;
     case 'vlive': it.live.valoLive = !it.live.valoLive; markDirty(); renderStage(); break;
     case 'vtype': { const T = TYPES_VALO[b.dataset.k]; it.live.valo = Object.assign({}, it.live.valo || {}, { type: b.dataset.k, mp: T.mp, mr: T.mr }); markDirty(); renderStage(); break; }
-    case 'mult': { const def = valoDefaults(it); const V = it.live.valo = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, it.live.valo || {}); V[b.dataset.k] = Math.max(0.1, Math.round((V[b.dataset.k] + parseFloat(b.dataset.d)) * 10) / 10); markDirty(); renderStage(); break; }
+    case 'mult': { const def = valoDefaults(it); const V = it.live.valo = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, it.live.valo || {}); V[b.dataset.k] = Math.max(0.1, Math.round((V[b.dataset.k] + parseFloat(b.dataset.d)) * 100) / 100); markDirty(); renderStage(); break; }
     case 'cata': it.live.cata[b.dataset.i] = !it.live.cata[b.dataset.i]; markDirty(); renderStage(); break;
     case 'risque': it.live.risque = num(b.dataset.i); markDirty(); renderStage(); break;
     case 'tech': it.live.tech = it.live.tech || {}; it.live.tech[b.dataset.k] = !it.live.tech[b.dataset.k]; markDirty(); renderStage(); break;

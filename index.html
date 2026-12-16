@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261212a">
+<link rel="stylesheet" href="css/style.css?v=20261216a">
 </head>
 <body>
 <div class="wrap">
@@ -487,9 +487,11 @@
           <button data-metric="per" onclick="setValorisationMetric('per')" title="Valoriser avec le PER">PER</button>
           <button data-metric="ev" onclick="setValorisationMetric('ev')" title="Valoriser avec l'EV/EBITDA">EV/EBITDA</button>
           <button data-metric="pb" onclick="setValorisationMetric('pb')" title="Valoriser avec le P/B">P/B</button>
+          <button data-metric="btc" id="vvBtcBtn" style="display:none" onclick="setValorisationMetric('btc')" title="Valoriser une trésorerie bitcoin : bitcoins par action × prix du bitcoin − dette − préférentielles">₿ Bitcoin</button>
           <button class="vv-pdf" onclick="exportValorisationFullAsPdf()" title="Exporter la page en PDF">🖨 PDF</button>
         </div>
       </div>
+      <div id="valoBtcRoot" class="tdb-root"></div>
       <div class="section-label" id="valorisationSectionLabel" style="display:none;">Simulations scénarisées</div>
       <p class="valo-intro">Le FCF (ou l'OCF/l'EPS selon le mode choisi) est rempli automatiquement depuis les
         derniers résultats, mais reste modifiable directement dans la tuile ci-dessous (↺ pour revenir à la valeur
@@ -1901,7 +1903,7 @@
 <script src="js/app.js?v=20261205a"></script>
 <script src="js/portefeuille-ia.js?v=20261113a"></script>
 <script src="js/taille-position.js?v=20261115a"></script>
-<script src="js/mes-portefeuilles.js?v=20261212a"></script>
+<script src="js/mes-portefeuilles.js?v=20261216a"></script>
 <script src="js/valo-multiples.js?v=20261122a"></script>
 <script src="js/liste-prix.js?v=20261202a"></script>
 <script src="js/solidite.js?v=20261123c"></script>
@@ -1913,10 +1915,10 @@
 <script src="js/publier.js?v=20261202b"></script>
 <script src="js/sauvegardes.js?v=20261122a"></script>
 <script src="js/fiches-these.js?v=20261115b"></script>
-<script src="js/tableau-de-bord.js?v=20261205c"></script>
+<script src="js/tableau-de-bord.js?v=20261205k"></script>
 <script src="js/publications.js?v=20261111j"></script>
-<script src="js/studio.js?v=20261128b"></script>
-<script src="js/live.js?v=20261124b"></script>
+<script src="js/studio.js?v=20261206e"></script>
+<script src="js/live.js?v=20261205i"></script>
 <script src="js/stylo.js?v=20261110a"></script>
 </body>
 </html>

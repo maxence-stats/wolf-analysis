@@ -3403,6 +3403,8 @@
 .sd-chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--hair);border-radius:999px;padding:4px 6px 4px 4px;font-size:13px}
 .sd-chip img,.sd-chip i{width:24px;height:24px;border-radius:6px;background:#fff;object-fit:cover;display:inline-grid;place-items:center;font-style:normal;color:#111;font-weight:800;font-size:12px}
 .sd-chip button{border:0;background:transparent;color:var(--text-dim);cursor:pointer;font-size:13px;padding:0 3px}
+.sd-chip button.sd-hid{font-size:11px;border:1px solid var(--hair);border-radius:5px;padding:1px 6px;margin:0 2px}
+.sd-chip button.sd-hid.on{background:#EEFF41;color:#000;border-color:#EEFF41}
 .sd-sugg{display:flex;flex-direction:column;gap:3px}
 .sd-sugg button{display:flex;align-items:center;gap:8px;text-align:left;border:0;background:var(--panel-2);color:var(--text);border-radius:8px;padding:6px 8px;cursor:pointer;font-size:13px}
 .sd-sugg img,.sd-sugg i{width:22px;height:22px;border-radius:5px;background:#fff}
@@ -4591,6 +4593,317 @@ body.tp-noscroll{overflow:hidden;}
 .tdb-sc-out b.big{font-size:18px;color:var(--text)} .tdb-sc-out b.pos{color:var(--green)} .tdb-sc-out b.neg{color:var(--red)}
 .tdb-sc-out .at-faint{display:block;font-size:11.5px;color:var(--text-faint)}
 
+/* ===== Le Live : écrans « trésorerie bitcoin » (2026-12-05), style plus sobre ===== */
+.lv-sober{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;gap:14px}
+.lv-sober .lv-stitle h1{font-size:44px;letter-spacing:.5px}.lv-sober .lv-stitle p{font-size:17px;margin:0 0 6px;color:#8B93A0}
+.lv-btc .gold{color:#F2C43D}
+.lv-btc-body{display:flex;gap:18px;flex:1 1 auto;min-height:0}
+.lv-btc-grid{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
+.lv-btc-t{background:#151A1F;border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.lv-btc-t.grow{flex:1;min-height:0}
+.lv-btc-k{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#8B93A0;text-transform:uppercase;letter-spacing:.6px}
+.lv-btc-k.gold{color:#F2C43D}.lv-btc-k i{width:9px;height:9px;border-radius:50%;flex:none}
+.lv-btc-v{font-size:34px;font-weight:700;line-height:1.1;color:#E9EBEE}
+.lv-btc-p{margin:0;font-size:14px;color:#C9CED6;line-height:1.45}.lv-btc-p.dim{color:#8B93A0;font-size:13px}
+.lv-btc-s{margin-top:auto;font-size:11.5px;color:#6B7380}
+.lv-btc-note{margin:0;border-top:1px solid #262E36;padding-top:12px;font-size:13px;color:#8B93A0;line-height:1.5}
+.lv-btc-side{width:380px;flex:none;background:#151A1F;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.lv-btc-stack{display:flex;flex-direction:column;flex:1;border-radius:10px;overflow:hidden;min-height:0}
+.lv-btc-stack div{padding:8px 14px;font-size:14px;display:flex;justify-content:space-between;align-items:center;min-height:38px}
+.lv-btc-g2{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
+.lv-btc-c{background:#151A1F;border-radius:14px;padding:16px 20px 8px;display:flex;flex-direction:column;gap:4px;min-height:0;overflow:hidden}
+.lv-btc-c svg{flex:1;min-height:0}
+.lv-btc-ct{font-size:15px;font-weight:600}.lv-btc-tr{font-size:13px;font-weight:600}.lv-btc-tr.pos{color:#4FD1A5}.lv-btc-tr.neg{color:#E5636B}
+.lv-btc-col{width:340px;flex:none;display:flex;flex-direction:column;gap:14px;min-height:0}
+.lv-btc-li{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #262E36;padding-bottom:7px;font-size:14px;color:#C9CED6}
+.lv-btc-li b{font-size:19px;color:#E9EBEE}.lv-btc-li.col{flex-direction:column;align-items:flex-start;gap:3px}.lv-btc-li.col b{font-size:15px}.lv-btc-li b.gold{color:#F2C43D}
+.lv-btc-mx{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px}
+.lv-btc-mx>div{border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px}
+.lv-btc-mx>div b{font-size:19px;color:#E9EBEE}.lv-btc-mx>div span{font-size:12px;color:#C9CED6}
+.lv-btc-mx .h{font-size:13px;color:#8B93A0;align-items:flex-start}.lv-btc-mx .h.c{font-size:15px;font-weight:600;color:#E9EBEE;align-items:center}
+.lv-btc-mx .r b{font-size:16px}.lv-btc-mx .r span{color:#8B93A0}
+.lv-btc-m{display:flex;align-items:center;gap:8px;font-size:15px}.lv-btc-m>b{width:70px}.lv-btc-m>span{min-width:52px;text-align:center;font-weight:700}.lv-btc-m em{margin-left:auto;font-style:normal;font-weight:700;font-size:17px}
+.lv-btc-m .lv-pm{width:32px;height:32px;font-size:18px}
+
+/* ===== Le Live : version SOBRE pour tous les écrans (2026-12-05, demande de l'utilisateur : « trop gros, trop flash »,
+   plus de loup ni de bulle). Titres 44 px, chiffres plus petits, moins d'effets. ===== */
+#lvStageWrap .lv-wolf,#lvStageWrap .lv-bubble{display:none!important}
+#lvStageWrap .lv-stitle h1,#lvStageWrap .lv-cp .lv-stitle h1{font-size:44px;letter-spacing:.02em}
+#lvStageWrap .lv-stitle p,#lvStageWrap .lv-cp .lv-stitle p{font-size:17px;color:#8B93A0}
+#lvStageWrap .lv-huge{font-size:44px}
+#lvStageWrap .lv-xl{font-size:46px!important}
+#lvStageWrap .lv-l{font-size:28px}
+#lvStageWrap h2.lv-anton{font-size:28px}
+#lvStageWrap .lv-lead{font-size:17px}
+#lvStageWrap .lv-tile b{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:26px}
+#lvStageWrap .lv-cp-big{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:58px}
+#lvStageWrap .lv-cp-letter{font-size:72px}
+#lvStageWrap .lv-cp-v{font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:28px}
+#lvStageWrap .lv-cp-h{font-size:22px}
+#lvStageWrap .lv-cp-p{font-size:18px}
+#lvStageWrap .lv-score{font-size:72px}
+#lvStageWrap .lv-cp-lamp i{box-shadow:none}
+#lvStageWrap .lv-panel{box-shadow:none}
+/* Cartes sans photo (2026-12-05) : plus de grand cadre vide, juste le numéro / les étiquettes. */
+.lv-proc-card.noimg figure{height:64px;background:none;cursor:default}
+.lv-prod-card.noimg figure{height:52px;background:none;cursor:default}
+
+/* ===== Le Live : écrans plus visuels (2026-12-05, maquettes validées pages 6, 7, 9, 12 à 16) ===== */
+#lvStageWrap .lv-src{font-size:11.5px;color:#6B7380;font-style:normal}
+/* Pourquoi c'est bas : tableau 2 × 2 */
+#lvStageWrap .lv-pq{display:flex;gap:18px;flex:1;min-height:0}
+#lvStageWrap .lv-pq-l{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
+#lvStageWrap .lv-pq-m{flex:1;display:grid;grid-template-columns:130px minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);gap:10px;min-height:0}
+#lvStageWrap .lv-pq-h{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#8B93A0;text-align:center;padding:4px}
+#lvStageWrap .lv-pq-v{display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:15px;font-weight:700;text-align:center;padding:8px}
+#lvStageWrap .lv-pq-v.g{background:rgba(79,209,165,.12);color:#4FD1A5}
+#lvStageWrap .lv-pq-v.r{background:rgba(229,99,107,.12);color:#E5636B}
+#lvStageWrap .lv-pq-cell{background:#151A1F;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0}
+#lvStageWrap .lv-pq-cell.passagere{box-shadow:inset 0 0 0 1px rgba(79,209,165,.25)}
+#lvStageWrap .lv-pq-cell.durable{box-shadow:inset 0 0 0 1px rgba(229,99,107,.25)}
+#lvStageWrap .lv-pq-chip{background:#1B2128;border-left:4px solid #8B93A0;border-radius:8px;padding:8px 12px;display:flex;flex-direction:column;gap:3px}
+#lvStageWrap .lv-pq-chip b{font-size:16px;line-height:1.25}
+#lvStageWrap .lv-pq-chip span{font-size:15px;font-weight:700}
+#lvStageWrap .lv-pq-chip em{font-size:13px;color:#C9CED6;font-style:normal;line-height:1.35}
+#lvStageWrap .lv-pq-none{color:#5C6470;font-size:28px;margin:auto}
+#lvStageWrap .lv-pq-side{width:360px;display:flex;flex-direction:column;gap:10px}
+#lvStageWrap .lv-pq-faux{position:relative;padding:14px 16px}
+#lvStageWrap .lv-pq-faux b{font-size:15px;display:block;padding-right:60px}
+#lvStageWrap .lv-pq-faux p{font-size:13.5px;color:#C9CED6;margin:6px 0 4px;line-height:1.4}
+#lvStageWrap .lv-pq-stamp{position:absolute;top:10px;right:12px;border:2px solid #E5636B;color:#E5636B;font-family:Anton,sans-serif;font-size:16px;padding:1px 8px;border-radius:6px;transform:rotate(-8deg)}
+/* Le fossé */
+#lvStageWrap .lv-fo{display:flex;gap:18px;flex:1;min-height:0}
+#lvStageWrap .lv-fo-main{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0}
+#lvStageWrap .lv-fo-bars{display:flex;flex-direction:column;gap:14px}
+#lvStageWrap .lv-fo-bars>div{display:grid;grid-template-columns:170px minmax(0,1fr) 140px;align-items:center;gap:12px}
+#lvStageWrap .lv-fo-bars span{font-size:16px;font-weight:600}
+#lvStageWrap .lv-fo-bars i{display:block;height:34px;background:#1B2128;border-radius:8px;overflow:hidden}
+#lvStageWrap .lv-fo-bars u{display:block;height:100%;border-radius:8px}
+#lvStageWrap .lv-fo-bars b{font-size:18px;text-align:right}
+#lvStageWrap .lv-fo-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:auto}
+#lvStageWrap .lv-fo-stats>div{background:#1B2128;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+#lvStageWrap .lv-fo-stats b{font-size:34px;font-weight:700}
+#lvStageWrap .lv-fo-stats span{font-size:13.5px;color:#C9CED6;line-height:1.4}
+#lvStageWrap .lv-fo-proofs{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+#lvStageWrap .lv-fo-proof p{font-size:15px;line-height:1.45;margin:6px 0}
+#lvStageWrap .lv-fo-side{width:400px;display:flex;flex-direction:column;gap:8px}
+#lvStageWrap .lv-fo-li{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #262E36;color:#6B7380}
+#lvStageWrap .lv-fo-li>span{width:22px;height:22px;flex:none;border-radius:50%;background:#262E36;display:flex;align-items:center;justify-content:center;font-size:13px;color:#0D1013;font-weight:700}
+#lvStageWrap .lv-fo-li b{font-size:15px;display:block}
+#lvStageWrap .lv-fo-li em{font-size:12.5px;font-style:normal;color:#C9CED6;line-height:1.35;display:block}
+#lvStageWrap .lv-fo-li.g{color:#E9EBEE}#lvStageWrap .lv-fo-li.g>span{background:#4FD1A5}
+#lvStageWrap .lv-fo-li.o{color:#E9EBEE}#lvStageWrap .lv-fo-li.o>span{background:#F2C43D}
+/* Ce qui peut la faire remonter : frise */
+#lvStageWrap .lv-ct{flex:1;display:flex;flex-direction:column;min-height:0}
+#lvStageWrap .lv-ct-row{display:grid;gap:14px;flex:1;min-height:0;align-items:end}
+#lvStageWrap .lv-ct-row:not(.top){align-items:start}
+#lvStageWrap .lv-ct-line{display:grid;gap:14px;position:relative;height:34px}
+#lvStageWrap .lv-ct-line:before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:linear-gradient(90deg,#262E36,#F2C43D);border-radius:2px}
+#lvStageWrap .lv-ct-line span{position:relative;display:flex;justify-content:center;align-items:center}
+#lvStageWrap .lv-ct-line i{width:18px;height:18px;border-radius:50%;background:#F2C43D;box-shadow:0 0 0 5px #0D1013}
+#lvStageWrap .lv-ct-card{padding:14px 16px;display:flex;flex-direction:column;gap:5px}
+#lvStageWrap .lv-ct-date{font-size:13px;font-weight:700;color:#F2C43D;text-transform:uppercase;letter-spacing:.5px}
+#lvStageWrap .lv-ct-card>b{font-size:17px;line-height:1.25}
+#lvStageWrap .lv-ct-card p{font-size:13.5px;color:#C9CED6;margin:0;line-height:1.4}
+#lvStageWrap .lv-ct-p{font-size:13px;color:#8B93A0}
+/* Le risque n°1 */
+#lvStageWrap .lv-rk{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+#lvStageWrap .lv-th{padding:22px 28px;display:flex;flex-direction:column;gap:12px}
+#lvStageWrap .lv-th-head{display:flex;align-items:center;gap:22px}
+#lvStageWrap .lv-th-head b{font-size:64px;font-weight:700;line-height:1}
+#lvStageWrap .lv-th-head span{font-size:18px;color:#C9CED6;max-width:760px;line-height:1.4}
+#lvStageWrap .lv-th-bar{position:relative;height:190px}
+#lvStageWrap .lv-th-grad{position:absolute;left:0;right:0;top:80px;height:30px;border-radius:15px}
+#lvStageWrap .lv-th-mk{position:absolute;top:118px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;white-space:nowrap}
+#lvStageWrap .lv-th-mk i{width:4px;height:44px;border-radius:2px;margin-top:-46px;margin-bottom:6px}
+#lvStageWrap .lv-th-mk b{font-size:20px}
+#lvStageWrap .lv-th-mk span{font-size:13px;color:#C9CED6}
+#lvStageWrap .lv-th-mk.up{top:0;flex-direction:column-reverse}
+#lvStageWrap .lv-th-mk.up i{margin:6px 0 0;height:44px}
+#lvStageWrap .lv-rk1{display:flex;gap:26px;align-items:center;padding:26px 30px;border-left:6px solid #E5636B}
+#lvStageWrap .lv-rk-n{font-family:Anton,sans-serif;font-size:120px;color:#E5636B;line-height:1}
+#lvStageWrap .lv-rk1 h2{font-size:30px;margin:0 0 6px}
+#lvStageWrap .lv-rk1 p{font-size:16px;color:#C9CED6;margin:4px 0}
+#lvStageWrap .lv-rk-x{font-size:22px!important;color:#E9EBEE!important;font-weight:700}
+#lvStageWrap .lv-rk-others{display:grid;gap:12px}
+#lvStageWrap .lv-rk-o{display:flex;gap:12px;padding:12px 14px}
+#lvStageWrap .lv-rk-o>span{width:30px;height:30px;flex:none;border-radius:50%;background:#262E36;display:flex;align-items:center;justify-content:center;font-weight:700;color:#E5636B}
+#lvStageWrap .lv-rk-o b{font-size:15px;display:block;line-height:1.25}
+#lvStageWrap .lv-rk-o p{font-size:13px;color:#C9CED6;margin:4px 0;line-height:1.35}
+#lvStageWrap .lv-rk-o em{font-size:12px;color:#8B93A0;font-style:normal}
+/* Comment tourne la machine (trésorerie bitcoin) */
+#lvStageWrap .lv-mc{flex:1;display:flex;gap:18px;min-height:0}
+#lvStageWrap .lv-mc-main{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;padding:14px}
+#lvStageWrap .lv-mc-svg{max-height:100%}
+#lvStageWrap .lv-mc-side{width:380px;display:flex;flex-direction:column;gap:12px}
+#lvStageWrap .lv-mc-side p{font-size:14px;color:#C9CED6;margin:4px 0 0;line-height:1.45}
+#lvStageWrap .lv-mc-v{font-size:40px;font-weight:700;line-height:1.1;margin-top:4px}
+#lvStageWrap .lv-mc-warn{border-left:4px solid #E5636B}
+/* Qui la dirige : capital / votes */
+#lvStageWrap .lv-mv{flex:1;display:flex;gap:18px;min-height:0}
+#lvStageWrap .lv-mv-hero{margin:0;width:470px;flex:none;border-radius:14px;background:#151A1F center top/cover no-repeat;position:relative;overflow:hidden}
+#lvStageWrap .lv-mv-hero figcaption{position:absolute;left:0;right:0;bottom:0;padding:70px 22px 18px;background:linear-gradient(transparent,rgba(13,16,19,.95) 45%);display:flex;flex-direction:column;gap:4px}
+#lvStageWrap .lv-mv-hero b{font-size:28px}
+#lvStageWrap .lv-mv-hero span{font-size:14px;color:#C9CED6;line-height:1.4}
+#lvStageWrap .lv-mv-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px}
+#lvStageWrap .lv-mv-votes{padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+#lvStageWrap .lv-mv-votes p{font-size:15px;color:#C9CED6;margin:0;line-height:1.45}
+#lvStageWrap .lv-mv-bar span{font-size:16px}
+#lvStageWrap .lv-mv-bar b{font-size:30px}
+#lvStageWrap .lv-mv-bar i{display:block;height:26px;background:#1B2128;border-radius:8px;overflow:hidden;margin-top:6px}
+#lvStageWrap .lv-mv-bar u{display:block;height:100%;border-radius:8px}
+#lvStageWrap .lv-mv-team{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0}
+#lvStageWrap .lv-mv-team>div{padding:12px 14px;display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-content:start;overflow:hidden}
+#lvStageWrap .lv-mv-team i{grid-row:span 3;width:44px;height:44px;border-radius:50%;background:#262E36;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:700;color:#F2C43D}
+#lvStageWrap .lv-mv-team b{font-size:15px}
+#lvStageWrap .lv-mv-team span{font-size:12.5px;color:#8B93A0}
+#lvStageWrap .lv-mv-team p{font-size:13px;color:#C9CED6;margin:4px 0 0;line-height:1.35}
+/* Ce qu'elle vend : l'ordre de paiement à côté des cartes */
+#lvStageWrap .lv-pf-wrap{display:flex;gap:16px;flex:1;min-height:0}
+#lvStageWrap .lv-pf-wrap .lv-prod{flex:1;min-width:0}
+#lvStageWrap .lv-pf{width:330px;flex:none;display:flex;flex-direction:column;gap:10px}
+#lvStageWrap .lv-pf-stack{flex:1;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;min-height:0}
+#lvStageWrap .lv-pf-stack>div{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;font-size:13.5px;min-height:24px}
+#lvStageWrap .lv-pf p{font-size:13px;color:#C9CED6;margin:0;line-height:1.4}
+/* Combien elle vaut (trésorerie bitcoin) : graphique + cartes */
+#lvStageWrap .lv-vside{width:330px;display:flex;flex-direction:column;gap:10px}
+#lvStageWrap .lv-vc{background:#151A1F;border-radius:12px;border-left:4px solid #262E36;padding:12px 16px;display:flex;flex-direction:column;gap:3px}
+#lvStageWrap .lv-vc b{font-size:28px;font-weight:700}
+#lvStageWrap .lv-vc.now b{font-size:36px}
+#lvStageWrap .lv-vc-k{font-size:12.5px;font-weight:700;letter-spacing:.6px;color:#8B93A0}
+#lvStageWrap .lv-vc-p{font-size:15px;font-weight:700}
+#lvStageWrap .lv-vc-s{font-size:12.5px;color:#8B93A0;line-height:1.4}
+#lvStageWrap .lv-fo-bars{flex:1;justify-content:space-evenly}
+#lvStageWrap .lv-fo-bars i{height:52px}
+#lvStageWrap .lv-fo-bars span{font-size:20px}
+#lvStageWrap .lv-fo-bars b{font-size:22px}
+#lvStageWrap .lv-fo-bars>div{grid-template-columns:190px minmax(0,1fr) 170px}
+#lvStageWrap .lv-ct-card{padding:18px 20px;gap:7px}
+#lvStageWrap .lv-ct-card>b{font-size:21px}
+#lvStageWrap .lv-ct-card p{font-size:15.5px}
+#lvStageWrap .lv-ct-date{font-size:15px}
+#lvStageWrap .lv-ct-p{font-size:14px}
+
+/* ===== Valorisation › ₿ Bitcoin : tableau de valorisation d'une trésorerie bitcoin (MSTR, js/tableau-de-bord.js, 2026-12-05) ===== */
+#pageValorisation:not(.vv-btc-mode) #valoBtcRoot{display:none}
+#pageValorisation.vv-btc-mode > *:not(.vv-head):not(#valoBtcRoot){display:none!important}
+#valoBtcRoot{display:flex;flex-direction:column;gap:16px;margin-top:14px}
+#valoBtcRoot .tdb-card{background:var(--card-bg);border:var(--card-border);border-radius:16px;padding:18px 20px}
+#valoBtcRoot .tdb-card h3{margin:0 0 12px;font-size:16px;font-weight:700}
+#valoBtcRoot .tdb-note{font-size:13px;color:var(--text-dim);line-height:1.5;margin:10px 0 0}
+#valoBtcRoot .tdb-eq{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+#valoBtcRoot .tdb-eq-b{flex:1 1 130px;background:var(--panel);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;border-top:3px solid var(--hair)}
+#valoBtcRoot .tdb-eq-b span{font-size:12px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+#valoBtcRoot .tdb-eq-b b{font-size:21px}
+#valoBtcRoot .tdb-eq-b em{font-size:11.5px;color:var(--text-faint);font-style:normal;line-height:1.35}
+#valoBtcRoot .tdb-eq-b.gold{border-top-color:var(--gold)}#valoBtcRoot .tdb-eq-b.gold b{color:var(--gold-2)}
+#valoBtcRoot .tdb-eq-b.blue{border-top-color:var(--blue)}
+#valoBtcRoot .tdb-eq-b.red{border-top-color:var(--red)}#valoBtcRoot .tdb-eq-b.red b{color:var(--red)}
+#valoBtcRoot .tdb-eq-b.tot{border-top-color:var(--green);background:rgba(79,209,165,.08)}#valoBtcRoot .tdb-eq-b.tot b{color:var(--green);font-size:26px}
+#valoBtcRoot .tdb-eq-op{display:flex;align-items:center;font-size:24px;font-weight:700;color:var(--text-faint)}
+#valoBtcRoot .tdb-mx3-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#valoBtcRoot .tdb-mx3{background:var(--panel);border-radius:12px;padding:14px 16px}
+#valoBtcRoot .tdb-mx3.main{box-shadow:inset 0 0 0 2px var(--gold)}
+#valoBtcRoot .tdb-mx3 .k{font-size:13px;font-weight:700;color:var(--text-dim);text-transform:uppercase;letter-spacing:.5px}
+#valoBtcRoot .tdb-mx3.main .k{color:var(--gold-2)}
+#valoBtcRoot .tdb-mx3 .v{font-size:34px;font-weight:700;margin:4px 0}
+#valoBtcRoot .tdb-mx3 .f{font-size:12px;color:var(--text-faint)}
+#valoBtcRoot .tdb-mx3 p{font-size:13px;color:var(--text-dim);line-height:1.45;margin:8px 0 0}
+#valoBtcRoot .tdb-ind{margin:0}
+#valoBtcRoot .tdb-sc2-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#valoBtcRoot .tdb-sc2{background:var(--panel);border-radius:12px;border-top:4px solid;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+#valoBtcRoot .tdb-sc2 h4{margin:0;font-family:var(--font-display);font-size:20px}
+#valoBtcRoot .tdb-sc2-in{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--text-dim)}
+#valoBtcRoot .tdb-sc2-in input{width:96px;background:var(--bg);border:1px solid var(--hair);color:var(--text);border-radius:8px;padding:4px 8px;font:inherit;font-weight:700;margin:0 4px}
+#valoBtcRoot .tdb-sc2-l{display:flex;justify-content:space-between;font-size:14px;color:var(--text-dim)}
+#valoBtcRoot .tdb-sc2-l b{color:var(--text)}
+#valoBtcRoot .tdb-sc2-p{font-size:38px;font-weight:700;line-height:1.1}
+#valoBtcRoot .tdb-sc2-v{font-size:15px;font-weight:700}
+#valoBtcRoot .tdb-ch-head{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+#valoBtcRoot .tdb-ch-head h3{margin:0}
+.tdb-grow{flex:1}
+#valoBtcRoot .tdb-seg{background:var(--panel);border:1px solid var(--hair);color:var(--text-dim);border-radius:8px;padding:4px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+#valoBtcRoot .tdb-seg.on{background:var(--gold);color:#0D1013;border-color:var(--gold);font-weight:700}
+#valoBtcRoot .tdb-zbtn{width:auto;padding:0 10px}
+#valoBtcRoot .tdb-chart-box{position:relative;height:340px}
+#valoBtcRoot .tdb-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#valoBtcRoot .tdb-stat{display:inline-block;margin:0 14px 6px 0;color:var(--text-dim)}
+#valoBtcRoot .tdb-stat b{color:var(--text);font-size:15px}
+#valoBtcRoot .tdb-sn{display:flex;flex-direction:column;gap:8px}
+#valoBtcRoot .tdb-sn-r{display:grid;grid-template-columns:200px minmax(0,1fr) 90px 300px;align-items:center;gap:12px}
+#valoBtcRoot .tdb-sn-r .l{font-size:14px;font-weight:600}
+#valoBtcRoot .tdb-sn-r i{display:block;height:18px;background:var(--panel);border-radius:6px;overflow:hidden}
+#valoBtcRoot .tdb-sn-r u{display:block;height:100%;border-radius:6px}
+#valoBtcRoot .tdb-sn-r b{font-size:15px;text-align:right}
+#valoBtcRoot .tdb-sn-r .t{font-size:12.5px;color:var(--text-dim)}
+.tdb-zoom{position:fixed;inset:0;z-index:1200;background:rgba(5,7,9,.72);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center}
+.tdb-zoom.on{display:flex}
+.tdb-zoom-p{width:min(1500px,96vw);height:92vh;background:var(--card-bg);border-radius:16px;padding:18px 22px;display:flex;flex-direction:column}
+.tdb-zoom-p .tdb-ch-head{display:flex;align-items:center;margin-bottom:10px}
+.tdb-zoom-p h3{margin:0;font-size:18px}
+.tdb-zoom-p .zoom-btn{width:auto;padding:0 12px}
+.tdb-zoom-c{position:relative;flex:1;min-height:0}
+@media (max-width:1100px){#valoBtcRoot .tdb-mx3-g,#valoBtcRoot .tdb-sc2-g,#valoBtcRoot .tdb-grid2{grid-template-columns:1fr}#valoBtcRoot .tdb-sn-r{grid-template-columns:150px minmax(0,1fr) 80px}#valoBtcRoot .tdb-sn-r .t{grid-column:1/-1}}
+#valoBtcRoot .tdb-card:has(#tdbBuyCanvas) .tdb-chart-box,#valoBtcRoot .tdb-card:has(#tdbPxCanvas) .tdb-chart-box{height:440px}
+
+/* ===== Studio : 🎞 Parcours vidéo (révéler les entreprises d'une miniature une par une) ===== */
+.pc-layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:1000px){.pc-layout{grid-template-columns:1fr}}
+.pc-side{background:var(--card-bg);border:var(--card-border);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.pc-side h3{margin:0;font:700 16px var(--font-display)}
+.pc-list{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow:auto}
+.pc-pick{display:grid;grid-template-columns:96px 1fr;grid-template-rows:auto auto;column-gap:10px;text-align:left;background:var(--panel);border:1px solid var(--hair);border-radius:10px;padding:6px;cursor:pointer;color:var(--text)}
+.pc-pick img{grid-row:1/3;width:96px;height:54px;object-fit:cover;border-radius:6px;background:#000}
+.pc-pick b{font:600 13px var(--font-body);align-self:end}.pc-pick span{font-size:12px;color:var(--text-dim)}
+.pc-pick.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
+.pc-chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text-dim)}
+.pc-main{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pc-bar{display:flex;gap:8px;flex-wrap:wrap}
+.pc-bar button{border:1px solid var(--hair);background:var(--panel);color:var(--text);border-radius:10px;padding:8px 14px;font:600 14px var(--font-body);cursor:pointer}
+.pc-wrap{position:relative;overflow:hidden;background:#000;border-radius:14px;cursor:pointer;outline:none}
+.pc-wrap:fullscreen{border-radius:0}
+.pc-stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:#0B0D10;overflow:hidden;font-family:Anton,Impact,sans-serif;color:#fff}
+.pc-glow{position:absolute;inset:0;background:radial-gradient(900px 500px at 50% 46%,rgba(238,255,65,.10),transparent 70%),radial-gradient(700px 400px at 85% 0%,rgba(217,164,65,.18),transparent 70%)}
+.pc-top{position:absolute;left:70px;right:70px;top:56px;display:flex;justify-content:space-between;align-items:center}
+.pc-title span{display:inline-block;background:#EEFF41;color:#000;font-size:84px;line-height:1.08;padding:4px 26px 0;border-radius:14px;border:4px solid #000;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:1150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc-count{font-size:64px;color:#8B93A0;letter-spacing:1px}.pc-count b{color:#EEFF41;font-weight:400;font-size:96px}
+.pc-track{position:absolute;top:calc(470px - 6px);height:12px;border-radius:6px;background:rgba(255,255,255,.12)}
+.pc-track i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#D9A441,#EEFF41);box-shadow:0 0 18px rgba(238,255,65,.6);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.pc-row{position:absolute;top:calc(470px - var(--sz) / 2);display:flex;align-items:flex-start}
+.pc-card{position:relative;border:0;background:transparent;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:22px;font-family:inherit;color:#fff;transition:transform .5s cubic-bezier(.2,1.4,.4,1)}
+.pc-tile{position:relative;width:100%;display:block;background:#fff;border-radius:calc(var(--sz) * .2);padding:calc(var(--sz) * .06);box-sizing:border-box;box-shadow:0 16px 40px rgba(0,0,0,.6);transition:box-shadow .4s}
+.pc-in{display:block;width:100%;height:100%;border-radius:calc(var(--sz) * .15);overflow:hidden;position:relative;background:#20252C}
+.pc-in img{width:100%;height:100%;display:block;transition:filter .7s,transform .7s}
+.pc-in em{display:flex;align-items:center;justify-content:center;height:100%;font-style:normal;color:#EEFF41;font-size:calc(var(--sz) * .5)}
+.pc-card.off .pc-in img{filter:blur(16px) saturate(1.3) brightness(.7);transform:scale(1.25)}
+.pc-q{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--sz) * .58);color:#fff;-webkit-text-stroke:calc(var(--sz) * .035) #000;paint-order:stroke fill}
+.pc-num{position:absolute;z-index:2;left:calc(var(--sz) * -.08);top:calc(var(--sz) * -.08);width:calc(var(--sz) * .26);height:calc(var(--sz) * .26);border-radius:50%;background:#1C2026;border:3px solid #000;color:#8B93A0;display:flex;align-items:center;justify-content:center;font-size:calc(var(--sz) * .15)}
+.pc-card.on .pc-num{background:#EEFF41;color:#000}
+.pc-name{font-size:calc(min(var(--sz) * .12, 32px));line-height:1.1;text-align:center;width:calc(var(--sz) + 20px);min-height:1.1em;color:#fff;letter-spacing:.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.pc-card.off .pc-name{color:#5C6470;-webkit-text-stroke:0}
+.pc-card.cur{transform:scale(1.13)}
+.pc-card.cur .pc-tile{box-shadow:0 0 0 6px #EEFF41,0 0 50px rgba(238,255,65,.55),0 18px 44px rgba(0,0,0,.6);animation:pcPop .6s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pcPop{0%{transform:scale(.82)}100%{transform:scale(1)}}
+.pc-spot{position:absolute;left:70px;right:70px;bottom:58px;display:flex;align-items:baseline;gap:26px;justify-content:center}
+.pc-lab{font-size:50px;color:#EEFF41}.pc-big{font-size:96px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:1150px;animation:pcIn .5s ease-out}
+.pc-wait{color:#8B93A0}
+@keyframes pcIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.pc-wolf{position:absolute;right:40px;bottom:36px;width:92px;opacity:.85}
+.pc-layout.pc-noside{grid-template-columns:minmax(0,1fr)}.pc-noside .pc-side{display:none}
+.sd-chip input.sd-cname{background:transparent;border:0;border-bottom:1px dashed var(--hair);color:var(--text);font:600 13px var(--font-body);padding:0 2px;min-width:0}
+.sd-chip input.sd-cname:focus{outline:none;border-bottom-color:var(--gold)}
+
 /* Mes portefeuilles : montant repris d'une opération modifiée qui ne suit plus la quantité */
 .mp-stale-amt{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(229,99,107,.12);border:1px solid rgba(229,99,107,.4);font-size:12.5px;line-height:1.45;color:var(--text)}
 .mp-stale-amt .refresh-btn{display:block;margin-top:8px}
+
+/* Mes portefeuilles : « D'où vient ma plus-value » (bilan ligne par ligne, 2026-12-16) */
+.mp-bl-card{grid-column:1/-1;}
+.mp-bl-sum{display:flex;flex-wrap:wrap;gap:18px;margin:4px 0 10px;font-size:13px;color:var(--text-dim);}
+.mp-bl-sum b{margin-left:6px;font-size:15px;} .mp-bl-sum b.pos{color:var(--green);} .mp-bl-sum b.neg{color:var(--red);}
+.mp-bl{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:28px;}
+.mp-bl-row{display:grid;grid-template-columns:22px minmax(0,1fr) 90px auto;gap:10px;align-items:center;padding:7px 2px;border-bottom:1px solid rgba(255,255,255,0.04);}
+.mp-bl-name b{display:block;font-size:13px;} .mp-bl-name small{font-size:11px;color:var(--text-faint);}
+.mp-bl-bar{height:6px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden;}
+.mp-bl-bar i{display:block;height:100%;border-radius:3px;} .mp-bl-bar i.pos{background:var(--green);} .mp-bl-bar i.neg{background:var(--red);}
+.mp-locked .mp-bl-sum b,.mp-locked .mp-bl .mp-trade-res small,.mp-locked .mp-bl .mp-trade-res b{filter:blur(6px);}
