@@ -917,6 +917,12 @@ const SHORT = (() => {
         { k: 'graph', t: 'Le graphique', d: 'La courbe se dessine', dur: 3.2, say: d => `Plus haut à ${money(d.max, d.ccy)}, aujourd'hui ${money(d.last, d.ccy)}.` },
         { k: 'raisons', t: 'Pourquoi ?', d: 'Tes raisons, une par une', dur: 3, say: (d, p) => lines(p.raisons).join(' · ') },
         { k: 'question', t: 'La question', d: 'Opportunité ou piège ?', dur: 2.4, say: (d, p) => p.verdict }, FIN] },
+    // Le miroir de « Action qui chute » : hausse depuis le plus BAS de la période (même chargement, mêmes étapes, en vert).
+    monte: { name: '📈 Action qui monte', desc: 'Hausse depuis le plus bas, pourquoi, trop tard ?', manual: true, p: { co: { sym: 'EURONEXT:SAF', name: 'Safran', logoid: 'safran' }, yrs: '2', raisons: 'Résultats au-dessus des attentes\nCarnet de commandes record\nLe marché revient sur le secteur', question: 'Trop tard pour acheter ?', verdict: 'Je la garde à l’œil', sticker: 'fier', sticker2: 'reflexion', fin: '' },
+      scenes: [{ k: 'hook', t: 'Le choc', d: 'Chiffre géant + loup', dur: 2.4, say: d => `${d.name} a pris ${fr(Math.abs(d.drop), 0)} % depuis son plus bas.` },
+        { k: 'graph', t: 'Le graphique', d: 'La courbe se dessine', dur: 3.2, say: d => `Plus bas à ${money(d.max, d.ccy)}, aujourd'hui ${money(d.last, d.ccy)}.` },
+        { k: 'raisons', t: 'Pourquoi ?', d: 'Tes raisons, une par une', dur: 3, say: (d, p) => lines(p.raisons).join(' · ') },
+        { k: 'question', t: 'La question', d: 'Trop tard ?', dur: 2.4, say: (d, p) => p.verdict }, FIN] },
     // Pub d'une fiche thèse (skill wolf-fiche-these, store « fiches ») : tout vient de la fiche choisie + TradingView, rien de propre à une entreprise n'est écrit en dur.
     fiche: { name: '📄 Fiche thèse', desc: 'Chute en bourse, rapports épluchés, ta fiche gratuite en lien', manual: true,
       p: { id: '', yrs: '2', cap: '', rapports: "J'ai épluché ses rapports annuels", fcf: "J'ai calculé le free cash flow", question: 'Vraie opportunité ?', badge: 'Ma fiche analyse · 2 pages', gratuit: 'Gratuite', bonus: '+ ma newsletter privée', lien: 'Lien juste en dessous', com: '', url: 'https://masterclass.wolfacademy.fr/fiche-analyse' },
@@ -1064,11 +1070,13 @@ const SHORT = (() => {
       return { fiche: fi, co, name: fi.entreprise, S, im, max, last, drop: (last / max - 1) * 100, yrs: Math.min(yrs, availY(co)), ccy, cap: sn && isNum(sn.market_cap_basic) ? sn.market_cap_basic : null, capCcy: (sn && sn.currency) || ccy, pages };
     },
     async explique(p){ if (p.co){ await ensureLogo(p.co); if (p.co.logoid) await img(tvLogo(p.co.logoid)); } return { ok: true }; },
-    async chute(p){
+    async monte(p){ return LOAD.chute(p, true); },
+    async chute(p, upMode){
       const co = p.co; if (!co || !co.sym) throw new Error('choisis une action (recherche TradingView)');
       await ensureLogo(co); await history(co.sym); if (co.logoid) await img(tvLogo(co.logoid));
       const yrs = p.yrs === 'max' ? 99 : +p.yrs || 2, S = hs(co, yrs); if (S.length < 3) throw new Error('cours indisponibles pour ' + co.sym);
-      let im = 0; S.forEach((v, i) => { if (v > S[im]) im = i; }); const max = S[im], last = S[S.length - 1];
+      let im = 0; S.forEach((v, i) => { if (upMode ? v < S[im] : v > S[im]) im = i; });   // en mode hausse, im / max = le plus BAS
+      const max = S[im], last = S[S.length - 1];
       let ccy = 'EUR'; try { const r = await fetch('/api/tv/history?symbols=' + encodeURIComponent(co.sym) + '&from=2000-01-01&adj=1'); const j = await r.json(); ccy = (j.data && j.data[co.sym] && j.data[co.sym].ccy) || 'EUR'; } catch(e){}
       return { co, name: co.name || co.sym, S, im, max, last, drop: (last / max - 1) * 100, weeksAgo: S.length - 1 - im, yrs: Math.min(yrs, availY(co)), ccy };
     },
@@ -1203,7 +1211,7 @@ const SHORT = (() => {
     const r = im.width / im.height, w = r >= 1 ? size : size * r, h = r >= 1 ? size / r : size;
     sx.save(); sx.translate(cx, cy + dy); sx.rotate(rot); sx.scale(b, b); sx.drawImage(im, -w / 2, -h / 2, w, h); sx.restore(); }
   const col = v => v >= 0 ? C.green : C.red;
-  function region(){ if (LAY === 'bulle' && getCfg().fmt === 'annonce') return { x: 0, y: 415, w: 1080, h: 1145, k: 1 }; if (LAY === 'split') return { x: 0, y: 720, w: 1080, h: 860, k: 0.78 }; if (LAY === 'bulle') return { x: 0, y: 110, w: 1080, h: 1170, k: 1 }; return { x: 0, y: 150, w: 1080, h: 1330, k: 1.05 }; }
+  function region(){ if (LAY === 'bulle' && getCfg().fmt === 'annonce') return { x: 0, y: 415, w: 1080, h: 1145, k: 1 }; if (LAY === 'split') return { x: 0, y: 748, w: 1080, h: 850, k: 0.76, cy: 712 /* cy : début de la zone visible, les titres du haut n'y sont plus coupés */ }; if (LAY === 'bulle') return { x: 0, y: 110, w: 1080, h: 1170, k: 1 }; return { x: 0, y: 150, w: 1080, h: 1330, k: 1.05 }; }
   // bulle de la webcam : à droite par défaut (en bas à gauche, YouTube écrit le titre et la chaîne par-dessus) ;
   // jamais sous les boutons YouTube (x > 930). Short « Nouvelle vidéo » : ta tête en haut, au centre.
   function bubble(){ const c = getCfg(); if (c.fmt === 'annonce') return { x: 400, y: 115, d: 280 };
@@ -1296,23 +1304,23 @@ const SHORT = (() => {
         const h = title(pp.titre, cx, y, 120 * k, 3); sx.save(); sx.globalAlpha *= ease(segp(p, 0.25, 0.5)); if (pp.sous) hl2(pp.sous, cx, y + h + 30 * k, 64 * k); sx.restore(); stk(pp.sticker, cx, Yf(0.76), 380 * k, segp(p, 0.35, 1)); }
       else { const i = +s.k.slice(1) - 1; T2(up(pp.titre).slice(0, 60), cx, Yf(0.07), fit2(up(pp.titre).slice(0, 60), 64 * k, 960), C.ink);
         cards(pts.slice(0, i + 1), Yf(0.12), Rg.h * 0.78, p, Rg, { cur: i, dimOld: true, reveal: j => j < i ? 1 : ease(segp(p, 0, 0.5)) }); } }
-    if (f === 'chute'){
-      const co = d.co, dropTxt = sgn(d.drop * (s.k === 'hook' ? ease(segp(p, 0.15, 0.7)) : 1), 0);
+    if (f === 'chute' || f === 'monte'){
+      const UP = f === 'monte', CC = UP ? C.green : C.red, co = d.co, dropTxt = sgn(d.drop * (s.k === 'hook' ? ease(segp(p, 0.15, 0.7)) : 1), 0);
       if (s.k === 'hook'){ const b = back(segp(p, 0, 0.3)); sx.save(); sx.translate(cx, Yf(0.1)); sx.scale(b, b); logo2(co, 0, 0, 78 * k, true); sx.restore();
-        T2(up(d.name), cx, Yf(0.27), fit2(up(d.name), 84 * k, 960), C.ink); T2(dropTxt, cx, Yf(0.5), fit2(dropTxt, 300 * k, 980), C.red);
-        sx.save(); sx.globalAlpha *= ease(segp(p, 0.55, 0.75)); hl2('depuis son plus haut', cx, Yf(0.56), 58 * k); sx.restore(); stk(pp.sticker, cx, Yf(0.8), 360 * k, segp(p, 0.4, 1)); }
-      if (s.k === 'graph'){ logo2(co, 130, Yf(0.07), 54 * k); T2(up(d.name), 205, Yf(0.07) + 22 * k, fit2(up(d.name), 64 * k, 560), C.ink, 'left'); T2(sgn(d.drop, 0), 1000, Yf(0.07) + 24 * k, 72 * k, C.red, 'right');
+        T2(up(d.name), cx, Yf(0.25), fit2(up(d.name), 84 * k, 960), C.ink); T2(dropTxt, cx, Yf(0.5), fit2(dropTxt, 260 * k, 980), CC);
+        sx.save(); sx.globalAlpha *= ease(segp(p, 0.55, 0.75)); hl2(UP ? 'depuis son plus bas' : 'depuis son plus haut', cx, Yf(0.56), 58 * k); sx.restore(); stk(pp.sticker, cx, Yf(0.8), 360 * k, segp(p, 0.4, 1)); }
+      if (s.k === 'graph'){ logo2(co, 130, Yf(0.07), 54 * k); T2(up(d.name), 205, Yf(0.07) + 22 * k, fit2(up(d.name), 64 * k, 560), C.ink, 'left'); T2(sgn(d.drop, 0), 1000, Yf(0.07) + 24 * k, 72 * k, CC, 'right');
         const S = d.S, n = S.length, X0 = 70, W = 940, top = Yf(0.2), bot = Yf(0.8), mn = Math.min(...S) * 0.96, mx = Math.max(...S) * 1.03, px = i => X0 + W * i / (n - 1), py = v => bot - (bot - top) * (v - mn) / (mx - mn);
         const a = ease(segp(p, 0, 0.75)), m = Math.max(1, Math.floor(a * (n - 1)));
         sx.fillStyle = C.card; R2(40, top - 40, 1000, bot - top + 80, 26); sx.fill();
         sx.strokeStyle = C.ink; sx.lineWidth = 7; sx.lineJoin = 'round'; sx.beginPath(); for (let i = 0; i <= Math.min(m, d.im); i++) i ? sx.lineTo(px(i), py(S[i])) : sx.moveTo(px(i), py(S[i])); sx.stroke();
-        if (m > d.im){ sx.strokeStyle = C.red; sx.lineWidth = 10; sx.beginPath(); for (let i = d.im; i <= m; i++) i === d.im ? sx.moveTo(px(i), py(S[i])) : sx.lineTo(px(i), py(S[i])); sx.stroke(); }
-        if (m >= d.im){ sx.setLineDash([14, 12]); sx.lineWidth = 4; sx.strokeStyle = C.red; sx.beginPath(); sx.moveTo(px(d.im), py(d.max)); sx.lineTo(px(n - 1), py(d.max)); sx.stroke(); sx.setLineDash([]);
-          sx.fillStyle = C.ink; sx.beginPath(); sx.arc(px(d.im), py(d.max), 13, 0, 7); sx.fill(); T2('PLUS HAUT ' + money(d.max, d.ccy), Math.min(px(d.im), 760), py(d.max) - 26, 38 * k, C.ink, 'center', BF, 800); }
-        if (a > 0.98){ sx.fillStyle = C.red; sx.beginPath(); sx.arc(px(n - 1), py(d.last), 15, 0, 7); sx.fill(); T2(money(d.last, d.ccy), px(n - 1) - 20, py(d.last) + 62, 46 * k, C.red, 'right', BF, 800); }
+        if (m > d.im){ sx.strokeStyle = CC; sx.lineWidth = 10; sx.beginPath(); for (let i = d.im; i <= m; i++) i === d.im ? sx.moveTo(px(i), py(S[i])) : sx.lineTo(px(i), py(S[i])); sx.stroke(); }
+        if (m >= d.im){ sx.setLineDash([14, 12]); sx.lineWidth = 4; sx.strokeStyle = CC; sx.beginPath(); sx.moveTo(px(d.im), py(d.max)); sx.lineTo(px(n - 1), py(d.max)); sx.stroke(); sx.setLineDash([]);
+          sx.fillStyle = C.ink; sx.beginPath(); sx.arc(px(d.im), py(d.max), 13, 0, 7); sx.fill(); T2((UP ? 'PLUS BAS ' : 'PLUS HAUT ') + money(d.max, d.ccy), Math.min(Math.max(px(d.im), 300), 760), py(d.max) + (UP ? 62 : -26), 38 * k, C.ink, 'center', BF, 800); }
+        if (a > 0.98){ sx.fillStyle = CC; sx.beginPath(); sx.arc(px(n - 1), py(d.last), 15, 0, 7); sx.fill(); T2(money(d.last, d.ccy), px(n - 1) - 20, py(d.last) + (UP ? -34 : 62), 46 * k, CC, 'right', BF, 800); }
         T2((d.yrs >= 1 ? 'sur ' + Math.round(d.yrs) + ' an' + (Math.round(d.yrs) > 1 ? 's' : '') : 'sur 1 an') + ' · cours TradingView', cx, Yf(0.88), 32 * k, C.dim, 'center', BF, 700); }
-      if (s.k === 'raisons'){ T2('POURQUOI', cx, Yf(0.09), 120 * k, C.ink); hl2('CA CHUTE ?', cx, Yf(0.19), 70 * k); cards(lines(pp.raisons), Yf(0.27), Rg.h * 0.66, p, Rg); }
-      if (s.k === 'question'){ logo2(co, cx, Yf(0.1), 70 * k, true); title(pp.question, cx, Yf(0.25), 120 * k, 2); stk(pp.sticker2, cx, Yf(0.56), 360 * k, segp(p, 0.15, 1));
+      if (s.k === 'raisons'){ T2('POURQUOI', cx, Yf(0.09), 120 * k, C.ink); hl2(UP ? 'CA MONTE ?' : 'CA CHUTE ?', cx, Yf(0.19), 70 * k); cards(lines(pp.raisons), Yf(0.27), Rg.h * 0.66, p, Rg); }
+      if (s.k === 'question'){ logo2(co, cx, Yf(0.065), 58 * k, true); title(pp.question, cx, Yf(0.27), 120 * k, 2); stk(pp.sticker2, cx, Yf(0.56), 360 * k, segp(p, 0.15, 1));
         sx.save(); sx.globalAlpha *= ease(segp(p, 0.45, 0.7)); if (pp.verdict) hl2(pp.verdict, cx, Yf(0.83), 60 * k); sx.restore(); } }
     if (f === 'valo'){
       const it = d.item;
@@ -1340,8 +1348,8 @@ const SHORT = (() => {
         T2('cours sur ' + d.gy + ' an' + (d.gy > 1 ? 's' : '') + ' · TradingView · scénarios de ma simulation', cx, bot + 70 * k, 26 * k, C.dim, 'center', BF, 700);
       }
       if (s.k === 'intro'){ const b = back(segp(p, 0, 0.3)); sx.save(); sx.translate(cx, Yf(0.17)); sx.scale(b, b); logo2(it, 0, 0, 120 * k, true); sx.restore();
-        T2(up(d.nom), cx, Yf(0.36), fit2(up(d.nom), 96 * k, 960), C.ink); T2('COURS ACTUEL', cx, Yf(0.46), 44 * k, C.dim, 'center', BF, 800);
-        const v = d.cours * ease(segp(p, 0.2, 0.6)), t0 = money(v, d.ccy); T2(t0, cx, Yf(0.6), fit2(t0, 200 * k, 960), C.ink);
+        T2(up(d.nom), cx, Yf(0.36), fit2(up(d.nom), 96 * k, 960), C.ink); T2('COURS ACTUEL', cx, Yf(0.44), 44 * k, C.dim, 'center', BF, 800);
+        const v = d.cours * ease(segp(p, 0.2, 0.6)), t0 = money(v, d.ccy); T2(t0, cx, Yf(0.63), fit2(t0, 190 * k, 960), C.ink);
         sx.save(); sx.globalAlpha *= ease(segp(p, 0.6, 0.85)); hl2('Quel prix juste ?', cx, Yf(0.74), 76 * k); sx.restore(); if (pp.sticker) stk(pp.sticker, 860, Yf(0.88), 220 * k, segp(p, 0.6, 1)); }
       else if (s.k === 'pess' || s.k === 'real' || s.k === 'opt' || s.k === 'verdict'){
         const order = ['pess', 'real', 'opt'], shown = s.k === 'verdict' ? order : order.slice(0, order.indexOf(s.k) + 1), lab = { pess: 'PESSIMISTE', real: 'REALISTE', opt: 'OPTIMISTE' }, cc = { pess: C.red, real: C.line3, opt: C.green };
@@ -1522,15 +1530,16 @@ const SHORT = (() => {
         const a = k0 === 'course' ? ease(segp(p, 0, 0.8)) : 1, m = Math.max(1, Math.floor(a * (n - 1)));
         [[d.Bs, cB], [d.As, cA]].forEach(([S0, c0]) => { sx.strokeStyle = c0; sx.lineWidth = 9; sx.lineJoin = 'round'; sx.beginPath(); for (let i = 0; i <= m; i++) i ? sx.lineTo(px(i), py(S0[i])) : sx.moveTo(px(i), py(S0[i])); sx.stroke(); });
         let ya = py(d.As[m]), yb = py(d.Bs[m]); if (Math.abs(ya - yb) < 110){ if (ya < yb) yb = ya + 110; else ya = yb + 110; }
+        { const lo2 = box.y + 10, hi2 = box.y + box.h - 10, sh = Math.max(0, Math.max(ya, yb) - hi2); ya = Math.max(lo2, ya - sh); yb = Math.max(lo2, yb - sh); }   // jamais sur les dates sous le graphique
         [[d.a, ya, d.As[m], cA], [d.b, yb, d.Bs[m], cB]].forEach(([it, yy, v, c0]) => { logo2(it, px(m) + 52, yy, 42, false); sx.save(); chipD(sgn(v - 100, 0), px(m) + 100, yy, 30, c0, '#fff'); sx.restore(); });
-        if (k0 === 'gagnant'){ const wA = d.ma >= d.mb, W = wA ? d.a : d.b, b = back(segp(p, 0, 0.4)), yW = box.y + box.h + 210 * k; sx.save(); sx.translate(300, yW); sx.scale(b, b); logo2(W, 0, 0, 90 * k, true); sx.restore(); stk('couronne', 300, yW - 120 * k, 130 * k, segp(p, 0.2, 1), 'float');
+        if (k0 === 'gagnant'){ const wA = d.ma >= d.mb, W = wA ? d.a : d.b, b = back(segp(p, 0, 0.4)), yW = box.y + box.h + 210 * k; sx.save(); sx.translate(300, yW); sx.scale(b, b); logo2(W, 0, 0, 90 * k, true); sx.restore(); stk('couronne', 300, yW - 100 * k, 105 * k, segp(p, 0.2, 1), 'float');
           T2('x' + fr(Math.max(d.ma, d.mb), 1), 430, yW + 30 * k, 120 * k, wA ? cA : cB, 'left'); T2('contre x' + fr(Math.min(d.ma, d.mb), 1), 435, yW + 85 * k, 38 * k, C.ink2, 'left', BF, 800); }
         return; }
     },
     dividende(k0, p, Rg, pp, d){
       const k = Rg.k, Yf = q => Rg.y + Rg.h * q;
       if (k0 === 'hook'){ const b = back(segp(p, 0, 0.3)); sx.save(); sx.translate(540, Yf(0.14)); sx.scale(b, b); logo2(d.co, 0, 0, 105 * k, true); sx.restore(); T2(up(d.name), 540, Yf(0.33), fit2(up(d.name), 90 * k, 960), C.ink);
-        T2('RENDEMENT', 540, Yf(0.42), 46 * k, C.dim, 'center', BF, 800); const v = (d.yld || 0) * ease(segp(p, 0.15, 0.6)), tv = fr(v, 1) + ' %'; T2(tv, 540, Yf(0.6), fit2(tv, 230 * k, 960), C.green);
+        T2('RENDEMENT', 540, Yf(0.40), 46 * k, C.dim, 'center', BF, 800); const v = (d.yld || 0) * ease(segp(p, 0.15, 0.6)), tv = fr(v, 1) + ' %'; T2(tv, 540, Yf(0.62), fit2(tv, 210 * k, 960), C.green);
         sx.save(); sx.globalAlpha *= ease(segp(p, 0.55, 0.75)); if (isNum(d.dps)) hl2(money(d.dps, d.ccy) + ' par action', 540, Yf(0.7), 58 * k); sx.restore(); if (pp.sticker) stk(pp.sticker, 540, Yf(0.86), 200 * k, segp(p, 0.6, 1)); return; }
       if (k0 === 'histo'){ headRow(d.co, d.name, Yf, k); hl2('Dividende par action', 540, Yf(0.165), 62 * k); const rows = d.rows, n = rows.length, X0 = 90, W = 900, top = Yf(0.27), H = Rg.h * 0.48, mx = Math.max(...rows.map(r => r[1])), bw = W / n * 0.72;
         sx.fillStyle = C.card; R2(X0 - 30, top - 30, W + 60, H + 110, 28); sx.fill();
@@ -1545,7 +1554,7 @@ const SHORT = (() => {
     investi(k0, p, Rg, pp, d){
       const k = Rg.k, Yf = q => Rg.y + Rg.h * q, m = +pp.montant || 1000, fin0 = m * d.mult, win = d.mult >= 1;
       if (k0 === 'hook'){ title('Si tu avais investi', 540, Yf(0.1), 110 * k, 2); sx.save(); sx.globalAlpha *= ease(segp(p, 0.15, 0.35)); hl2(fr(m) + ' €', 540, Yf(0.36), 120 * k); sx.restore();
-        const b = back(segp(p, 0.3, 0.6)); sx.save(); sx.translate(540, Yf(0.56)); sx.scale(b, b); logo2(d.co, 0, 0, 100 * k, true); sx.restore(); T2(up(d.name), 540, Yf(0.71), fit2(up(d.name), 80 * k, 960), C.ink);
+        const b = back(segp(p, 0.3, 0.6)); sx.save(); sx.translate(540, Yf(0.555)); sx.scale(b, b); logo2(d.co, 0, 0, 88 * k, true); sx.restore(); T2(up(d.name), 540, Yf(0.73), fit2(up(d.name), 80 * k, 960), C.ink);
         sx.save(); sx.globalAlpha *= ease(segp(p, 0.55, 0.8)); T2('il y a ' + yTxt2(d.yrs), 540, Yf(0.8), 60 * k, C.ink2, 'center', BF, 800); sx.restore(); return; }
       if (k0 === 'course'){ headRow(d.co, d.name, Yf, k); const box = { x: 80, y: Yf(0.33), w: 920, h: Rg.h * 0.44 }, V = d.S.map(v => m * v / d.S[0]), G = pxFrame(V, d.Dd, box, [m]);
         const a = ease(segp(p, 0, 0.85)), i1 = G.curve(a, win ? C.green : C.red, 8); const cur = V[i1], tv = fr(cur) + ' €'; T2(tv, 540, Yf(0.24), fit2(tv, 150 * k, 960), C.ink); return; }
@@ -1578,7 +1587,7 @@ const SHORT = (() => {
         its.forEach((it, i) => { const cx0 = 60 + cw * (i % cols) + cw / 2, cy0 = y0 + ch * Math.floor(i / cols) + ch / 2, a = aFn(i); if (a <= 0) return; sx.save(); sx.globalAlpha *= Math.min(1, a); sx.fillStyle = C.card; R2(cx0 - cw / 2 + 10, cy0 - ch / 2 + 8, cw - 20, ch - 16, 28); sx.fill();
           logo2(it, cx0, cy0 - ch * 0.12, Math.min(cw, ch) * 0.24); T2(it.name, cx0, cy0 + ch * 0.3, fit2(it.name, 30 * k, cw - 40, BF, 800), C.ink, 'center', BF, 800);
           if (withV){ const V = VERD[it.v || 'garde']; stamp(V[1], cx0, cy0 - ch * 0.05, Math.min(44 * k, cw * 0.16), V[0], 1); } sx.restore(); }); };
-      if (k0 === 'titre'){ title(pp.titre || 'Je garde ou je jette ?', 540, Yf(0.08), 110 * k, 2); grid(false, false, i => ease(segp(p, 0.15 + i * 0.06, 0.4 + i * 0.06))); return; }
+      if (k0 === 'titre'){ title(pp.titre || 'Je garde ou je jette ?', 540, Yf(0.1), 110 * k, 2); grid(false, false, i => ease(segp(p, 0.15 + i * 0.06, 0.4 + i * 0.06))); return; }
       if (k0 === 'recap'){ T2('LE RECAP', 540, Yf(0.12), 110 * k, C.ink); grid(false, true, i => ease(segp(p, i * 0.05, 0.3 + i * 0.05))); return; }
       if (k0 === 'une'){ const it = its.find(z => z.sym === pp.une); if (!it) return; title("Si je ne devais en garder qu'une", 540, Yf(0.08), 96 * k, 2);
         const b = back(segp(p, 0.15, 0.5)); sx.save(); sx.translate(540, Yf(0.5)); sx.scale(b, b); logo2(it, 0, 0, 150 * k, true); sx.restore(); stk('couronne', 540, Yf(0.5) - 210 * k, 170 * k, segp(p, 0.35, 1), 'float');
@@ -1659,7 +1668,7 @@ const SHORT = (() => {
     else {
       const Rg = region();
       if (LAY === 'split') camDraw(0, 0, 1080, 700, false);
-      if (cur){ sx.save(); sx.beginPath(); sx.rect(Rg.x, Rg.y, Rg.w, Rg.h); sx.clip(); const p = cur.p, ain = ease(segp(p, 0, 0.1)), aout = (manual || cur.s.k === 'end' || cur.s.k === 'fin') ? 1 : 1 - segp(p, 0.93, 1);
+      if (cur){ sx.save(); sx.beginPath(); { const cy = Rg.cy != null ? Rg.cy : Rg.y; sx.rect(Rg.x, cy, Rg.w, Rg.h + Rg.y - cy); } sx.clip(); const p = cur.p, ain = ease(segp(p, 0, 0.1)), aout = (manual || cur.s.k === 'end' || cur.s.k === 'fin') ? 1 : 1 - segp(p, 0.93, 1);
         sx.globalAlpha = Math.min(ain, aout); sx.translate(0, (1 - ain) * 30); try { sceneDraw(scn(cur.s.k), p, Rg); } catch(e){ console.warn('Short', e); } sx.restore(); sx.globalAlpha = 1; }
       if (LAY === 'bulle'){ const B = bubble(); camDraw(B.x, B.y, B.d, B.d, true); sx.beginPath(); sx.arc(B.x + B.d / 2, B.y + B.d / 2, B.d / 2 + 6, 0, 7); sx.strokeStyle = C.gold; sx.lineWidth = 8; sx.stroke();
         if (B.tx != null){ T2('WOLF', B.tx, B.ty, 64, C.ink, B.al); T2('ACADEMY INVEST', B.tx, B.ty + 60, 42, C.ink2, B.al); T2(getCfg().fmt === 'hebdo' ? 'Chaque semaine, le vrai portefeuille' : 'La bourse, simplement', B.tx, B.ty + 104, 28, C.dim, B.al, BF, 700); } }
@@ -1715,8 +1724,8 @@ const SHORT = (() => {
       <label class="sd-f">Zone zoomée<select data-sd-p="focus">${[['c', 'Centre'], ['hg', 'Haut gauche'], ['h', 'Haut'], ['hd', 'Haut droite'], ['g', 'Gauche'], ['d', 'Droite'], ['bg', 'Bas gauche'], ['b', 'Bas'], ['bd', 'Bas droite']].map(([v, l]) => `<option value="${v}" ${p.focus === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="sd-sub">Astuce : partage une FENÊTRE (TradingView, l’onglet Analyse…) et garde le Studio visible à côté pour utiliser → et Espace. Le zoom se change même pendant l’enregistrement.</p>` + txtIn('fin', 'Encadré de fin', 'Pour la suite');
     if (f === 'explique') return txtIn('titre', 'Titre') + txtIn('sous', 'Encadré sous le titre') + area('points', 'Tes points (un par ligne, 5 au plus)', 'Un point par ligne') + coPick('Entreprise (logo, facultatif)', 'co') + stkSel('sticker', 'Loup du titre') + txtIn('fin', 'Encadré de fin', 'Pour la suite');
-    if (f === 'chute') return coPick('Action', 'co') + `<label class="sd-f">Plus haut cherché sur<select data-sd-p="yrs">${[['1', '1 an'], ['2', '2 ans'], ['3', '3 ans'], ['5', '5 ans'], ['10', '10 ans'], ['max', 'Tout l’historique']].map(([v, l]) => `<option value="${v}" ${String(p.yrs) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
-      + stkSel('sticker', 'Loup du choc') + area('raisons', 'Pourquoi ça chute (une raison par ligne)') + txtIn('question', 'La question') + txtIn('verdict', 'Ton verdict (apparaît sous la question)') + stkSel('sticker2', 'Loup de la question') + txtIn('fin', 'Encadré de fin', 'Pour la suite');
+    if (f === 'chute' || f === 'monte') return coPick('Action', 'co') + `<label class="sd-f">${f === 'monte' ? 'Plus bas' : 'Plus haut'} cherché sur<select data-sd-p="yrs">${[['1', '1 an'], ['2', '2 ans'], ['3', '3 ans'], ['5', '5 ans'], ['10', '10 ans'], ['max', 'Tout l’historique']].map(([v, l]) => `<option value="${v}" ${String(p.yrs) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
+      + stkSel('sticker', 'Loup du choc') + area('raisons', f === 'monte' ? 'Pourquoi ça monte (une raison par ligne)' : 'Pourquoi ça chute (une raison par ligne)') + txtIn('question', 'La question') + txtIn('verdict', 'Ton verdict (apparaît sous la question)') + stkSel('sticker2', 'Loup de la question') + txtIn('fin', 'Encadré de fin', 'Pour la suite');
     if (f === 'fiche') return `<label class="sd-f">Fiche thèse à mettre en avant<select data-sd-p="id">${(ficheList || []).map(x => `<option value="${esc(x.id)}" ${p.id === x.id ? 'selected' : ''}>${esc(x.entreprise + ' · ' + String(x.date || '').split('-').reverse().join('/'))}</option>`).join('') || '<option value="">Chargement…</option>'}</select></label>
       <p class="sd-sub">Nom, logo, capitalisation, cours, plus haut et chute : TradingView. Les 2 pages : aperçus enregistrés de la fiche (le verdict n'est jamais montré). Tous les textes ci-dessous sont communs à toutes les entreprises ; vide = texte par défaut. Conseil : Webcam « Écran partagé (toi en haut) ».</p>
       <label class="sd-f">Plus haut cherché sur<select data-sd-p="yrs">${[['1', '1 an'], ['2', '2 ans'], ['3', '3 ans'], ['5', '5 ans'], ['10', '10 ans'], ['max', 'Tout l’historique']].map(([v, l]) => `<option value="${v}" ${String(p.yrs) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
@@ -1899,6 +1908,8 @@ const SHORT = (() => {
       return `🐺 Semaine ${d.week} pour le Wolf Portfolio : ${pr(d.wolf)} !\n\nPendant ce temps, le CAC 40 fait ${pr(d.cac)} et le S&P 500 ${pr(d.spx)} en euros. Depuis le lancement, le portefeuille affiche ${pr(d.since.wolf)}.\n\n👉 ${opLine}.${d.top[0] ? `\n🥇 ${d.top[0].name} mène la danse (${pr(d.top[0].v)}).` : ''}\n\nEt toi, ta semaine en bourse, c'était comment ? Dis-le en commentaire 👇\nL'analyse complète arrive samedi sur YouTube.\n\n⚠️ Pas un conseil en investissement.\n#bourse #investissement #wolfportfolio ${firm.slice(0, 2).join(' ')}`.trim(); }
     if (f === 'ecran') return pack(pp.titre || 'Regarde ça', `${pp.titre || ''}${pp.sous ? ' : ' + pp.sous : ''}`, `🐺 ${pp.titre || ''}${pp.sous ? '\n' + pp.sous : ''}`, '');
     if (f === 'explique'){ const L = lines(pp.points), t0 = pp.co ? tag(pp.co.name) : ''; return pack(pp.titre, `${pp.titre}\n\n${L.map((l, i) => (i + 1) + '. ' + l).join('\n')}`, `💡 ${pp.titre}\n\n${L.map(l => '👉 ' + l).join('\n')}`, '#educationfinanciere #apprendre ' + t0); }
+    if (f === 'monte'){ const t0 = tag(d.name); return pack(`${d.name} : ${sgn(d.drop, 0)} depuis son plus bas`, `${d.name} a pris ${fr(Math.abs(d.drop), 0)} % depuis son plus bas (${money(d.max, d.ccy)} → ${money(d.last, d.ccy)}).\n\nPourquoi ?\n${lines(pp.raisons).map(l => '• ' + l).join('\n')}\n\n${pp.question}${pp.verdict ? ' ' + pp.verdict + '.' : ''}`,
+      `📈 ${d.name} : ${sgn(d.drop, 0)} depuis son plus bas.\n\n${lines(pp.raisons).map(l => '• ' + l).join('\n')}\n\n${pp.question}`, t0 + ' #hausse #bourse'); }
     if (f === 'chute'){ const t0 = tag(d.name); return pack(`${d.name} : ${sgn(d.drop, 0)} depuis son plus haut`, `${d.name} a perdu ${fr(Math.abs(d.drop), 0)} % depuis son plus haut (${money(d.max, d.ccy)} → ${money(d.last, d.ccy)}).\n\nPourquoi ?\n${lines(pp.raisons).map(l => '• ' + l).join('\n')}\n\n${pp.question}${pp.verdict ? ' ' + pp.verdict + '.' : ''}`,
       `📉 ${d.name} : ${sgn(d.drop, 0)} depuis son plus haut.\n\n${lines(pp.raisons).map(l => '• ' + l).join('\n')}\n\n${pp.question}`, t0 + ' #krach #opportunite'); }
     if (f === 'fiche'){ const t0 = tag(d.name), u = pp.url || 'https://masterclass.wolfacademy.fr/fiche-analyse', dd = fr(Math.abs(d.drop), 0);
