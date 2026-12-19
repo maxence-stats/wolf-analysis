@@ -1748,7 +1748,7 @@ const SHORT = (() => {
       <div class="sd-phonebox"><div class="sd-phone"><canvas id="sdShortCv" width="1080" height="1920" aria-label="Aperçu du short (clic = étape suivante)"></canvas></div>
         <div class="sd-sctrl"><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-main" data-sd-s="next">Suivant ▶</button><button type="button" data-sd-s="play">${playing ? '⏸ Figer' : '▶ Lecture'}</button><button type="button" data-sd-s="restart">↺</button><span id="sdShortTime" class="sd-time"></span></div>
         <div class="sd-sctrl"><button type="button" class="sd-rec" id="sdRecBtn" data-sd-s="rec">${recording ? '⏹ Arrêter l’enregistrement' : '⏺ Enregistrer le short'}</button><button type="button" class="sd-shootbtn" data-sd-s="shoot">📱 Plein écran pour filmer</button></div>
-        <div class="sd-shootbar"><p id="sdPromptShoot"></p><div><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-rec" data-sd-s="rec" aria-label="Enregistrer / arrêter">${recording ? '⏹' : '⏺'}</button><button type="button" data-sd-s="next" aria-label="Étape suivante">▶</button><button type="button" data-sd-s="shootx" aria-label="Quitter le plein écran">✕</button><button type="button" class="sd-cd" data-sd-s="cd" aria-label="Durée du compte à rebours">⏱${cdSec()}s</button></div><small>Télécommande Bluetooth ou touche Entrée : 1er appui = enregistrer, puis étape suivante · toucher l'image = étape suivante</small></div>
+        <div class="sd-shootbar"><p id="sdPromptShoot"></p><div><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-rec" data-sd-s="rec" aria-label="Enregistrer / arrêter">${recording ? '⏹' : '⏺'}</button><button type="button" data-sd-s="next" aria-label="Étape suivante">▶</button><button type="button" data-sd-s="shootx" aria-label="Quitter le plein écran">✕</button><button type="button" class="sd-cd" data-sd-s="cd" aria-label="Durée du compte à rebours">⏱${cdSec()}s</button></div><small>${micNow ? '🎙 Micro : <b>' + esc(micNow) + '</b>' + (MIC_EXT.test(micNow) ? ' ✔' : ' ⚠ micro du téléphone') + '<br>' : ''}Télécommande Bluetooth ou touche Entrée : 1er appui = enregistrer, puis étape suivante · toucher l'image = étape suivante</small></div>
         <p class="sd-sub"><b>Pendant que tu filmes :</b> <kbd>→</kbd> ou clic sur l’aperçu = étape suivante, <kbd>←</kbd> = précédente (une télécommande de présentation marche aussi), <kbd>Espace</kbd> = figer l’écran (ta webcam et ta voix continuent d’être enregistrées). Ces boutons ne sont pas filmés.</p></div>
       <div class="sd-sside">
         <div class="sd-prompt"><small>Prompteur · texte de l’étape en cours</small><p id="sdPrompt"></p></div>
@@ -1785,14 +1785,28 @@ const SHORT = (() => {
     try { const ds = await navigator.mediaDevices.enumerateDevices(), cs = $('sdCamSel'), ms = $('sdMicSel'); if (!cs || !ms) return;
       cs.innerHTML = ds.filter(d => d.kind === 'videoinput').map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Caméra ' + (i + 1))}</option>`).join('') || '<option value="">Aucune caméra</option>';
       ms.innerHTML = ds.filter(d => d.kind === 'audioinput').map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'Micro ' + (i + 1))}</option>`).join('') || '<option value="">Aucun micro</option>';
-      const c = getCfg(); if (c.cam) cs.value = c.cam; if (c.mic) ms.value = c.mic; } catch(e){} }
+      const c = getCfg(), mics = ds.filter(d => d.kind === 'audioinput');
+      if (c.cam) cs.value = c.cam;
+      // Micro : celui choisi s'il est toujours branché, sinon un micro EXTERNE en priorité (récepteur DJI en USB-C = « USB audio »,
+      // en Bluetooth = « Bluetooth headset ») plutôt que le micro du téléphone (« Speakerphone » / « Headset earpiece »).
+      const ext = mics.find(d => MIC_EXT.test(d.label || ''));
+      if (c.mic && mics.some(d => d.deviceId === c.mic) && !(ext && c.micAuto && c.mic !== ext.deviceId)) ms.value = c.mic;
+      else if (ext){ ms.value = ext.deviceId; c.micAuto = true; }
+      if (!devWatch && navigator.mediaDevices.addEventListener){ devWatch = true; navigator.mediaDevices.addEventListener('devicechange', async () => { const before = ms && ms.value; await devices(); const m2 = $('sdMicSel'); if (cam && !recording && m2 && m2.value !== before) startCam(); }); }
+    } catch(e){} }
+  const MIC_EXT = /usb|dji|bluetooth|wireless|lav|rx|externe|external|wired/i;
+  let devWatch = false, micNow = '';
   async function startCam(){
     stopCam(); const c = getCfg(), cs = $('sdCamSel'), ms = $('sdMicSel');
-    const vid = cs && cs.value && !(PHONE && !c.cam) ? { deviceId: { exact: cs.value } } : { facingMode: 'user' }, aud = ms && ms.value ? { deviceId: { exact: ms.value }, echoCancellation: true, noiseSuppression: true } : true;
+    const vid = cs && cs.value && !(PHONE && !c.cam) ? { deviceId: { exact: cs.value } } : { facingMode: 'user' }, aud = Object.assign(ms && ms.value ? { deviceId: { exact: ms.value } } : {},
+      // Son BRUT, comme l'appli caméra : sans ça Chrome traite la voix comme un appel téléphonique (anti-écho, réduction de bruit,
+      // gain automatique : son étouffé et « pompé ») et Android bascule en mode communication.
+      { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 }, sampleRate: { ideal: 48000 } });
     try { cam = await navigator.mediaDevices.getUserMedia({ video: Object.assign(typeof vid === 'object' ? vid : {}, { width: { ideal: 1280 }, height: { ideal: 720 } }), audio: aud });
       camVideo = document.createElement('video'); camVideo.muted = true; camVideo.playsInline = true; camVideo.srcObject = cam; await camVideo.play();
       const real = cam.getVideoTracks()[0] && cam.getVideoTracks()[0].getSettings ? cam.getVideoTracks()[0].getSettings().deviceId : '';
-      c.cam = real || (cs ? cs.value : ''); if (ms) c.mic = ms.value; persist(); }
+      c.cam = real || (cs ? cs.value : ''); if (ms) c.mic = ms.value;
+      const at0 = cam.getAudioTracks()[0]; micNow = at0 ? (at0.label || 'micro') : 'aucun micro'; persist(); }
     catch(e){ cam = null; camVideo = null; const w = $('sdPrompt'); if (w) w.textContent = '⚠ Webcam ou micro refusés : ' + e.message; }
     if (!recording) view();
   }
@@ -1810,7 +1824,7 @@ const SHORT = (() => {
     const cv = $('sdShortCv'); if (!cv || !cv.captureStream){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ Enregistrement impossible dans ce navigateur (utilise Chrome ou Edge).'; return; }
     const stream = cv.captureStream(30); if (cam) cam.getAudioTracks().forEach(tk => stream.addTrack(tk));
     const mime = pickMime(); recChunks = [];
-    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined); } catch(e){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ ' + e.message; return; }
+    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192000 } : { audioBitsPerSecond: 192000 }); } catch(e){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ ' + e.message; return; }
     rec.ondataavailable = ev => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
     rec.onstop = () => { const type = (rec && rec.mimeType) || mime || 'video/webm', blob = new Blob(recChunks, { type }), ext = /mp4/.test(type) ? 'mp4' : 'webm';
       const nm = getCfg().fmt === 'hebdo' ? 'wolf-portfolio-semaine-' + (DATA ? DATA.week : '') : 'wolf-short-' + getCfg().fmt + '-' + today();
@@ -1966,7 +1980,7 @@ const SHORT = (() => {
       if (t.id === 'sdManual'){ o.manual = t.checked; persist(); return; }
       if (t.dataset && t.dataset.sdSc){ c[t.dataset.sdSc] = t.value; persist(); if (t.dataset.sdSc === 'per' && !recording) reload(); return; }
       if (t.dataset && t.dataset.sdOn != null){ o.scenes[+t.dataset.sdOn].on = t.checked; persist(); tt = Math.min(tt, Math.max(0, total() - 0.01)); return; }
-      if (t.id === 'sdCamSel' || t.id === 'sdMicSel'){ if (cam) startCam(); } }
+      if (t.id === 'sdCamSel' || t.id === 'sdMicSel'){ if (t.id === 'sdMicSel') getCfg().micAuto = false; if (cam) startCam(); } }
   };
 })();
 
