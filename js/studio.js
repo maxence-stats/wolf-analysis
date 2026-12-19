@@ -1671,14 +1671,24 @@ const SHORT = (() => {
   }
   let last = 0, tw = 0;
   // Mode « à la main » : chaque scène joue son animation puis RESTE affichée jusqu'à → (ou clic / télécommande).
-  function loop(now){ const dtm = Math.min(0.1, (now - last) / 1000); last = now;
+  // dtm jamais NÉGATIF : l'heure d'une image (now) peut être un peu ANTÉRIEURE à performance.now() relevé au moment de la tape ;
+  // l'horloge reculait alors juste avant le début de l'étape demandée et la tape était annulée (il fallait retaper).
+  function loop(now){ const dtm = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = Math.max(last, now);
     if (playing && countdown <= 0) tw += dtm;   // horloge des mouvements continus : tourne même quand l'étape est finie (mode à la main), s'arrête quand l'écran est figé
     if (playing && countdown <= 0){ const T0 = total();
-      if (fc().manual){ const cur = at(tt); tt = Math.min(tt + dtm, (cur ? cur.b : T0) - 0.001); }
+      // Mode à la main : l'étape s'affiche EN ENTIER en 1,2 s au plus après la tape (avant, son animation durait toute l'étape,
+      // 2 à 4 s : on croyait que la tape n'était pas passée et on retapait, ce qui sautait une étape).
+      if (fc().manual){ const cur = at(tt), sp = cur ? Math.max(1, (cur.b - cur.a) / 1.2) : 1; tt = Math.min(tt + dtm * sp, (cur ? cur.b : T0) - 0.001); }
       else { tt += dtm; if (tt >= T0){ if (recording){ stopRec(); tt = T0 - 0.001; playing = false; } else tt = 0; } } }
     frame(); uiTick(); raf = requestAnimationFrame(loop); }
-  function next(){ const cur = at(tt); if (!cur) return; if (cur.b < total() - 0.002) tt = cur.b + 0.0005; playing = true; last = performance.now(); syncPlay(); }
-  function prev(){ const cur = at(tt); if (!cur) return; tt = tt - cur.a > 0.6 || cur.a <= 0 ? cur.a + 0.0005 : Math.max(0, at(cur.a - 0.001).a + 0.0005); playing = true; last = performance.now(); syncPlay(); }
+  // ◀ ▶ : exactement UNE étape par tape, calculée sur le numéro de l'étape (plus sur le temps écoulé : ◀ rejouait l'étape en
+  // cours au lieu de revenir en arrière, il fallait taper plusieurs fois). ↺ sert à rejouer.
+  function stepStart(i){ let acc = 0; const a = active(); for (let k = 0; k < i && k < a.length; k++) acc += +a[k].dur || 3; return acc; }
+  function goStep(d){ const cur = at(tt); if (!cur) return; const a = active(), i = Math.max(0, Math.min(a.length - 1, a.indexOf(cur.s) + d));
+    if (d > 0 && a.indexOf(cur.s) >= a.length - 1){ playing = true; last = performance.now(); syncPlay(); return; }
+    tt = stepStart(i) + 0.0005; playing = true; last = performance.now(); frame(); uiTick(); syncPlay(); }
+  function next(){ goStep(1); }
+  function prev(){ goStep(-1); }
   function syncPlay(){ const pb = document.querySelector('[data-sd-s="play"]'); if (pb) pb.textContent = playing ? '⏸ Figer' : '▶ Lecture'; }
   // Espace : fige l'écran (animations, défilement) — la webcam et le micro continuent d'être enregistrés.
   function toggleFreeze(){ if (countdown > 0) return; playing = !playing; last = performance.now(); syncPlay(); }
