@@ -50,12 +50,15 @@ function readLink(){
   } catch(e){ return false; }
 }
 const linkRead = readLink();
-if (linkRead) window.addEventListener('DOMContentLoaded', () => {   // confirmation visible quelques secondes
+function toast(){   // confirmation visible quelques secondes
   const t = document.createElement('div');
   t.textContent = '✔ Clé reçue : ce téléphone peut ouvrir ton perso. Va dans 💼 Portefeuille et tape ton code.';
   t.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:3000;max-width:90vw;padding:12px 16px;border-radius:12px;background:#4FD1A5;color:#0D1013;font:600 14px sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
   document.body.appendChild(t); setTimeout(() => t.remove(), 7000);
-});
+}
+if (linkRead) window.addEventListener('DOMContentLoaded', toast);
+// Lien ouvert alors que l'appli est déjà affichée (seul le « # » change : pas de rechargement)
+window.addEventListener('hashchange', () => { if (readLink()){ toast(); window.dispatchEvent(new Event('wolf:coffre')); } });
 
 window.WOLF_COFFRE = {
   seal, open, linkRead,

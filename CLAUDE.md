@@ -990,12 +990,14 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   (sans Le Live), puis master fusionné dans la branche de travail pour que « Publier en ligne » continue de passer.
 
 - **Perso et shorts sur le téléphone (2026-12-19, serveur v=28)** : (1) **PEA / CTO / épargne / SCPI** partent vers le téléphone
-  CHIFFRÉS (`js/coffre.js` = `WOLF_COFFRE` : AES-GCM, clé PBKDF2-SHA256 600 000 tours tirée d'une PHRASE SECRÈTE ; le code 4242 n'est
-  qu'un cache-écran). PC : bouton « 📱 Perso sur le téléphone » de Mes portefeuilles (choix de la phrase, clé dérivée gardée dans
-  localStorage `wolfCoffrePc`, PAS dans `KEYS`) ; `autoPublish` envoie `perso.enc.json` (`MP_UI.persoSnapshotQuiet` puis `seal`), ou
-  `{off:true}` si désactivé ; le serveur REFUSE tout `perso.enc.json` qui contient autre chose que les champs du coffre. Téléphone :
-  carte « Mon patrimoine » + verrou (classe `.mp-ro-perso`), phrase tapée une fois (clé retenue `wolfCoffreTel`), reverrouillé à chaque
-  ouverture (un tap « 🔓 Afficher mes vrais chiffres »), lecture seule, copie déchiffrée en mémoire seulement (`mergePerso`).
+  CHIFFRÉS (`js/coffre.js` = `WOLF_COFFRE` : AES-GCM 256 bits). **Pas de phrase secrète** (refusée par l'utilisateur : « 4242 et c'est fini ») :
+  le PC tire une clé ALÉATOIRE (`newKey`, localStorage `wolfCoffrePc`, `kind:'cle'`, PAS dans `KEYS`) et la donne au téléphone UNE fois par un
+  lien `https://maxence-stats.github.io/wolf-analysis/#cle=<id>.<clé>` (après le « # » : jamais envoyé au serveur ; `readLink` la range dans
+  `wolfCoffreTel` puis efface le « # », aussi sur `hashchange`). Bouton « 📱 Perso sur le téléphone » de Mes portefeuilles (code Perso requis) :
+  lien, « 📋 Copier », « ✉ Par mail », « Nouvelle clé » (l'ancien lien ne sert plus), « Arrêter l'envoi ». Téléphone : carte « Mon patrimoine »
+  + verrou, code **4242** (simple cache-écran ; la clé, elle, est impossible à deviner — 4242 seul se casserait en quelques secondes),
+  reverrouillé à chaque ouverture, lecture seule, copie déchiffrée en mémoire seulement (`mergePerso`). `autoPublish` envoie `perso.enc.json`
+  (`MP_UI.persoSnapshotQuiet` puis `seal`), ou `{off:true}` si désactivé ; le serveur REFUSE tout `perso.enc.json` qui contient autre chose que les champs du coffre.
   (2) **Studio sur téléphone** : le websocket TradingView refuse tout autre site (vérifié) → le PC envoie les clôtures HEBDO ajustées
   d'un univers de titres (`priceUniverse` : Analyse, `data/tv-watchlists.json`, Prix par secteur, Wolf, Studio, Tier list, indices et
   matières premières ; JAMAIS les titres seulement en PEA/CTO), relues en arrière-plan (`/api/publish/autoprices` → processus
@@ -1003,7 +1005,7 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   `donnees-publiques` avec `studio.json` (miniatures + programmes) et `stk/<clé>.png` (loups des shorts). `js/telephone.js` répond en
   ligne à `/api/tv/history?…&adj=1` (cours publiés + cours du moment du scanner) et `/api/tv/search` (scanner, actions/ETF/indices).
   Studio en ligne (`PHONE`) : réglages des shorts dans localStorage `wolfStudioTel`, caméra avant, bouton « 📱 Plein écran pour filmer »
-  (`enterShoot` : aperçu plein écran, ◀ ⏺ ▶ ✕ et prompteur en surimpression NON filmés), à la fin « 📤 Enregistrer / partager »
+  (`enterShoot` : aperçu plein écran, ◀ ⏺ ▶ ✕ et prompteur en surimpression NON filmés ; TRÉPIED : écran gardé allumé (Wake Lock), compte à rebours 3 / 5 / 10 s (`⏱`, localStorage `wolfStudioCd`), télécommande Bluetooth = volume +/−, Entrée, lecture/pause : 1er appui = enregistrer, puis étape suivante ; toucher l'image = étape suivante), à la fin « 📤 Enregistrer / partager »
   (`navigator.share`). Testé le 2026-12-19 (simulation téléphone) : 13 modèles sur 15 OK ; « Fiche thèse » reste PC seulement (aperçus
   non publiés : ils montrent le verdict). Un titre hors univers n'a pas de cours sur le téléphone (message explicite).
 

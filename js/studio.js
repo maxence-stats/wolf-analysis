@@ -1748,7 +1748,7 @@ const SHORT = (() => {
       <div class="sd-phonebox"><div class="sd-phone"><canvas id="sdShortCv" width="1080" height="1920" aria-label="Aperçu du short (clic = étape suivante)"></canvas></div>
         <div class="sd-sctrl"><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-main" data-sd-s="next">Suivant ▶</button><button type="button" data-sd-s="play">${playing ? '⏸ Figer' : '▶ Lecture'}</button><button type="button" data-sd-s="restart">↺</button><span id="sdShortTime" class="sd-time"></span></div>
         <div class="sd-sctrl"><button type="button" class="sd-rec" id="sdRecBtn" data-sd-s="rec">${recording ? '⏹ Arrêter l’enregistrement' : '⏺ Enregistrer le short'}</button><button type="button" class="sd-shootbtn" data-sd-s="shoot">📱 Plein écran pour filmer</button></div>
-        <div class="sd-shootbar"><p id="sdPromptShoot"></p><div><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-rec" data-sd-s="rec" aria-label="Enregistrer / arrêter">${recording ? '⏹' : '⏺'}</button><button type="button" data-sd-s="next" aria-label="Étape suivante">▶</button><button type="button" data-sd-s="shootx" aria-label="Quitter le plein écran">✕</button></div></div>
+        <div class="sd-shootbar"><p id="sdPromptShoot"></p><div><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-rec" data-sd-s="rec" aria-label="Enregistrer / arrêter">${recording ? '⏹' : '⏺'}</button><button type="button" data-sd-s="next" aria-label="Étape suivante">▶</button><button type="button" data-sd-s="shootx" aria-label="Quitter le plein écran">✕</button><button type="button" class="sd-cd" data-sd-s="cd" aria-label="Durée du compte à rebours">⏱${cdSec()}s</button></div><small>Télécommande Bluetooth ou touche Entrée : 1er appui = enregistrer, puis étape suivante · toucher l'image = étape suivante</small></div>
         <p class="sd-sub"><b>Pendant que tu filmes :</b> <kbd>→</kbd> ou clic sur l’aperçu = étape suivante, <kbd>←</kbd> = précédente (une télécommande de présentation marche aussi), <kbd>Espace</kbd> = figer l’écran (ta webcam et ta voix continuent d’être enregistrées). Ces boutons ne sont pas filmés.</p></div>
       <div class="sd-sside">
         <div class="sd-prompt"><small>Prompteur · texte de l’étape en cours</small><p id="sdPrompt"></p></div>
@@ -1817,7 +1817,7 @@ const SHORT = (() => {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm + '.' + ext; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
       if (PHONE || matchMedia('(pointer: coarse)').matches) doneSheet(blob, nm + '.' + ext);
       recording = false; rec = null; view(); };
-    tt = 0; playing = false; for (countdown = 3; countdown > 0; countdown--){ await new Promise(r => setTimeout(r, 1000)); }
+    tt = 0; playing = false; for (countdown = cdSec(); countdown > 0; countdown--){ await new Promise(r => setTimeout(r, 1000)); }
     countdown = 0; recording = true; rec.start(250); playing = true; last = performance.now(); syncPlay();
     recLabels();   // jamais view() ici : le canvas filmé serait remplacé
   }
@@ -1825,15 +1825,22 @@ const SHORT = (() => {
   function recLabels(){ document.querySelectorAll('[data-sd-s="rec"]').forEach(b => { b.textContent = b.closest('.sd-shootbar') ? (recording ? '⏹' : '⏺') : (recording ? '⏹ Arrêter l’enregistrement' : '⏺ Enregistrer le short'); b.classList.toggle('on', recording); }); }
   // Plein écran pour filmer (téléphone) : l'aperçu prend tout l'écran, les boutons flottent par-dessus (ils ne sont pas filmés :
   // seul le canvas l'est). La classe est posée sur <body> pour survivre aux reconstructions de la vue.
-  let shooting = false;
+  let shooting = false, wake = null;
+  // Trépied (2026-12-19) : compte à rebours réglable (le temps de se placer), écran gardé allumé, télécommande Bluetooth.
+  const CD_KEY = 'wolfStudioCd', cdSec = () => { const v = +localStorage.getItem(CD_KEY); return [3, 5, 10].includes(v) ? v : 3; };
+  function cdCycle(){ const n = { 3: 5, 5: 10, 10: 3 }[cdSec()]; try { localStorage.setItem(CD_KEY, n); } catch(e){} cdLabels(); }
+  function cdLabels(){ document.querySelectorAll('[data-sd-s="cd"]').forEach(b => { b.textContent = '⏱' + cdSec() + 's'; }); }
+  async function wakeOn(){ try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch(e){} }
+  function wakeOff(){ try { if (wake) wake.release(); } catch(e){} wake = null; }
+  document.addEventListener('visibilitychange', () => { if (shooting && document.visibilityState === 'visible') wakeOn(); });
   async function enterShoot(){
     shooting = true; document.body.classList.add('sd-shooting');
     try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch(e){}
     try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); } catch(e){}
     if (getCfg().layout !== 'none' && !cam) startCam();
-    lastK = null;
+    wakeOn(); lastK = null;
   }
-  function exitShoot(){ shooting = false; document.body.classList.remove('sd-shooting'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e){} }
+  function exitShoot(){ shooting = false; wakeOff(); document.body.classList.remove('sd-shooting'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e){} }
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && shooting && !recording && !countdown) exitShoot(); });
   // Fin d'enregistrement sur téléphone : partager directement (galerie, YouTube, WhatsApp…) en plus du fichier téléchargé.
   function doneSheet(blob, name){
@@ -1908,7 +1915,16 @@ const SHORT = (() => {
     _seek(i, q){ const a = active(), s = a[Math.min(i, a.length - 1)]; let acc = 0; for (const z of a){ if (z === s) break; acc += +z.dur || 3; } tt = acc + (+s.dur || 3) * Math.min(q, 0.999); playing = false; frame(); return $('sdShortCv').toDataURL('image/jpeg', 0.6); },
     _n: () => active().length,
     stop(){ playing = false; if (recording) stopRec(); exitShoot(); stopCam(); stopScreen(); cancelAnimationFrame(raf); raf = 0; },
-    key(e){ if (e.code === 'Space'){ toggleFreeze(); return true; } if (['ArrowRight', 'PageDown'].includes(e.key)){ if (!countdown) next(); return true; } if (['ArrowLeft', 'PageUp'].includes(e.key)){ if (!countdown) prev(); return true; } return false; },
+    key(e){
+      // Télécommande de trépied : elle envoie souvent « volume + », Entrée ou lecture/pause. 1er appui = enregistrer, puis étape suivante.
+      if (['AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown', 'Enter', 'NumpadEnter', 'MediaPlayPause', 'MediaPlay', 'MediaTrackNext', 'Camera'].includes(e.key) || ['Enter', 'NumpadEnter'].includes(e.code)){
+        if (countdown > 0) return true;
+        if (!recording && (shooting || e.key !== 'Enter')) { startRec(); return true; }
+        if (recording) { next(); return true; }
+        return false;
+      }
+      if (e.key === 'MediaTrackPrevious'){ if (!countdown) prev(); return true; }
+      if (e.code === 'Space'){ toggleFreeze(); return true; } if (['ArrowRight', 'PageDown'].includes(e.key)){ if (!countdown) next(); return true; } if (['ArrowLeft', 'PageUp'].includes(e.key)){ if (!countdown) prev(); return true; } return false; },
     click(b){ const ds = b.dataset;
       if (ds.sdS === 'play'){ toggleFreeze(); return true; }
       if (ds.sdS === 'next'){ next(); return true; }
@@ -1919,6 +1935,7 @@ const SHORT = (() => {
       if (ds.sdS === 'scrstop'){ stopScreen(); view(); return true; }
       if (ds.sdS === 'rec'){ recording ? stopRec() : (countdown > 0 ? null : startRec()); return true; }
       if (ds.sdS === 'shoot'){ enterShoot(); return true; }
+      if (ds.sdS === 'cd'){ cdCycle(); return true; }
       if (ds.sdS === 'shootx'){ if (recording) stopRec(); exitShoot(); return true; }
       if (ds.sdS === 'pubreset'){ pubOv = { yt: null, fb: null }; ['yt', 'fb'].forEach(k => { const ta = $('sdPub_' + k); if (ta) ta.value = pubText(k); }); return true; }
       if (ds.sdCorm){ fc().p[ds.sdCorm] = null; persist(); reload(); return true; }
@@ -2163,7 +2180,7 @@ document.addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.altKe
 document.addEventListener('click', e => { if (ui.tab === 'parc' && e.target.closest && !e.target.closest('button')) PARC.stageClick(e); });
 
 /* ---------- clavier (short) : → / ← (ou télécommande) = étapes, Espace = figer l'écran ---------- */
-const shortKeyOk = e => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return false; if (!['Space', 'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp'].includes(e.code)) return false;
+const shortKeyOk = e => { if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return false; if (!['Space', 'ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', 'Enter', 'NumpadEnter'].includes(e.code) && !['AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown', 'MediaPlayPause', 'MediaPlay', 'MediaTrackNext', 'MediaTrackPrevious', 'Camera'].includes(e.key)) return false;
   const page = $(PAGE_ID); if (!page || !page.classList.contains('active') || ui.tab !== 'short') return false;
   const t = e.target; return !(t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))); };
 document.addEventListener('keydown', e => { if (!shortKeyOk(e)) return; if (SHORT.key(e)) e.preventDefault(); });

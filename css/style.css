@@ -4936,6 +4936,8 @@ body.sd-shooting .sd-shootbar p{margin:0;color:#fff;font:600 15px/1.35 var(--fon
 body.sd-shooting .sd-shootbar div{display:flex;justify-content:center;gap:14px;pointer-events:auto}
 body.sd-shooting .sd-shootbar button{width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(20,20,20,.55);color:#fff;font-size:22px;opacity:.85}
 body.sd-shooting .sd-shootbar .sd-rec{width:72px;height:72px;font-size:28px;background:#C62828;border-color:#fff;opacity:1}
+body.sd-shooting .sd-shootbar .sd-cd{width:auto;padding:0 12px;border-radius:28px;font-size:15px}
+body.sd-shooting .sd-shootbar small{color:rgba(255,255,255,.7);font:500 11px var(--font-body);text-align:center;text-shadow:0 1px 2px #000}
 body.sd-shooting .sd-shootbar .sd-rec.on{animation:sdRecPulse 1.2s infinite}
 @keyframes sdRecPulse{50%{box-shadow:0 0 0 10px rgba(198,40,40,.35)}}
 .sd-done{position:fixed;inset:0;z-index:7000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px}

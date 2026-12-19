@@ -445,6 +445,7 @@ function mergePerso(P){
     if (!o || !o.d.length || (s.d.length && s.d[s.d.length - 1] > o.d[o.d.length - 1])) S[k] = s;
   });
 }
+window.addEventListener('wolf:coffre', () => { if (RO && D) try { render(); } catch(e){} });   // clé reçue par le lien
 async function unlockRO(){
   if (!persoBlob || !window.WOLF_COFFRE) throw new Error('aucune copie perso reçue du PC');
   persoPlain = await WOLF_COFFRE.unlock(persoBlob);
