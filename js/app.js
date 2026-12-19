@@ -6687,6 +6687,8 @@ const MOBILE_NAV_MANIFEST = [
   { page:'pageAtelier', label:"🗂 Atelier d'analyses" },
   { page:'pagePrix', label:'🎯 Prix par secteur' },
   { page:'pagePublications', label:'📣 Publications' },
+  { page:'pageStudio', label:'🎬 Studio (shorts, miniatures)' },
+  { page:'pageLive', label:'🎙 Le Live' },
   { page:'pageCerveau', label:'Cerveau numérique' },
   { page:'pageAlertes', label:'Alertes' },
   { page:'pageIdees', label:'Idées' },
