@@ -912,6 +912,9 @@ const SHORT = (() => {
       scenes: [{ k: 'titre', t: 'Accroche', d: 'Titre + loup', dur: 2.6, say: (d, p) => p.titre }, { k: 'ecran', t: 'Écran partagé', d: 'Ton écran en haut, toi en bas', dur: 1.2, say: () => 'Tu parles librement : l’écran reste affiché tant que tu ne passes pas à la suite.' }, FIN] },
     explique: { name: '💡 Je t’explique', desc: 'Un titre, puis tes points un par un', manual: true, p: { titre: 'Le PER expliqué en 30 secondes', sous: 'Simple et rapide', points: 'Le PER, c’est le prix payé pour 1 € de bénéfice\nUn PER de 20 = 20 ans de bénéfices pour rembourser ton achat\nÀ comparer au secteur et à l’historique, jamais seul', sticker: 'reflexion', stickerFin: 'pouce', co: null, fin: '' },
       scenes: [{ k: 'titre', t: 'Titre', d: 'Titre + loup', dur: 2.6, say: (d, p) => p.titre }].concat([1, 2, 3, 4, 5].map(i => ({ k: 'p' + i, t: 'Point ' + i, d: 'Apparaît sous les précédents', dur: 1.6, say: (d, p) => lines(p.points)[i - 1] || '', ok: (d, p) => lines(p.points).length >= i }))).concat([FIN]) },
+    // « Vérité du loup » : TES phrases, une par écran ; *mot* = surligné ; [résultat] etc. = le vrai chiffre TradingView ; @ = face caméra.
+    verite: { name: '🐺 Vérité du loup', desc: 'Tes phrases choc, une par écran, + le vrai chiffre', manual: true, p: { co: { sym: 'NASDAQ:RIVN', name: 'Rivian' }, face: '', phrases: 'Tu as acheté cette action ? OK.\nL’histoire est belle, le produit aussi.\nMais elle *ne gagne pas d’argent* [résultat]\nAlors comment veux-tu *en gagner*, toi ?\n@\nUne action, c’est une part des *bénéfices*. Pas d’une histoire.', sticker: 'reflexion', fin: '' },
+      scenes: [1, 2, 3, 4, 5, 6, 7, 8].map(i => ({ k: 'p' + i, t: 'Phrase ' + i, d: 'Un écran par phrase', dur: 2.2, say: (d, p) => vtParse(lines(p.phrases)[i - 1]).txt.replace(/\*/g, '') || '(face caméra : parle librement)', ok: (d, p) => lines(p.phrases).length >= i })).concat([FIN]) },
     chute: { name: '📉 Action qui chute', desc: 'Baisse depuis le plus haut, pourquoi, opportunité ?', manual: true, p: { co: { sym: 'EURONEXT:SU', name: 'Schneider Electric', logoid: 'schneider' }, yrs: '2', raisons: 'Résultats en dessous des attentes\nCroissance qui ralentit\nValorisation encore exigeante', question: 'Opportunité ou piège ?', verdict: 'Je la surveille de près', sticker: 'panique', sticker2: 'loupe', fin: '' },
       scenes: [{ k: 'hook', t: 'Le choc', d: 'Chiffre géant + loup paniqué', dur: 2.4, say: d => `${d.name} a perdu ${fr(Math.abs(d.drop), 0)} % depuis son plus haut.` },
         { k: 'graph', t: 'Le graphique', d: 'La courbe se dessine', dur: 3.2, say: d => `Plus haut à ${money(d.max, d.ccy)}, aujourd'hui ${money(d.last, d.ccy)}.` },
@@ -1068,6 +1071,12 @@ const SHORT = (() => {
       const sn = await snap(co.sym), ccy = (HIST[co.sym] && HIST[co.sym]._ccy) || (sn && sn.currency) || fi.devise || 'EUR';
       const pages = (fi.pages || []).slice(0, 2).map(f => '/api/atelier/media?f=' + encodeURIComponent(f)); await Promise.all(pages.map(u => img(u)));
       return { fiche: fi, co, name: fi.entreprise, S, im, max, last, drop: (last / max - 1) * 100, yrs: Math.min(yrs, availY(co)), ccy, cap: sn && isNum(sn.market_cap_basic) ? sn.market_cap_basic : null, capCcy: (sn && sn.currency) || ccy, pages };
+    },
+    async verite(p){ const co = p.co; if (!co || !co.sym) return { ok: true, co: null };
+      await ensureLogo(co); if (co.logoid) await img(tvLogo(co.logoid));
+      let sn = null; try { sn = await tvFetchSnapshot(co.sym); } catch(e){} if (!sn) sn = await snap(co.sym);
+      let perf1y = null; try { const S = await history(co.sym), n = S.length; if (n > 53) perf1y = (S[n - 1] / S[n - 53] - 1) * 100; } catch(e){}
+      return { ok: true, co, name: co.name, sn: sn || {}, perf1y };
     },
     async explique(p){ if (p.co){ await ensureLogo(p.co); if (p.co.logoid) await img(tvLogo(p.co.logoid)); } return { ok: true }; },
     async monte(p){ return LOAD.chute(p, true); },
@@ -1292,12 +1301,63 @@ const SHORT = (() => {
   function drawFin(p, Rg, pp){ const k = Rg.k, Yf = f => Rg.y + Rg.h * f, im = imgNow('data/wolf-tete.png');
     if (im){ const b = back(segp(p, 0, 0.35)); sx.save(); sx.translate(540, Yf(0.27)); sx.scale(b, b); sx.drawImage(im, -160 * k, -160 * k, 320 * k, 320 * k); sx.restore(); }
     sx.globalAlpha *= ease(segp(p, 0.2, 0.45)); T2('ABONNE-TOI', 540, Yf(0.56), 120 * k, C.ink); hl2(pp.fin || 'Pour la suite', 540, Yf(0.67), 70 * k); T2('Wolf Academy Invest', 540, Yf(0.78), 40 * k, C.ink2, 'center', BF, 700); }
+  // ---------- « Vérité du loup » ----------
+  function vtParse(l){ l = String(l || '').trim(); let face = false; if (l[0] === '@'){ face = true; l = l.slice(1).trim(); }
+    const m = l.match(/\[([^\]]+)\]/), tag = m ? m[1].trim() : '', txt = l.replace(/\[([^\]]+)\]/, ' ').replace(/\s+/g, ' ').trim(); return { face, tag, txt }; }
+  const VT_FIGS = { RESULTAT: ['BENEFICE NET SUR 12 MOIS', sn => isNum(sn.net_margin_ttm) && isNum(sn.total_revenue_ttm) ? sn.net_margin_ttm / 100 * sn.total_revenue_ttm : null, 'money', 'sign'],
+    MARGE: ['MARGE NETTE', sn => sn.net_margin_ttm, 'pct', 'sign'], FCF: ['CASH LIBRE SUR 12 MOIS', sn => sn.free_cash_flow_ttm, 'money', 'sign'],
+    CA: ['CHIFFRE D’AFFAIRES SUR 12 MOIS', sn => sn.total_revenue_ttm, 'money', ''], CROISSANCE: ['CROISSANCE DU CA SUR 1 AN', sn => sn.total_revenue_yoy_growth_ttm, 'spct', 'sign'],
+    PER: ['PER', sn => sn.price_earnings_ttm, 'per', ''], DETTE: ['DETTE NETTE', sn => sn.net_debt_fq, 'money', ''], CAPI: ['CAPITALISATION', sn => sn.market_cap_basic, 'money', ''],
+    RENDEMENT: ['RENDEMENT DU DIVIDENDE', sn => sn.dividends_yield_current, 'pct', ''], '1AN': ['EN BOURSE SUR 1 AN', (sn, d) => d.perf1y, 'spct', 'sign'] };
+  const VT_ALIAS = { BENEFICE: 'RESULTAT', BENEFICES: 'RESULTAT', RESULTATNET: 'RESULTAT', MARGENETTE: 'MARGE', CASH: 'FCF', CASHFLOW: 'FCF', CHIFFREDAFFAIRES: 'CA', CROISS: 'CROISSANCE', BOURSE: '1AN', CAPITALISATION: 'CAPI', DIVIDENDE: 'RENDEMENT' };
+  function vtMoney(v, ccy){ const c = ccy === 'EUR' ? '€' : ccy === 'USD' ? '$' : ccy === 'GBP' ? '£' : ccy === 'CHF' ? 'CHF' : (ccy || ''), a = Math.abs(v), g = v < 0 ? '−' : '';
+    return a >= 1e9 ? g + fr(a / 1e9, a >= 1e11 ? 0 : 1) + ' Md' + c : a >= 1e6 ? g + fr(a / 1e6, 0) + ' M' + c : g + fr(a, 0) + ' ' + c; }
+  function vtFig(tag, d){ if (!tag) return null;
+    if (tag[0] === '='){ const [v, l] = tag.slice(1).split('|'); return { label: up((l || '').trim()), text: () => (v || '').trim(), color: C.ink }; }
+    let key = up(tag).replace(/[^A-Z0-9]/g, ''); key = VT_ALIAS[key] || key; const F = VT_FIGS[key]; if (!F) return null;
+    if (!d || !d.co) return { label: up(tag), text: () => 'CHOISIS UNE ENTREPRISE', color: C.dim, small: true };
+    const v = F[1](d.sn || {}, d), ccy = (d.sn && d.sn.currency) || 'EUR';
+    if (F[2] === 'per' && (!isNum(v) || v <= 0)) return { label: 'PER', text: () => 'PAS DE BENEFICE', color: C.red };
+    if (!isNum(v)) return { label: F[0], text: () => 'NON PUBLIE', color: C.dim, small: true };
+    const fmt = F[2] === 'money' ? x => vtMoney(x, ccy) : F[2] === 'pct' ? x => fr(x, 1) + ' %' : F[2] === 'spct' ? x => sgn(x, 1) : x => fr(x, 1);
+    return { label: F[0] + (d.name ? ' · ' + up(d.name) : ''), text: q => fmt(v * q), color: F[3] === 'sign' ? (v < 0 ? C.red : C.green) : C.ink }; }
+  // texte riche : *mots* surlignés ; renvoie la mise en page (lignes de mots) à la plus grande taille qui tient
+  function vtLayout(txt, maxW, maxH, z0, maxL){ const toks = []; let hl = false; up(txt).split(/\s+/).filter(Boolean).forEach(w => { let h = hl; if (w[0] === '*'){ h = true; w = w.slice(1); } const close = w.includes('*'); w = w.replace(/\*/g, ''); if (w) toks.push({ w, h }); hl = close ? false : h; });
+    for (let z = z0; z >= 40; z -= 6){ sx.font = `400 ${z}px ${AF}`; const sp = sx.measureText(' ').width, L = []; let cur = [], cw = 0;
+      toks.forEach(t => { const tw = sx.measureText(t.w).width + (t.h ? z * 0.3 : 0); if (cur.length && cw + sp + tw > maxW){ L.push({ ws: cur, w: cw }); cur = []; cw = 0; } cur.push(Object.assign({ tw }, t)); cw += (cur.length > 1 ? sp : 0) + tw; });
+      if (cur.length) L.push({ ws: cur, w: cw }); if ((L.length <= maxL && L.length * z * 1.14 <= maxH) || z - 6 < 40) return { L, z, sp, n: toks.length }; } }
+  function vtText(txt, cx, y0, y1, z0, maxW, p, o = {}){ const M = vtLayout(txt, maxW, y1 - y0, z0, o.maxL || 6); if (!M) return; const { L, z, sp, n } = M, lh = z * 1.14, step = Math.min(0.06, 0.45 / Math.max(1, n));
+    let y = (o.bottom ? y1 - L.length * lh : y0 + (y1 - y0 - L.length * lh) / 2) + z * 0.88, j = 0;
+    L.forEach(l => { let x = cx - l.w / 2; l.ws.forEach((t, ti) => { const nx = l.ws[ti + 1]; const a = ease(segp(p, j * step, j * step + 0.14)); j++; sx.save(); sx.globalAlpha *= a; sx.translate(0, (1 - a) * 18);
+      if (t.h){ sx.fillStyle = C.hlBg; R2(x - (ti && l.ws[ti - 1].h ? 2 : 0), y - z * 0.86, t.tw + (nx && nx.h ? sp + 4 : 0), z * 1.06, z * 0.12); sx.fill(); }
+      sx.font = `400 ${z}px ${AF}`; sx.textAlign = 'left'; sx.textBaseline = 'alphabetic'; const tx = x + (t.h ? z * 0.15 : 0);
+      if (o.stroke && !t.h){ sx.lineWidth = z * 0.14; sx.lineJoin = 'round'; sx.strokeStyle = 'rgba(0,0,0,.85)'; sx.strokeText(t.w, tx, y); }
+      sx.fillStyle = t.h ? C.hlInk : (o.color || C.ink); sx.fillText(t.w, tx, y); sx.restore(); x += t.tw + sp; }); y += lh; }); }
+  function vtFigCard(fig, X, Yy, W, H, p, dark){ const a = ease(segp(p, 0.25, 0.5)); if (a <= 0) return; sx.save(); sx.globalAlpha *= a; sx.translate(0, (1 - a) * 40);
+    sx.fillStyle = dark ? 'rgba(10,11,13,.72)' : C.card; R2(X, Yy, W, H, 30); sx.fill();
+    if (fig.label) T2(fig.label, X + W / 2, Yy + H * 0.24, fit2(fig.label, 40 * H / 360, W - 60, BF, 800), dark ? 'rgba(255,255,255,.85)' : C.dim, 'center', BF, 800);
+    const t = fig.text(ease(segp(p, 0.3, 0.75))), zz = fit2(t, (fig.small ? 90 : 190) * H / 360, W - 80); T2(t, X + W / 2, Yy + H * (fig.label ? 0.74 : 0.62), zz, dark && fig.color === C.ink ? '#fff' : fig.color); sx.restore(); }
+  function vtFaceOf(s){ if (getCfg().fmt !== 'verite' || !s || !/^p\d$/.test(s.k)) return null; const pp = fc().p, L = vtParse(lines(pp.phrases)[+s.k.slice(1) - 1]); return (L.face || (pp.face === '1' && !L.tag)) ? L : null; }
+  function vtFaceDraw(L, p){   // face caméra : ta webcam plein écran, la marque discrète en haut, la phrase en sous-titre (hors des zones cachées par YouTube)
+    camDraw(0, 0, 1080, 1920, false); const g = sx.createLinearGradient(0, 1000, 0, 1600); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); sx.fillStyle = g; sx.fillRect(0, 1000, 1080, 920);
+    const gt = sx.createLinearGradient(0, 0, 0, 260); gt.addColorStop(0, 'rgba(0,0,0,.45)'); gt.addColorStop(1, 'rgba(0,0,0,0)'); sx.fillStyle = gt; sx.fillRect(0, 0, 1080, 260);
+    const im = imgNow('data/wolf-tete.png'); if (im) sx.drawImage(im, 52, 82, 70, 70); T2('WOLF ACADEMY', 136, 118, 38, '#fff', 'left'); T2('INVEST · LA BOURSE, SIMPLEMENT', 136, 146, 20, 'rgba(255,255,255,.82)', 'left', BF, 800);
+    const d = DATA || {}; if (d.co){ sx.save(); sx.globalAlpha = 0.95; logo2(d.co, 970, 117, 42, true); sx.restore(); }
+    const fig = vtFig(L.tag, d); if (fig) vtFigCard(fig, 90, 250, 900, 300, p, true);
+    if (L.txt) vtText(L.txt, 470, 1150, 1540, 104, 820, p, { bottom: true, stroke: true, color: '#fff', maxL: 4 }); }
   // le dessin des autres modèles : chaque scène a sa mise en page, l'entrée est animée sur la durée de la scène
   function drawFmt(f, s, p, Rg){
     const d = DATA, pp = fc().p, k = Rg.k, Yf = q => Rg.y + Rg.h * q, cx = 540;
     if (s.k === 'fin') return drawFin(p, Rg, pp);
     if (DRAW2[f]) return DRAW2[f](s.k, p, Rg, pp, pp.nomA ? Object.assign({}, d, { name: pp.nomA }) : d);
     if (f === 'ecran' && s.k === 'titre'){ title(pp.titre, cx, Yf(0.18), 130 * k, 3); sx.save(); sx.globalAlpha *= ease(segp(p, 0.2, 0.45)); if (pp.sous) hl2(pp.sous, cx, Yf(0.47), 70 * k); sx.restore(); stk(pp.sticker, cx, Yf(0.75), 380 * k, segp(p, 0.3, 1)); }
+    if (f === 'verite'){
+      const i = +s.k.slice(1) - 1, L = vtParse(lines(pp.phrases)[i]), fig = vtFig(L.tag, d);
+      if (d.co){ const b = back(segp(p, 0, 0.3)); sx.save(); sx.translate(cx, Yf(0.075)); sx.scale(b, b); logo2(d.co, 0, 0, 56 * k, true); sx.restore(); }
+      const y0 = Yf(d.co ? 0.15 : 0.08);
+      if (fig && !L.txt) vtFigCard(fig, 60, Yf(0.3), 960, Rg.h * 0.4, p);
+      else if (fig){ vtText(L.txt, cx, y0, Yf(0.56), 140 * k, 940, p); vtFigCard(fig, 60, Yf(0.6), 960, Rg.h * 0.32, p); }
+      else { vtText(L.txt, cx, y0, Yf(i === 0 && pp.sticker ? 0.62 : 0.9), 150 * k, 940, p); if (i === 0 && pp.sticker) stk(pp.sticker, cx, Yf(0.8), 330 * k, segp(p, 0.3, 1)); } }
     if (f === 'explique'){
       const pts = lines(pp.points);
       if (s.k === 'titre'){ let y = Yf(0.12); if (pp.co){ const b = back(segp(p, 0, 0.35)); sx.save(); sx.translate(cx, y); sx.scale(b, b); logo2(pp.co, 0, 0, 80 * k, true); sx.restore(); y += 150 * k; }
@@ -1665,6 +1725,7 @@ const SHORT = (() => {
       const pp = fc().p, a = ease(segp(cur.p, 0, 1)); sx.save(); sx.globalAlpha = a; T2(up(pp.titre).slice(0, 48), 540, 150, fit2(up(pp.titre).slice(0, 48), 70, 980), C.ink);
       screenDraw(30, 200, 1020, 760); camDraw(130, 1000, 820, 600, false, 40); sx.lineWidth = 6; sx.strokeStyle = C.gold; R2(130, 1000, 820, 600, 40); sx.stroke(); sx.restore();
       const im = imgNow('data/wolf-tete.png'); if (im) sx.drawImage(im, 350, 1622, 52, 52); T2('Wolf Academy Invest', 565, 1660, 32, C.sig, 'center', BF, 700); }
+    else if (cur && vtFaceOf(cur.s)){ const a = ease(segp(cur.p, 0, 0.12)); sx.save(); sx.globalAlpha = a; vtFaceDraw(vtFaceOf(cur.s), cur.p); sx.restore(); }
     else {
       const Rg = region();
       if (LAY === 'split') camDraw(0, 0, 1080, 700, false);
@@ -1723,6 +1784,11 @@ const SHORT = (() => {
       <label class="sd-f">Zoom sur l’écran<select data-sd-p="zoom">${[['1', 'Écran entier'], ['1.5', 'Zoom ×1,5'], ['2', 'Zoom ×2'], ['3', 'Zoom ×3']].map(([v, l]) => `<option value="${v}" ${String(p.zoom) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="sd-f">Zone zoomée<select data-sd-p="focus">${[['c', 'Centre'], ['hg', 'Haut gauche'], ['h', 'Haut'], ['hd', 'Haut droite'], ['g', 'Gauche'], ['d', 'Droite'], ['bg', 'Bas gauche'], ['b', 'Bas'], ['bd', 'Bas droite']].map(([v, l]) => `<option value="${v}" ${p.focus === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="sd-sub">Astuce : partage une FENÊTRE (TradingView, l’onglet Analyse…) et garde le Studio visible à côté pour utiliser → et Espace. Le zoom se change même pendant l’enregistrement.</p>` + txtIn('fin', 'Encadré de fin', 'Pour la suite');
+    if (f === 'verite') return coPick('Entreprise (facultatif : son logo et ses vrais chiffres)', 'co')
+      + `<label class="sd-f">Affichage des phrases<select data-sd-p="face"><option value="" ${!p.face ? 'selected' : ''}>Texte en grand (fond uni)</option><option value="1" ${p.face === '1' ? 'selected' : ''}>Face caméra : toi en plein écran, la phrase en sous-titre</option></select></label>`
+      + area('phrases', 'Tes phrases : une ligne = un écran (8 au plus)', 'Une phrase par ligne')
+      + `<p class="sd-f" style="font-size:12px;opacity:.8;line-height:1.5;margin:0">Écris comme tu parles. <b>*mot*</b> = surligné en jaune.<br>Le vrai chiffre de l’entreprise entre crochets : <b>[résultat] [marge] [fcf] [ca] [croissance] [per] [dette] [capi] [rendement] [1 an]</b>, ou ton propre chiffre : <b>[=−340 M€ | pertes 2025]</b>.<br>Une ligne qui commence par <b>@</b> = face caméra (une ligne avec seulement <b>@</b> = toi en plein écran, sans texte). Les phrases avec un chiffre restent en écran texte.</p>`
+      + stkSel('sticker', 'Loup de la 1re phrase (écran texte)') + txtIn('fin', 'Encadré de fin', 'Pour la suite');
     if (f === 'explique') return txtIn('titre', 'Titre') + txtIn('sous', 'Encadré sous le titre') + area('points', 'Tes points (un par ligne, 5 au plus)', 'Un point par ligne') + coPick('Entreprise (logo, facultatif)', 'co') + stkSel('sticker', 'Loup du titre') + txtIn('fin', 'Encadré de fin', 'Pour la suite');
     if (f === 'chute' || f === 'monte') return coPick('Action', 'co') + `<label class="sd-f">${f === 'monte' ? 'Plus bas' : 'Plus haut'} cherché sur<select data-sd-p="yrs">${[['1', '1 an'], ['2', '2 ans'], ['3', '3 ans'], ['5', '5 ans'], ['10', '10 ans'], ['max', 'Tout l’historique']].map(([v, l]) => `<option value="${v}" ${String(p.yrs) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
       + stkSel('sticker', 'Loup du choc') + area('raisons', f === 'monte' ? 'Pourquoi ça monte (une raison par ligne)' : 'Pourquoi ça chute (une raison par ligne)') + txtIn('question', 'La question') + txtIn('verdict', 'Ton verdict (apparaît sous la question)') + stkSel('sticker2', 'Loup de la question') + txtIn('fin', 'Encadré de fin', 'Pour la suite');
@@ -1907,6 +1973,7 @@ const SHORT = (() => {
       if (k === 'yt') return `Wolf Portfolio, semaine ${d.week} : ${pr(d.wolf)} (${verdict}) #shorts\n\nLe bilan de la semaine ${d.week} de mon portefeuille public, le Wolf Portfolio.\n\n📊 Cette semaine\n• Wolf Portfolio : ${pr(d.wolf)}\n• CAC 40 : ${pr(d.cac)}\n• S&P 500 (en euros) : ${pr(d.spx)}\n• Depuis le lancement : ${pr(d.since.wolf)}\n\n🔁 ${opLine}${d.top[0] ? `\n🥇 En tête : ${d.top[0].name} (${pr(d.top[0].v)})` : ''}${d.flop[0] ? `\n🔻 Lanterne rouge : ${d.flop[0].name} (${pr(d.flop[0].v)})` : ''}\n\n🎥 L'analyse complète, c'est samedi sur la chaîne. Abonne-toi pour ne pas la rater.\n⚠️ Contenu éducatif, pas un conseil en investissement. Les performances passées ne préjugent pas des performances futures.\n\n#shorts #bourse #investissement #wolfportfolio #cac40 #sp500 #actions #portefeuille #pea #wolfacademyinvest ${firm.join(' ')}`.trim();
       return `🐺 Semaine ${d.week} pour le Wolf Portfolio : ${pr(d.wolf)} !\n\nPendant ce temps, le CAC 40 fait ${pr(d.cac)} et le S&P 500 ${pr(d.spx)} en euros. Depuis le lancement, le portefeuille affiche ${pr(d.since.wolf)}.\n\n👉 ${opLine}.${d.top[0] ? `\n🥇 ${d.top[0].name} mène la danse (${pr(d.top[0].v)}).` : ''}\n\nEt toi, ta semaine en bourse, c'était comment ? Dis-le en commentaire 👇\nL'analyse complète arrive samedi sur YouTube.\n\n⚠️ Pas un conseil en investissement.\n#bourse #investissement #wolfportfolio ${firm.slice(0, 2).join(' ')}`.trim(); }
     if (f === 'ecran') return pack(pp.titre || 'Regarde ça', `${pp.titre || ''}${pp.sous ? ' : ' + pp.sous : ''}`, `🐺 ${pp.titre || ''}${pp.sous ? '\n' + pp.sous : ''}`, '');
+    if (f === 'verite'){ const L = lines(pp.phrases).map(l => vtParse(l).txt.replace(/\*/g, '')).filter(Boolean), t0 = pp.co ? tag(pp.co.name) : ''; return pack(L[0] || 'La vérité du loup', L.join('\n'), '🐺 ' + L.join('\n'), '#bourse #investir #mindset ' + t0); }
     if (f === 'explique'){ const L = lines(pp.points), t0 = pp.co ? tag(pp.co.name) : ''; return pack(pp.titre, `${pp.titre}\n\n${L.map((l, i) => (i + 1) + '. ' + l).join('\n')}`, `💡 ${pp.titre}\n\n${L.map(l => '👉 ' + l).join('\n')}`, '#educationfinanciere #apprendre ' + t0); }
     if (f === 'monte'){ const t0 = tag(d.name); return pack(`${d.name} : ${sgn(d.drop, 0)} depuis son plus bas`, `${d.name} a pris ${fr(Math.abs(d.drop), 0)} % depuis son plus bas (${money(d.max, d.ccy)} → ${money(d.last, d.ccy)}).\n\nPourquoi ?\n${lines(pp.raisons).map(l => '• ' + l).join('\n')}\n\n${pp.question}${pp.verdict ? ' ' + pp.verdict + '.' : ''}`,
       `📈 ${d.name} : ${sgn(d.drop, 0)} depuis son plus bas.\n\n${lines(pp.raisons).map(l => '• ' + l).join('\n')}\n\n${pp.question}`, t0 + ' #hausse #bourse'); }
