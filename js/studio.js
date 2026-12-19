@@ -1840,6 +1840,8 @@ const SHORT = (() => {
     if (getCfg().layout !== 'none' && !cam) startCam();
     wakeOn(); lastK = null;
   }
+  // Retour au toucher en mode tournage : petite vibration + bouton qui s'enfonce (on sait que la tape est passée)
+  function tapFx(b){ if (!shooting) return; try { navigator.vibrate && navigator.vibrate(12); } catch(e){} if (b){ b.classList.add('sd-hit'); setTimeout(() => b.classList.remove('sd-hit'), 140); } }
   function exitShoot(){ shooting = false; wakeOff(); document.body.classList.remove('sd-shooting'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e){} }
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && shooting && !recording && !countdown) exitShoot(); });
   // Fin d'enregistrement sur téléphone : partager directement (galerie, YouTube, WhatsApp…) en plus du fichier téléchargé.
@@ -1927,8 +1929,8 @@ const SHORT = (() => {
       if (e.code === 'Space'){ toggleFreeze(); return true; } if (['ArrowRight', 'PageDown'].includes(e.key)){ if (!countdown) next(); return true; } if (['ArrowLeft', 'PageUp'].includes(e.key)){ if (!countdown) prev(); return true; } return false; },
     click(b){ const ds = b.dataset;
       if (ds.sdS === 'play'){ toggleFreeze(); return true; }
-      if (ds.sdS === 'next'){ next(); return true; }
-      if (ds.sdS === 'prev'){ prev(); return true; }
+      if (ds.sdS === 'next'){ if (!countdown) next(); tapFx(b); return true; }
+      if (ds.sdS === 'prev'){ if (!countdown) prev(); tapFx(b); return true; }
       if (ds.sdS === 'restart'){ tt = 0; playing = true; last = performance.now(); syncPlay(); return true; }
       if (ds.sdS === 'cam'){ cam ? (stopCam(), view()) : startCam(); return true; }
       if (ds.sdS === 'scr'){ startScreen(); return true; }

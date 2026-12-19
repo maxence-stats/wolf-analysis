@@ -4939,6 +4939,17 @@ body.sd-shooting .sd-shootbar .sd-rec{width:72px;height:72px;font-size:28px;back
 body.sd-shooting .sd-shootbar .sd-cd{width:auto;padding:0 12px;border-radius:28px;font-size:15px}
 body.sd-shooting .sd-shootbar small{color:rgba(255,255,255,.7);font:500 11px var(--font-body);text-align:center;text-shadow:0 1px 2px #000}
 body.sd-shooting .sd-shootbar .sd-rec.on{animation:sdRecPulse 1.2s infinite}
+/* 2026-12-19 : tapes plus réactives au trépied (plus de double-tap = zoom, plus d'attente de 0,3 s), gros boutons, retour visuel */
+body.sd-shooting, body.sd-shooting *{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+body.sd-shooting .sd-shootbar div{gap:18px;align-items:center}
+body.sd-shooting .sd-shootbar button{width:68px;height:68px;font-size:26px;opacity:.9;transition:transform .08s ease,background .08s ease}
+body.sd-shooting .sd-shootbar button[data-sd-s="next"]{width:92px;height:92px;font-size:38px;background:rgba(20,20,20,.7);border-color:#fff;opacity:1}
+body.sd-shooting .sd-shootbar .sd-rec{width:84px;height:84px;font-size:32px}
+body.sd-shooting .sd-shootbar button:active, body.sd-shooting .sd-shootbar button.sd-hit{transform:scale(.88);background:rgba(255,255,255,.35)}
+body.sd-shooting .sd-shootbar .sd-cd{width:auto;height:44px;padding:0 14px;border-radius:24px;font-size:15px}
+body.sd-shooting .sd-shootbar button{flex-shrink:0}
+body.sd-shooting .sd-shootbar button[data-sd-s="shootx"]{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;width:46px;height:46px;font-size:18px}
+body.sd-shooting .sd-shootbar .sd-cd{position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px}
 @keyframes sdRecPulse{50%{box-shadow:0 0 0 10px rgba(198,40,40,.35)}}
 .sd-done{position:fixed;inset:0;z-index:7000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 .sd-done>div{background:var(--panel-2);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px;width:min(420px,100%);color:var(--text)}
