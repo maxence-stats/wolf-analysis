@@ -2,24 +2,19 @@
    COFFRE (2026-12-19) : copie CHIFFRÉE du portefeuille perso pour le téléphone.
    ------------------------------------------------------------------------------------------------
    Le site du téléphone est PUBLIC (GitHub Pages + branche « donnees-publiques ») : tout fichier envoyé peut être lu par
-   n'importe qui. Le PEA, le CTO, l'épargne et les SCPI partent donc CHIFFRÉS (AES-GCM 256 bits), avec une clé tirée d'une
-   phrase secrète choisie par l'utilisateur (PBKDF2-SHA256, 600 000 tours, sel aléatoire). Sans la phrase, le fichier est
-   illisible. La phrase n'est JAMAIS envoyée ni écrite : le PC et le téléphone gardent seulement la clé dérivée, chacun
-   dans son navigateur (localStorage, hors de la liste KEYS de stockage-fichier.js : elle ne part pas dans Google Drive).
+   n'importe qui. Le PEA, le CTO, l'épargne et les SCPI partent donc CHIFFRÉS (AES-GCM 256 bits).
+   Choix de l'utilisateur (2026-12-19) : AUCUNE phrase à retenir. Le PC tire une clé ALÉATOIRE de 256 bits et la donne au
+   téléphone UNE fois, par un lien (la clé est après le « # » : un navigateur ne l'envoie jamais au serveur). Le téléphone la
+   garde ; ensuite le code 4242 suffit (simple cache-écran : la vraie protection est la clé, impossible à deviner, alors
+   qu'un code à 4 chiffres se casse en quelques secondes). Clés dans localStorage, hors de la liste KEYS de
+   stockage-fichier.js : elles ne partent pas dans Google Drive.
    ================================================================================================ */
 (function(){
 'use strict';
-const ITER = 600000;
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 async function pipe(u8, Stream){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer()); }
 
-// Clé brute (32 octets, base64) tirée de la phrase et du sel.
-async function derive(phrase, saltB64){
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(phrase).normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(saltB64), iterations: ITER }, base, 256);
-  return b64(new Uint8Array(bits));
-}
 const aes = (rawB64, use) => crypto.subtle.importKey('raw', unb64(rawB64), 'AES-GCM', false, [use]);
 const newSalt = () => b64(crypto.getRandomValues(new Uint8Array(16)));
 
@@ -28,7 +23,7 @@ async function seal(obj, key){   // key = { salt, raw }
   if (typeof CompressionStream === 'function'){ data = await pipe(data, CompressionStream); z = 1; }
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aes(key.raw, 'encrypt'), data));
-  return { v: 1, alg: 'AES-GCM', kdf: 'PBKDF2-SHA256', it: ITER, salt: key.salt, iv: b64(iv), z, ct: b64(ct), at: new Date().toISOString() };
+  return { v: 1, alg: 'AES-GCM', kdf: 'cle', salt: key.salt, iv: b64(iv), z, ct: b64(ct), at: new Date().toISOString() };
 }
 async function open(blob, raw){
   const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, await aes(raw, 'decrypt'), unb64(blob.ct)));
@@ -37,24 +32,45 @@ async function open(blob, raw){
 }
 
 const KEY_PC = 'wolfCoffrePc', KEY_TEL = 'wolfCoffreTel';
+const SITE = 'https://maxence-stats.github.io/wolf-analysis/';
 const get = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch(e){ return null; } };
 const set = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch(e){} };
+const url64 = s => s.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unurl64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return s; };
+
+// Téléphone : un lien « …#cle=<id>.<clé> » ouvert une fois range la clé puis disparaît de la barre d'adresse.
+function readLink(){
+  try {
+    const m = /[#&]cle=([A-Za-z0-9_-]{8,40})\.([A-Za-z0-9_-]{40,60})/.exec(location.hash || '');
+    if (!m) return false;
+    const raw = unurl64(m[2]); if (unb64(raw).length !== 32) return false;
+    set(KEY_TEL, { salt: unurl64(m[1]), raw, at: new Date().toISOString() });
+    history.replaceState(null, '', location.pathname + location.search);
+    return true;
+  } catch(e){ return false; }
+}
+const linkRead = readLink();
+if (linkRead) window.addEventListener('DOMContentLoaded', () => {   // confirmation visible quelques secondes
+  const t = document.createElement('div');
+  t.textContent = '✔ Clé reçue : ce téléphone peut ouvrir ton perso. Va dans 💼 Portefeuille et tape ton code.';
+  t.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:3000;max-width:90vw;padding:12px 16px;border-radius:12px;background:#4FD1A5;color:#0D1013;font:600 14px sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+  document.body.appendChild(t); setTimeout(() => t.remove(), 7000);
+});
 
 window.WOLF_COFFRE = {
-  derive, seal, open, newSalt, ITER,
-  // PC : clé qui chiffre la copie envoyée au téléphone
-  pcKey: () => get(KEY_PC),
-  async setPhrase(phrase){ const salt = newSalt(); const key = { salt, raw: await derive(phrase, salt), at: new Date().toISOString() }; set(KEY_PC, key); return key; },
+  seal, open, linkRead,
+  // PC : clé aléatoire qui chiffre la copie envoyée au téléphone (créée une fois, gardée)
+  pcKey: () => { const k = get(KEY_PC); return k && k.kind === 'cle' ? k : null; },
+  newKey(){ const k = { kind: 'cle', salt: newSalt(), raw: b64(crypto.getRandomValues(new Uint8Array(32))), at: new Date().toISOString() }; set(KEY_PC, k); return k; },
+  link: k => k ? SITE + '#cle=' + url64(k.salt) + '.' + url64(k.raw) : '',
   clearPc: () => set(KEY_PC, null),
-  // Téléphone : clé retenue après la première ouverture réussie
+  // Téléphone
   telKey: () => get(KEY_TEL),
-  async unlock(blob, phrase){
+  async unlock(blob){
     const k = get(KEY_TEL);
-    if (!phrase && k && k.salt === blob.salt) return open(blob, k.raw);
-    if (!phrase) throw new Error('phrase secrète demandée');
-    const raw = await derive(phrase, blob.salt), out = await open(blob, raw);   // lève une erreur si la phrase est fausse
-    set(KEY_TEL, { salt: blob.salt, raw });
-    return out;
+    if (!k) throw new Error('ce téléphone n\'a pas encore la clé : ouvre une fois le lien donné par le PC');
+    if (k.salt !== blob.salt) throw new Error('la clé a changé sur le PC : ouvre le nouveau lien donné par le PC');
+    return open(blob, k.raw);
   },
   forgetTel: () => set(KEY_TEL, null)
 };

@@ -445,9 +445,9 @@ function mergePerso(P){
     if (!o || !o.d.length || (s.d.length && s.d[s.d.length - 1] > o.d[o.d.length - 1])) S[k] = s;
   });
 }
-async function unlockRO(phrase){
+async function unlockRO(){
   if (!persoBlob || !window.WOLF_COFFRE) throw new Error('aucune copie perso reçue du PC');
-  persoPlain = await WOLF_COFFRE.unlock(persoBlob, phrase);
+  persoPlain = await WOLF_COFFRE.unlock(persoBlob);
   try { persoUnlocked = true; } catch(e){}
   mergePerso(persoPlain); await livePricesRO(); ui.acc = 'patri';
 }
@@ -577,8 +577,12 @@ function render(){
   let body;
   const patri = ui.acc === 'patri';
   const telK = RO && window.WOLF_COFFRE && WOLF_COFFRE.telKey(), telKnown = !!(telK && persoBlob && telK.salt === persoBlob.salt);
-  const lockBar = !locked ? null : RO ? `<div class="mp-card mp-lock"><div class="mp-lock-ico">🔒</div><div><b>Chiffres fictifs et montants floutés</b><p>${persoBlob ? 'Copie chiffrée reçue du PC le ' + new Date(persoBlob.at).toLocaleDateString('fr-FR') + ' à ' + new Date(persoBlob.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '. ' + (telKnown ? 'Ce téléphone connaît ta clé.' : 'Tape ta phrase secrète (une seule fois sur ce téléphone).') : 'Le PC n\'a encore envoyé aucune copie perso : sur le PC, « 📱 Perso sur le téléphone ».'}${persoErr ? ' <b style="color:var(--red)">' + esc(persoErr) + '</b>' : ''}</p></div>
-      ${persoBlob ? (telKnown ? '' : '<input type="password" autocomplete="current-password" id="mpLockInput" placeholder="Phrase secrète">') + `<button class="refresh-btn" id="mpLockBtn">${telKnown ? '🔓 Afficher mes vrais chiffres' : 'Déverrouiller'}</button>` : ''}</div>`
+  const roMsg = !persoBlob ? 'Le PC n\'a encore envoyé aucune copie perso : sur le PC, « 📱 Perso sur le téléphone ».'
+    : !telK ? 'Ce téléphone n\'a pas encore la clé : ouvre une seule fois le lien donné par le PC (« 📱 Perso sur le téléphone »).'
+    : !telKnown ? 'La clé a changé sur le PC : ouvre le nouveau lien donné par le PC.'
+    : 'Copie reçue du PC le ' + new Date(persoBlob.at).toLocaleDateString('fr-FR') + ' à ' + new Date(persoBlob.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '. Tape ton code.';
+  const lockBar = !locked ? null : RO ? `<div class="mp-card mp-lock"><div class="mp-lock-ico">🔒</div><div><b>Chiffres fictifs et montants floutés</b><p>${roMsg}${persoErr ? ' <b style="color:var(--red)">' + esc(persoErr) + '</b>' : ''}</p></div>
+      ${telKnown ? '<input type="password" inputmode="numeric" autocomplete="off" id="mpLockInput" placeholder="Code"><button class="refresh-btn" id="mpLockBtn">Déverrouiller</button>' : ''}</div>`
     : `<div class="mp-card mp-lock"><div class="mp-lock-ico">🔒</div><div><b>Chiffres fictifs et montants floutés</b><p>Les vrais montants du PEA et du CTO s'affichent avec ton code.</p></div>
       <input type="password" inputmode="numeric" maxlength="8" id="mpLockInput" placeholder="Code"><button class="refresh-btn" id="mpLockBtn">Déverrouiller</button></div>`
   ;
@@ -1844,14 +1848,13 @@ function wire(){
   const szb = page.querySelector('[data-mp-sizing]'); if (szb) szb.addEventListener('click', openSizing);
   const mx = page.querySelector('[data-mp-msgx]'); if (mx) mx.addEventListener('click', () => { ui.msg = null; render(); });
   const lk = page.querySelector('#mpLockBtn');
-  if (lk && RO){   // téléphone : phrase secrète (ou clé déjà retenue), déchiffrement de la copie perso
-    const go = async () => { const inp = page.querySelector('#mpLockInput'), v = inp ? inp.value : '';
-      if (inp && !v.trim()) return inp.focus();
-      lk.disabled = true; lk.textContent = '⏳ Déchiffrement…'; persoErr = null;
-      try { await unlockRO(v || null); }
-      catch(e){ persoErr = /phrase/.test(e.message || '') ? e.message : 'phrase secrète incorrecte'; if (!v) WOLF_COFFRE.forgetTel(); }
+  if (lk && RO){   // téléphone : code 4242 puis déchiffrement avec la clé reçue par le lien du PC
+    const go = async () => { const inp = page.querySelector('#mpLockInput'), v = inp.value.trim();
+      if (!(typeof persoSimpleHash === 'function' && persoSimpleHash(v) === PERSO_LOCK_HASH)){ inp.value = ''; inp.placeholder = 'Code incorrect'; return inp.focus(); }
+      lk.disabled = true; lk.textContent = '⏳ Ouverture…'; persoErr = null;
+      try { await unlockRO(); } catch(e){ persoErr = e.message || 'copie illisible'; }
       render(); };
-    lk.addEventListener('click', go); const li = page.querySelector('#mpLockInput'); if (li) li.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    lk.addEventListener('click', go); page.querySelector('#mpLockInput').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
   } else if (lk){ const go = () => { const inp = page.querySelector('#mpLockInput'), v = inp.value.trim();
       if (typeof persoSimpleHash === 'function' && typeof PERSO_LOCK_HASH !== 'undefined' && persoSimpleHash(v) === PERSO_LOCK_HASH){
         try { persoUnlocked = true; } catch(e){}   // jamais mémorisé : reverrouillé à la prochaine ouverture
@@ -1951,34 +1954,33 @@ async function publicSnapshotQuiet(){
 }
 // Copie PERSO pour le téléphone (2026-12-19) : tout le fichier sauf la corbeille, avec les cours de tous les titres. Elle est
 // CHIFFRÉE par publier.js (WOLF_COFFRE.seal) avant de quitter le PC : jamais envoyée en clair.
-// Fenêtre « 📱 Perso sur le téléphone » (PC) : choix de la phrase secrète. Seule la clé qui en est tirée reste dans ce navigateur.
+// Fenêtre « 📱 Perso sur le téléphone » (PC) : clé aléatoire créée par l'appli (aucune phrase à retenir) et lien à ouvrir UNE
+// fois sur le téléphone ; ensuite le code 4242 suffit sur le téléphone, même sans le PC.
 function openCoffre(){
   const old = document.getElementById('mpCoffre'); if (old) old.remove();
   if (!persoOk()){ ui.msg = { err: true, text: 'Déverrouille d\'abord le PEA / CTO avec ton code.' }; return render(); }
-  const k = window.WOLF_COFFRE && WOLF_COFFRE.pcKey();
+  let k = window.WOLF_COFFRE && WOLF_COFFRE.pcKey(), fresh = false;
+  if (!k){ k = WOLF_COFFRE.newKey(); fresh = true; window.dispatchEvent(new Event('wolf:saved')); }
+  const link = WOLF_COFFRE.link(k);
+  const mail = 'mailto:?subject=' + encodeURIComponent('Wolf Analysis - lien du téléphone') + '&body=' + encodeURIComponent('Ouvre ce lien une fois sur ton téléphone :\n\n' + link);
   const el = document.createElement('div'); el.className = 'mp-modal-bg'; el.id = 'mpCoffre';
   el.innerHTML = `<div class="mp-modal mp-coffre"><div class="mp-modal-head"><h3>📱 Mon perso sur le téléphone</h3><button class="mp-x" data-cf-x>✕</button></div>
-    <p>Le site du téléphone est <b>public</b> : ton PEA, ton CTO, ton épargne et tes SCPI y partent donc <b>chiffrés</b> avec une phrase secrète. Sans elle, le fichier en ligne est illisible.
-    Le code 4242 ne suffit pas (il se devine en une seconde) : choisis une vraie phrase, au moins 4 mots ou 16 caractères, par exemple trois mots au hasard et un nombre.</p>
-    <p>${k ? '✔ Envoi chiffré activé depuis le ' + new Date(k.at).toLocaleDateString('fr-FR') + '. Changer la phrase : le téléphone la redemandera.' : 'Pas encore activé.'}</p>
-    <label class="mp-f">Phrase secrète<input type="password" autocomplete="new-password" data-cf-a></label>
-    <label class="mp-f">La même, encore une fois<input type="password" autocomplete="new-password" data-cf-b></label>
-    <p class="mp-cf-err" data-cf-err></p>
-    <div class="mp-modal-foot">${k ? '<button class="mp-ghost" data-cf-off>Arrêter l\'envoi</button>' : ''}<button class="refresh-btn" data-cf-ok>${k ? 'Changer la phrase' : 'Activer'}</button></div>
-    <p class="mp-sub">Note la phrase quelque part de sûr : elle n'est enregistrée nulle part, ni sur le PC ni en ligne. Sur le téléphone : onglet Mes portefeuilles › Mon patrimoine › la taper une fois.</p></div>`;
+    <p>${fresh ? '✔ Envoi activé.' : '✔ Envoi activé depuis le ' + new Date(k.at).toLocaleDateString('fr-FR') + '.'} Ton PEA, ton CTO, ton épargne et tes SCPI partent vers le téléphone, <b>chiffrés</b> avec une clé créée par l'appli : tu n'as rien à retenir.</p>
+    <p><b>Une seule fois</b> : ouvre ce lien sur ton téléphone (envoie-le-toi par mail ou WhatsApp). Il donne la clé au téléphone. Ensuite, sur le téléphone, tu tapes juste <b>4242</b>, même quand le PC est éteint.</p>
+    <input class="mp-cf-link" readonly value="${esc(link)}" data-cf-link>
+    <div class="mp-modal-foot"><button class="mp-ghost" data-cf-off>Arrêter l'envoi</button><button class="mp-ghost" data-cf-new>Nouvelle clé</button><a class="mp-ghost" href="${esc(mail)}">✉ Par mail</a><button class="refresh-btn" data-cf-copy>📋 Copier le lien</button></div>
+    <p class="mp-sub">Garde ce lien pour toi : il ouvre tes chiffres. « Nouvelle clé » rend l'ancien lien inutile (à faire si tu l'as envoyé à quelqu'un par erreur) ; il faudra ouvrir le nouveau sur le téléphone.</p></div>`;
   document.body.appendChild(el);
-  const q = s2 => el.querySelector(s2), close = () => el.remove(), err = t => { q('[data-cf-err]').textContent = t; };
+  const q = s2 => el.querySelector(s2), close = () => el.remove();
   q('[data-cf-x]').addEventListener('click', close); el.addEventListener('click', e => { if (e.target === el) close(); });
-  q('[data-cf-ok]').addEventListener('click', async () => {
-    const a = q('[data-cf-a]').value, b = q('[data-cf-b]').value;
-    if (a.length < 16 && a.trim().split(/\s+/).length < 4) return err('Trop court : au moins 4 mots ou 16 caractères.');
-    if (a !== b) return err('Les deux phrases sont différentes.');
-    q('[data-cf-ok]').disabled = true; err('⏳ Calcul de la clé…');
-    try { await WOLF_COFFRE.setPhrase(a); close(); ui.msg = { text: '📱 Envoi chiffré activé : ton perso part vers le téléphone (visible d\'ici 5 minutes).' }; render();
-      window.dispatchEvent(new Event('wolf:saved')); }
-    catch(e){ err('Impossible : ' + e.message); q('[data-cf-ok]').disabled = false; }
+  q('[data-cf-link]').addEventListener('focus', e => e.target.select());
+  q('[data-cf-copy]').addEventListener('click', async e => {
+    try { await navigator.clipboard.writeText(link); } catch(x){ q('[data-cf-link]').select(); document.execCommand('copy'); }
+    e.target.textContent = '✔ Copié';
   });
-  const off = q('[data-cf-off]'); if (off) off.addEventListener('click', () => { WOLF_COFFRE.clearPc(); close(); ui.msg = { text: 'Envoi du perso arrêté : la copie en ligne est retirée au prochain envoi.' }; render(); window.dispatchEvent(new Event('wolf:saved')); });
+  q('[data-cf-new]').addEventListener('click', () => { WOLF_COFFRE.newKey(); close(); window.dispatchEvent(new Event('wolf:saved')); openCoffre(); });
+  q('[data-cf-off]').addEventListener('click', () => { WOLF_COFFRE.clearPc(); close(); ui.msg = { text: 'Envoi du perso arrêté : la copie en ligne est retirée au prochain envoi.' }; render(); window.dispatchEvent(new Event('wolf:saved')); });
+  render();
 }
 async function persoSnapshotQuiet(){
   if (RO) return null;

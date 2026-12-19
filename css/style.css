@@ -4955,4 +4955,7 @@ body.sd-shooting .sd-shootbar .sd-rec.on{animation:sdRecPulse 1.2s infinite}
 .mp-coffre input{padding:10px 12px;border-radius:10px;border:1px solid var(--hair);background:var(--panel);color:var(--text);font:500 15px var(--font-body)}
 .mp-cf-err{color:var(--red)!important;min-height:1.2em}
 .mp-coffre .mp-sub{font-size:12px}
+.mp-coffre .mp-cf-link{width:100%;box-sizing:border-box;font-size:12px;margin:6px 0}
+.mp-coffre .mp-modal-foot{flex-wrap:wrap}
+.mp-coffre a.mp-ghost{text-decoration:none;display:inline-flex;align-items:center}
 .mp-lock input[type=password]:not([inputmode]){min-width:180px}
