@@ -179,11 +179,29 @@ async function checkVersion(){
     const remote = [...doc.querySelectorAll('script[src*="?v="], link[href*="?v="]')].map(e => (e.getAttribute('src') || e.getAttribute('href'))).join('|');
     const a = document.activeElement, typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
     const busy = typing || document.querySelector('.at-modal-bg, .mp-modal-bg, .at-fiche, .stylo-on');
-    if (remote && remote !== myVersion() && !busy) location.reload();
+    if (remote && remote !== myVersion() && !busy){
+      // Garde-fou : une seule tentative par version distante toutes les 2 minutes (jamais de boucle de rechargements)
+      const memo = (() => { try { return JSON.parse(sessionStorage.getItem('wolfVerTry')) || {}; } catch(x){ return {}; } })();
+      if (memo.v === remote && Date.now() - memo.t < 120000) return;
+      try { sessionStorage.setItem('wolfVerTry', JSON.stringify({ v: remote, t: Date.now() })); } catch(x){}
+      // Adresse neuve (?maj=…) : le téléphone ne peut pas resservir l'ancienne page gardée en mémoire (GitHub la garde 10 min)
+      location.replace(location.pathname + '?maj=' + Date.now() + location.hash);
+    }
   } catch(e){ /* hors ligne : on réessaiera */ }
   checking = false;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+window.addEventListener('pageshow', () => checkVersion());   // aussi à l'ouverture de l'appli (pas seulement au retour)
+setTimeout(checkVersion, 3000);
+// Après une mise à jour : adresse nettoyée et petit message
+if (/[?&]maj=\d+/.test(location.search)){
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch(e){}
+  window.addEventListener('DOMContentLoaded', () => {
+    const t = document.createElement('div'); t.textContent = '✔ Appli mise à jour';
+    t.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:3000;padding:10px 16px;border-radius:12px;background:#D9A441;color:#0D1013;font:600 14px sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    document.body.appendChild(t); setTimeout(() => t.remove(), 4000);
+  });
+}
 setInterval(checkVersion, 10 * 60 * 1000);
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addButton); else addButton();

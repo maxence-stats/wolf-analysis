@@ -978,7 +978,7 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   `git push` de `data/public` seulement) : Wolf Portfolio SEUL (`MP_UI.publicSnapshot`, jamais PEA/CTO), Atelier (sans
   corbeille) + images citées, Prix par secteur (`js/liste-prix.js`), données Analyse. Sans serveur local, `mes-portefeuilles.js`,
   `atelier.js`, `liste-prix.js` passent en `RO` (lecture seule). Appli installable : `manifest.webmanifest`, `icons/`, pas de
-  service worker ; la page se recharge seule si `index.html` annonce une nouvelle version (`js/publier.js`).
+  service worker ; la page se recharge seule si `index.html` annonce une nouvelle version (`js/publier.js` : vérifié à l'ouverture, au retour sur l'appli et toutes les 10 min ; rechargement sur une adresse neuve `?maj=…` car GitHub Pages garde la page 10 min en cache, une seule tentative par version et par 2 min, message « ✔ Appli mise à jour »).
 
 - **Téléphone à jour tout seul (2026-12-02, serveur v=27)** : avant, rien ne partait sans clic sur « 🌐 Publier en ligne ». Maintenant
   `autoPublish()` (js/publier.js) envoie le Wolf Portfolio SEUL (`MP_UI.publicSnapshotQuiet`, fichier relu, jamais PEA/CTO, revérifié par le
