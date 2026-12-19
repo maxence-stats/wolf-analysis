@@ -186,8 +186,9 @@
     const rng = M.rng || 3, rTools = [1, 2, 3, 5, 0].map(y => '<button class="tdb-seg' + (rng === y ? ' on' : '') + '" data-rng="' + y + '">' + (y ? y + ' an' + (y > 1 ? 's' : '') : 'Max') + '</button>').join('');
     const charts1 = box('tdbPxCanvas', 'Cours MSTR et mes scénarios', 'Cours hebdomadaire TradingView ; lignes = prix de l\'action dans chaque scénario, trait bleu = actif net par action aujourd\'hui.', rTools) +
       '<div class="tdb-grid2">' + box('tdbMultCanvas', 'Combien la Bourse a payé ses bitcoins, dans le temps', 'Chargement de l\'historique TradingView…') +
-      box('tdbHoldCanvas', 'Bitcoins détenus et bitcoins par action', 'La hausse des bitcoins par action = « BTC Yield » : ' + fr(b.btcYieldYtd, 1) + ' % depuis le 1er janvier (plus d\'actions créées que de bitcoins achetés).') + '</div>' +
-      box('tdbBuyCanvas', 'Ses achats de bitcoin (cours du bitcoin en blanc)', 'Chaque point = un achat, au prix payé (taille = nombre de BTC achetés ; rouge = vente). Trait or = son prix de revient moyen. Barres en bas = BTC achetés par mois.');
+      box('tdbHoldCanvas', 'Combien de bitcoin dans une action', 'Chargement…', ['sats', 'pct', 'btc'].map(m => '<button class="tdb-seg' + ((M.hm || 'sats') === m ? ' on' : '') + '" data-hm="' + m + '">' + { sats: 'En satoshis', pct: 'En % par an', btc: 'BTC détenus' }[m] + '</button>').join('')) + '</div>' +
+      box('tdbBuyCanvas', 'Ses achats de bitcoin (cours du bitcoin en blanc)', 'Chaque point = un achat, au prix payé (taille = nombre de BTC achetés ; rouge = vente). Trait or = son prix de revient moyen. Barres en bas = BTC achetés par mois.') +
+      (d.financement && d.financement.length ? box('tdbFinCanvas', 'D\'où vient l\'argent, et où il va', 'Chargement…', ['m', 'q'].map(g => '<button class="tdb-seg' + ((M.fg || 'm') === g ? ' on' : '') + '" data-fg="' + g + '">' + (g === 'm' ? 'Par mois' : 'Par trimestre') + '</button>').join('')) : '');
 
     // 5. Ce qui passe avant l'action
     const items = d.converts.map(x => ({ k: x.nom.replace('Convert', 'Obligation'), v: x.notional, t: 'coupon ' + fr(x.coupon, 3) + ' % · remboursable dès le ' + frDate(x.put), col: '#8B93A0' }))
@@ -200,6 +201,8 @@
     root.innerHTML = head + calcHtml + multHtml + tiles + scHtml + charts1 + seniorHtml;
     $('tdbRefresh').onclick = async () => { M.liveAt = null; await renderMstr(root); };
     root.querySelectorAll('[data-rng]').forEach(x => x.onclick = () => { M.rng = +x.dataset.rng; root.querySelectorAll('[data-rng]').forEach(y => y.classList.toggle('on', y === x)); drawPx(); });
+    root.querySelectorAll('[data-fg]').forEach(x => x.onclick = () => { M.fg = x.dataset.fg; root.querySelectorAll('[data-fg]').forEach(y => y.classList.toggle('on', y === x)); drawFin(); });
+    root.querySelectorAll('[data-hm]').forEach(x => x.onclick = () => { M.hm = x.dataset.hm; root.querySelectorAll('[data-hm]').forEach(y => y.classList.toggle('on', y === x)); drawHoldings(); });
     root.querySelectorAll('[data-zoom]').forEach(x => x.onclick = () => zoom(x.dataset.zoom, x.closest('.tdb-card').querySelector('h3').textContent));
     const upd = () => {
       const all = { defV: SC_DEF_V };
@@ -214,7 +217,7 @@
     };
     root.querySelectorAll('.tdb-sc2 input').forEach(i => i.addEventListener('input', upd));
     if (typeof ensureChartJs === 'function') await ensureChartJs();
-    upd(); drawHoldings();
+    upd(); drawHoldings(); drawFin();
     const h = await loadHist(); M.h = h;
     drawPx(); drawMult(); drawBuys();
   }
@@ -283,15 +286,89 @@
   }
 
   function holdingsAt(iso){ let r = 0; for (const a of M.data.achats){ if (a[0] <= iso) r = a[4]; else break; } return r; }
+  /* Bitcoin dans une action (2026-12-16, demande de l'utilisateur : « un endroit en pourcentage, un endroit en chiffres »).
+     Mesure = satoshis par action DILUÉE (BTC détenus ÷ actions diluées de strategy.com), la même que le « BTC Yield » de Strategy.
+     3 vues : en satoshis (courbe), en % par an (BTC Yield de chaque année, l'année en cours depuis le 1er janvier), BTC détenus. */
+  function satsSeries(){
+    const d = M.data, byD = {};
+    d.actions.forEach(a => { if (a.diluted) byD[a.d] = { d: a.d, btc: a.btc, sh: a.diluted }; });
+    d.achats.forEach(a => { if (a[6]) byD[a[0]] = { d: a[0], btc: a[4], sh: a[6] }; });
+    return Object.values(byD).sort((x, y) => x.d.localeCompare(y.d)).map(p => Object.assign(p, { s: p.btc / p.sh * 1e8 }));
+  }
   function drawHoldings(){
-    const d = M.data, pts = d.actions.map(a => [a.d, a.btc, a.diluted]).concat(d.achats.filter(a => a[6]).map(a => [a[0], a[4], a[6]])).sort((x, y) => x[0].localeCompare(y[0]));
-    mk('tdbHoldCanvas', { type: 'line', data: { datasets: [
-      { label: 'BTC détenus', data: d.achats.map(a => ({ x: ts(a[0]), y: a[4] })), stepped: true, borderColor: T().gold, backgroundColor: 'rgba(242,196,61,0.10)', fill: 'origin', borderWidth: 2, pointRadius: 0, yAxisID: 'y' },
-      { label: 'Satoshis par action (dilué)', data: pts.map(p => ({ x: ts(p[0]), y: p[1] / p[2] * 1e8 })), borderColor: T().blue, borderWidth: 2, pointRadius: 2, yAxisID: 'y1' }
-    ] }, options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'nearest', intersect: false }, plugins: { legend: { labels: { boxWidth: 12 } }, tooltip: { callbacks: { title: it => new Date(it[0].parsed.x).toLocaleDateString('fr-FR'), label: c => c.dataset.label + ' : ' + fr(c.parsed.y) } } },
-      scales: { x: { type: 'linear', grid: { display: false }, ticks: { maxTicksLimit: 7, callback: dateTick } },
-        y: { grid: gridY(), ticks: { callback: v => fr(v / 1000) + ' k' }, title: { display: true, text: 'BTC détenus' } },
-        y1: { position: 'right', grid: { display: false }, ticks: { callback: v => fr(v / 1000) + ' k' }, title: { display: true, text: 'sats par action' } } } } });
+    const d = M.data, mode = M.hm || 'sats', S = satsSeries(), note = $('tdbHoldCanvasNote'), last = S[S.length - 1];
+    const peak = S.reduce((m, p) => p.s > m.s ? p : m, S[0]);
+    const yEnd = y => { let r = null; S.forEach(p => { if (p.d <= y + '-12-31') r = p; }); return r; };
+    const y0 = +S[0].d.slice(0, 4), yN = +last.d.slice(0, 4), years = [];
+    for (let y = y0 + 1; y <= yN; y++){ const a = yEnd(y - 1), b = yEnd(y); if (a && b && b !== a) years.push({ y, a, b, v: b.s / a.s - 1, ytd: y === yN && b.d < y + '-12-31' }); }
+    const tip = { title: it => new Date(it[0].parsed.x).toLocaleDateString('fr-FR') };
+    const base = { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'nearest', intersect: false }, plugins: { legend: { display: false } } };
+    if (mode === 'pct'){
+      mk('tdbHoldCanvas', { type: 'bar', data: { labels: years.map(o => o.y + (o.ytd ? ' (depuis le 1er janv.)' : '')), datasets: [
+        { label: 'Bitcoin par action sur l\'année', data: years.map(o => o.v * 100), backgroundColor: years.map(o => o.v >= 0 ? 'rgba(79,209,165,0.75)' : 'rgba(229,99,107,0.8)'), borderRadius: 4 }
+      ] }, options: Object.assign({}, base, { interaction: { mode: 'index', intersect: false }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const o = years[c.dataIndex]; return [pct(o.v, 1) + ' de bitcoin par action', fr(o.a.s) + ' → ' + fr(o.b.s) + ' satoshis', 'BTC ' + pct(o.b.btc / o.a.btc - 1, 0) + ' · actions ' + pct(o.b.sh / o.a.sh - 1, 0)]; } } } },
+        scales: { x: { grid: { display: false } }, y: { grid: gridY(), ticks: { callback: v => fr(v) + ' %' } } } }) });
+    } else if (mode === 'btc'){
+      mk('tdbHoldCanvas', { type: 'line', data: { datasets: [
+        { label: 'BTC détenus', data: d.achats.map(a => ({ x: ts(a[0]), y: a[4] })), stepped: true, borderColor: T().gold, backgroundColor: 'rgba(242,196,61,0.10)', fill: 'origin', borderWidth: 2, pointRadius: 0 }
+      ] }, options: Object.assign({}, base, { plugins: { legend: { display: false }, tooltip: { callbacks: Object.assign({ label: c => fr(c.parsed.y) + ' BTC' }, tip) } },
+        scales: { x: { type: 'linear', grid: { display: false }, ticks: { maxTicksLimit: 7, callback: dateTick } }, y: { grid: gridY(), ticks: { callback: v => fr(v / 1000) + ' k BTC' } } } }) });
+    } else {
+      mk('tdbHoldCanvas', { type: 'line', data: { datasets: [
+        { label: 'Satoshis par action', data: S.map(p => ({ x: ts(p.d), y: p.s, p })), borderColor: T().blue, backgroundColor: 'rgba(74,159,224,0.10)', fill: 'origin', borderWidth: 2.2, pointRadius: 0, pointHoverRadius: 4 },
+        { label: 'Plus haut', data: [{ x: ts(peak.d), y: peak.s, p: peak }], borderColor: T().green, backgroundColor: T().green, pointRadius: 5, showLine: false },
+        { label: 'Aujourd\'hui', data: [{ x: ts(last.d), y: last.s, p: last }], borderColor: T().gold, backgroundColor: T().gold, pointRadius: 5, showLine: false }
+      ] }, options: Object.assign({}, base, { plugins: { legend: { display: false }, tooltip: { callbacks: Object.assign({ label: c => { const p = c.raw.p; return [fr(p.s) + ' satoshis par action', fr(p.btc) + ' BTC ÷ ' + fr(p.sh / 1e6, 1) + ' M d\'actions']; } }, tip) } },
+        scales: { x: { type: 'linear', grid: { display: false }, ticks: { maxTicksLimit: 7, callback: dateTick } }, y: { grid: gridY(), suggestedMin: 0, ticks: { callback: v => fr(v / 1000) + ' k sats' } } } }) });
+    }
+    if (!note) return;
+    const cur = years[years.length - 1], stat = (k, v, cls) => '<span class="tdb-stat">' + k + ' <b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></span>';
+    const dP = last.s / peak.s - 1;
+    note.innerHTML = stat('Aujourd\'hui', fr(last.s) + ' sats') + stat('Plus haut (' + frDate(peak.d) + ')', fr(peak.s) + ' sats') +
+      stat('Depuis le plus haut', pct(dP, 1), dP >= 0 ? 'pos' : 'neg') + (cur ? stat(cur.ytd ? 'Depuis le 1er janvier' : String(cur.y), pct(cur.v, 1), cur.v >= 0 ? 'pos' : 'neg') : '') + '<br>' +
+      (last === peak ? 'Le bitcoin par action est à son plus haut.' :
+        'Depuis le plus haut : bitcoins <b>' + pct(last.btc / peak.btc - 1, 1) + '</b>, actions <b>' + pct(last.sh / peak.sh - 1, 1) + '</b>. ' +
+        (last.sh / peak.sh > last.btc / peak.btc ? 'Strategy a créé des actions plus vite qu\'elle n\'a acheté de bitcoins : chaque action contient moins de bitcoin. C\'est ce chiffre que l\'actionnaire doit voir monter.' : 'Chaque action contient plus de bitcoin.')) +
+      ' <span class="tdb-dim">Satoshis par action diluée (1 BTC = 100 millions de satoshis), comme le « BTC Yield » de Strategy · relevé strategy.com du ' + frDate(last.d) + '.</span>';
+  }
+
+  /* D'où vient l'argent (2026-12-16, demande de l'utilisateur : « comment elle lève son argent, je dois voir l'évolution »).
+     Source : les 8-K hebdomadaires de Strategy (tableau « ATM Update » = actions vendues et produit net par titre, « Repurchase » = rachats,
+     note de bas de page = usage). Relevés par Claude dans mstr.json « financement » : {d, du, au, src:{MSTR,STRC,STRF,STRK,STRD,STRE,CONV,AUTRE} M$,
+     rach:{titre: M$}, btc: M$, divReserve: M$ (réserve USD utilisée pour les dividendes), usdReserve, usdCash}. Au-dessus de zéro = argent levé ;
+     en dessous = rachats ; trait vert = argent mis dans le bitcoin. Les semaines sans 8-K ne sont pas couvertes (signalé). */
+  const FIN_SRC = [['MSTR', 'Actions MSTR (ordinaires)', '#D9A441'], ['STRC', 'STRC', '#4A9FE0'], ['STRF', 'STRF', '#7FB8EA'], ['STRK', 'STRK', '#2E6FA8'],
+    ['STRD', 'STRD', '#A9CDEF'], ['STRE', 'STRE (en euros)', '#5AA0A8'], ['CONV', 'Obligations convertibles', '#8B93A0'], ['BTCV', 'Ventes de bitcoin', '#F08A4B'], ['AUTRE', 'Autre', '#5C6470']];
+  function drawFin(){
+    const d = M.data, F = d.financement, note = $('tdbFinCanvasNote'); if (!F || !F.length || !$('tdbFinCanvas')) return;
+    const g = M.fg || 'm', key = iso => g === 'm' ? iso.slice(0, 7) : iso.slice(0, 4) + '-T' + (Math.floor((+iso.slice(5, 7) - 1) / 3) + 1);
+    const lab = k => g === 'm' ? ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][+k.slice(5, 7) - 1] + ' ' + k.slice(2, 4) : k.slice(5) + ' ' + k.slice(0, 4);
+    const B = {};
+    F.forEach(f => { const k = key(f.au || f.d), o = B[k] || (B[k] = { src: {}, rach: 0, btc: 0, div: 0 });
+      Object.entries(f.src || {}).forEach(([s, v]) => { const t = FIN_SRC.some(x => x[0] === s) ? s : 'AUTRE'; o.src[t] = (o.src[t] || 0) + (+v || 0); });
+      Object.values(f.rach || {}).forEach(v => { o.rach += +v || 0; }); o.btc += +f.btc || 0; o.div += +f.divReserve || 0; });
+    const K = Object.keys(B).sort();
+    const ds = FIN_SRC.filter(x => K.some(k => B[k].src[x[0]])).map(x => ({ label: x[1], data: K.map(k => B[k].src[x[0]] || 0), backgroundColor: x[2], stack: 's', order: 2 }));
+    if (K.some(k => B[k].rach)) ds.push({ label: 'Rachats de STRC', data: K.map(k => -B[k].rach), backgroundColor: 'rgba(229,99,107,0.85)', stack: 's', order: 2 });
+    ds.push({ label: 'Mis dans le bitcoin', type: 'line', data: K.map(k => B[k].btc), borderColor: '#4FD1A5', backgroundColor: '#4FD1A5', borderWidth: 2.5, pointRadius: 3, order: 1 });
+    mk('tdbFinCanvas', { type: 'bar', data: { labels: K.map(lab), datasets: ds }, options: { responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { boxWidth: 12 } }, tooltip: { filter: c => Math.abs(c.parsed.y) > 0.05, callbacks: { label: c => c.dataset.label + ' : ' + fr(Math.abs(c.parsed.y), 0) + ' M$' + (c.parsed.y < 0 ? ' (sortie)' : '') } } },
+      scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, grid: gridY(), ticks: { callback: v => (Math.abs(v) >= 1000 ? fr(v / 1000, 1) + ' Md' : fr(v)) + ' $' } } } } });
+    if (!note) return;
+    // Synthèse sur 3 mois glissants
+    const last = F.map(f => f.au || f.d).sort().pop(), from = new Date(Date.parse(last) - 91 * 864e5).toISOString().slice(0, 10);
+    const R = F.filter(f => (f.au || f.d) > from), tot = {}; let lev = 0, rach = 0, btc = 0, div = 0;
+    R.forEach(f => { Object.entries(f.src || {}).forEach(([s, v]) => { tot[s] = (tot[s] || 0) + (+v || 0); lev += +v || 0; }); Object.values(f.rach || {}).forEach(v => { rach += +v || 0; }); btc += +f.btc || 0; div += +f.divReserve || 0; });
+    const share = s => lev ? fr((tot[s] || 0) / lev * 100, 0) + ' %' : '—';
+    const mstrM = tot.MSTR || 0, prefM = lev - mstrM - (tot.CONV || 0) - (tot.BTCV || 0);
+    const lr = F.filter(f => f.usdReserve != null).sort((a, b) => (a.au || a.d).localeCompare(b.au || b.d)).pop();
+    const stat = (k, v, cls) => '<span class="tdb-stat">' + k + ' <b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></span>';
+    note.innerHTML = '<b>Sur les 3 derniers mois</b> (8-K du ' + frDate(from) + ' au ' + frDate(last) + ') :<br>' +
+      stat('Argent levé', bn(lev * 1e6)) + stat('dont actions MSTR', share('MSTR')) + stat('dont préférentielles', lev ? fr(prefM / lev * 100, 0) + ' %' : '—') + (tot.BTCV ? stat('dont ventes de bitcoin', share('BTCV'), 'neg') : '') +
+      stat('Rachats de préférentielles', bn(rach * 1e6), rach ? 'neg' : '') + stat('Mis dans le bitcoin', bn(btc * 1e6), 'pos') + (div ? stat('Dividendes payés par la réserve', bn(div * 1e6)) : '') +
+      (lr ? stat('Réserve USD', bn(lr.usdReserve * 1e6)) : '') + '<br>' +
+      'Au-dessus de zéro : l\'argent levé, titre par titre. En dessous : les rachats. Trait vert : ce qui a vraiment acheté du bitcoin. ' +
+      '<span class="tdb-dim">Source : déclarations 8-K hebdomadaires de Strategy (produit net des ventes « ATM »), relevées par Claude. Une semaine sans déclaration n\'apparaît pas.</span>';
   }
 
   // Achats : cours du bitcoin, un point par achat (taille = volume), prix de revient moyen, volume mensuel en barres.
