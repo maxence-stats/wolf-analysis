@@ -536,6 +536,18 @@ historique du multiple brut avec moyenne / médiane / plus haut / plus bas (seul
 semaine), BTC détenus et sats par action, achats (points au prix payé, taille = volume, ventes en rouge, trait or = prix de revient moyen,
 barres = BTC achetés par mois), ce qui passe avant l'action en barres. Le tableau des 129 achats et les tableaux de dette ont été retirés
 (« je préfère un graphique »).
+**Bitcoin par action (2026-12-16)** : le graphique à deux axes (BTC détenus + sats par action, jugé « bizarre ») est remplacé par
+« Combien de bitcoin dans une action » à 3 vues : En satoshis (sats par action DILUÉE, plus haut et aujourd'hui marqués), En % par an
+(BTC Yield de chaque année recalculé, l'année en cours depuis le 1er janvier : −6,7 % au 14/12, identique à strategy.com), BTC détenus ;
+sous le graphique, l'explication chiffrée de la baisse depuis le plus haut (BTC vs actions). Le basic du 2025-06-30 publié par strategy.com
+(261,3 M = classe A seule) est mis à null. L'appli ne peut PAS lire strategy.com elle-même (CORS, et le terminal reçoit 403) : la mise à
+jour passe toujours par Claude dans le navigateur (`__NEXT_DATA__.buildId` puis `/_next/data/<build>/en/ledger.json` → `bitcoinData`,
+signe d'une vente déduit de la baisse de `btc_holdings` ; `debt.json` → `mstrStats` = bilan du jour : cash, pref, actions, parts de chaque préférentielle).
+**D'où vient l'argent (2026-12-16)** : graphique `tdbFinCanvas` (`drawFin`, par mois / trimestre) : barres empilées = argent levé par titre (MSTR, STRC,
+STRF, STRK, STRD, STRE, convertibles, ventes de bitcoin), en dessous = rachats de STRC, trait vert = argent mis dans le bitcoin ; synthèse sur 3 mois.
+Données = mstr.json `financement` (80 déclarations 8-K, janv. 2025 → 14/12/2026, format décrit dans `financementSource`), relevées par Claude :
+URL du PDF = `sec.url` de chaque ligne du ledger ; WebFetch enregistre le PDF, puis Read (pages 2-4 : « ATM Update », « Repurchase », « USD Reserve »).
+Injecter pdf.js dans une page est refusé. Une semaine sans achat de BTC n'a pas toujours de 8-K dans le ledger : pas couverte.
 
 ### Onglet Wolf Portfolio (fait, fonctionnel)
 Lit un **deuxième onglet du même Google Sheet publié** : "Wolf portefeuille"
@@ -767,7 +779,11 @@ Les anciennes pages Sheet (Wolf Portfolio, Perso) sont conservées telles quelle
 - **Performance expliquée (2026-12-16, après « 17 %, c'est bizarre »)** : le calcul était juste (pertes comprises) mais mal lu.
   « Performance » = TWR (1 € placé au départ, comme un indice) : PEA + CTO 2026 = +17,5 % car le PEA (≈ 8 k€) a fait +18 % au 1er
   semestre et les ≈ 12 k€ versés en juillet-août n'ont rien gagné ensuite. Ajouts : sous « Plus-value », « soit X % de l'argent versé »
-  (valeur de départ + versements) ; carte « D'où vient ma plus-value » (`E.lineBilan` / `bilanHtml`) = chaque titre de la période,
+  (valeur de départ + versements), REMPLACÉ le même jour par un bandeau en tête « J'ai mis → J'ai aujourd'hui = J'ai gagné (€ et %) »
+  (`.mp-simple`, mis = valeur de départ + versements − retraits ; l'utilisateur veut CE chiffre en gros, le reste en dessous). Les cases
+  TWR, TRI et « vs CAC / S&P » (écarts de TWR, incompris) sont RETIRÉES du bloc : à la place « Si j'avais mis le même argent, aux mêmes dates,
+  dans un indice » (`E.sameMoneyIndex` : départ + chaque versement achète l'indice le jour même) en € et %, + « je fais mieux / moins bien de X € ».
+  PEA + CTO 2026 : moi +1 955 € (+7,6 %), CAC 40 −790 € (−3,1 %), S&P 500 en € +1 296 € (+5,0 %). Le graphique est passé en GAIN EN € (« Mon gain face au même argent placé dans les indices », `E.gainCurves`) et les cartes de comptes en % de gain réel : plus aucun TWR affiché dans Mes portefeuilles (moteur gardé : Studio / Publications s'en servent) ; carte « D'où vient ma plus-value » (`E.lineBilan` / `bilanHtml`) = chaque titre de la période,
   gagnant ou perdant, total = plus-value au centime (vérifié : 1 955 € sur 25 lignes) ; gain fait AVANT le suivi sur une position de
   départ avec `pruEur` affiché à part, non compté (ASML : +322 €). Données à corriger par l'utilisateur : essais SRD (−232,49 € le 03/08,
   CTO) saisis en RETRAIT au lieu de FRAIS (une perte), et liquidités de départ du PEA manquantes.
@@ -972,6 +988,24 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   EN DIRECT sur le scanner TradingView (`livePricesRO`, `tvRawSnapshot` quand `TV_ONLINE`), aussi à chaque retour sur l'appli. Prix par
   secteur (`AUTO_PRIX = false`), Atelier et historiques de l'onglet Analyse : toujours au clic. Le correctif a été mis sur master SEUL
   (sans Le Live), puis master fusionné dans la branche de travail pour que « Publier en ligne » continue de passer.
+
+- **Perso et shorts sur le téléphone (2026-12-19, serveur v=28)** : (1) **PEA / CTO / épargne / SCPI** partent vers le téléphone
+  CHIFFRÉS (`js/coffre.js` = `WOLF_COFFRE` : AES-GCM, clé PBKDF2-SHA256 600 000 tours tirée d'une PHRASE SECRÈTE ; le code 4242 n'est
+  qu'un cache-écran). PC : bouton « 📱 Perso sur le téléphone » de Mes portefeuilles (choix de la phrase, clé dérivée gardée dans
+  localStorage `wolfCoffrePc`, PAS dans `KEYS`) ; `autoPublish` envoie `perso.enc.json` (`MP_UI.persoSnapshotQuiet` puis `seal`), ou
+  `{off:true}` si désactivé ; le serveur REFUSE tout `perso.enc.json` qui contient autre chose que les champs du coffre. Téléphone :
+  carte « Mon patrimoine » + verrou (classe `.mp-ro-perso`), phrase tapée une fois (clé retenue `wolfCoffreTel`), reverrouillé à chaque
+  ouverture (un tap « 🔓 Afficher mes vrais chiffres »), lecture seule, copie déchiffrée en mémoire seulement (`mergePerso`).
+  (2) **Studio sur téléphone** : le websocket TradingView refuse tout autre site (vérifié) → le PC envoie les clôtures HEBDO ajustées
+  d'un univers de titres (`priceUniverse` : Analyse, `data/tv-watchlists.json`, Prix par secteur, Wolf, Studio, Tier list, indices et
+  matières premières ; JAMAIS les titres seulement en PEA/CTO), relues en arrière-plan (`/api/publish/autoprices` → processus
+  `publish_prices.py --symbols-file --no-logos`, par paquets de 120, toutes les 20 h) dans `publication-auto/prices/`, envoyées sur
+  `donnees-publiques` avec `studio.json` (miniatures + programmes) et `stk/<clé>.png` (loups des shorts). `js/telephone.js` répond en
+  ligne à `/api/tv/history?…&adj=1` (cours publiés + cours du moment du scanner) et `/api/tv/search` (scanner, actions/ETF/indices).
+  Studio en ligne (`PHONE`) : réglages des shorts dans localStorage `wolfStudioTel`, caméra avant, bouton « 📱 Plein écran pour filmer »
+  (`enterShoot` : aperçu plein écran, ◀ ⏺ ▶ ✕ et prompteur en surimpression NON filmés), à la fin « 📤 Enregistrer / partager »
+  (`navigator.share`). Testé le 2026-12-19 (simulation téléphone) : 13 modèles sur 15 OK ; « Fiche thèse » reste PC seulement (aperçus
+  non publiés : ils montrent le verdict). Un titre hors univers n'a pas de cours sur le téléphone (message explicite).
 
 ### Logo, paniers, publications (2026-11-11)
 - **Logo unique = tête de loup `data/wolf-tete.png`** (fournie par l'utilisateur, « garde celui-ci pour tout le site ») : barre de

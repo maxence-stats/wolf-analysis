@@ -30,6 +30,10 @@ const wolfUrl = (ref, small) => {
   if (ref.startsWith('media:')) return '/api/atelier/media?f=' + encodeURIComponent(ref.slice(6));
   return '/api/studio/wolf?s=' + (small ? 't' : 'f') + '&f=' + encodeURIComponent(POSES[ref] || ref);
 };
+// Téléphone (2026-12-19) : site en ligne, sans le serveur du PC. Cours et recherche passent par js/telephone.js, les loups
+// des shorts par la copie envoyée par le PC (stk/<clé>.png), les réglages restent sur le téléphone (localStorage).
+const PHONE = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const TEL_KEY = 'wolfStudioTel';
 let bankList = null, bankAt = 0;   // fichiers des banques (chemins relatifs) ; relus à chaque ouverture de l'onglet (images ajoutées entre-temps)
 async function loadBank(force){
   if (bankList && !force && Date.now() - bankAt < 20000) return bankList; bankAt = Date.now();
@@ -609,6 +613,12 @@ function render(cv, t, st, ctx){ x = cv.getContext('2d'); x.setTransform(cv.widt
 /* ======================= STOCKAGE (fichier studio.json) ======================= */
 let D = null, serverOk = false, dirty = false, saving = false, saveTimer = null, conflict = false, saveErr = null, lastSaved = null, pendingDeleted = [];
 async function load(){
+  if (PHONE){   // miniatures et programmes : copie envoyée par le PC (lecture) ; réglages des shorts : ce téléphone
+    let pub = null; try { pub = typeof wolfPublicCopy === 'function' ? await wolfPublicCopy('studio.json', 'at') : null; } catch(e){}
+    let loc = {}; try { loc = JSON.parse(localStorage.getItem(TEL_KEY)) || {}; } catch(e){}
+    D = { version: 1, revision: 0, items: (pub && pub.items) || {}, custom: [], fav: loc.fav || [], progs: (pub && pub.progs) || {}, progTrash: [], short: loc.short || {}, trash: [] };
+    serverOk = true; return;
+  }
   try { const p = await fetch('/api/ia/ping', { cache: 'no-store' }); const j = await p.json(); serverOk = !!(j && j.ok && j.v >= 20); } catch(e){ serverOk = false; }
   if (!serverOk){ D = null; return; }
   try {
@@ -621,6 +631,7 @@ async function load(){
 function markDirty(){ if (!D) return; dirty = true; saveErr = null; status(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 800); }
 async function save(keepalive){
   if (!serverOk || !D || conflict || !dirty) return;
+  if (PHONE){ try { localStorage.setItem(TEL_KEY, JSON.stringify({ short: D.short, fav: D.fav })); lastSaved = new Date(); saveErr = null; } catch(e){ saveErr = 'mémoire du téléphone pleine'; } dirty = false; status(); return; }
   if (saving){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); return; }
   saving = true; dirty = false; status();
   const deleted = pendingDeleted.slice();
@@ -637,7 +648,8 @@ async function save(keepalive){
 }
 function status(){ const el = $('sdStatus'); if (!el) return;
   let t, c = '';
-  if (!serverOk){ t = '⚠ Serveur local absent : lance l’appli avec le raccourci « Wolf Analysis » (rien ne peut être enregistré)'; c = 'err'; }
+  if (PHONE && !saveErr){ t = '📱 Téléphone : réglages des shorts gardés sur ce téléphone · miniatures et programmes reçus du PC'; }
+  else if (!serverOk){ t = '⚠ Serveur local absent : lance l’appli avec le raccourci « Wolf Analysis » (rien ne peut être enregistré)'; c = 'err'; }
   else if (conflict){ t = '⚠ Modifié dans un autre onglet'; c = 'err'; }
   else if (saveErr){ t = '⚠ Non enregistré : ' + saveErr + ' (nouvel essai…)'; c = 'err'; }
   else if (saving || dirty){ t = '… enregistrement'; c = 'wait'; }
@@ -880,7 +892,7 @@ const SHORT = (() => {
     triste: ['Emoji triste', SE + 'triste.png'], facepalm: ['Emoji facepalm', SE + 'facepalm.png'], fusee: ['Emoji fusée', SE + 'fusee.png'], feu: ['Emoji feu', SE + 'feu.png'], argent: ['Emoji argent', SE + 'argent.png'], popcorn: ['Emoji popcorn', SE + 'popcorn.png'],
     loupe: ['Emoji loupe', SE + 'loupe.png'], bravo: ['Emoji bravo', SE + 'bravo.png'], couronne: ['Emoji couronne', SE + 'couronne.png'], hurle: ['Emoji hurle', SE + 'hurle.png'], coeur: ['Emoji cœur', SE + 'coeur.png'], cafe: ['Emoji café', SE + 'cafe.png'], rire2: ['Emoji rire', SE + 'rire.png'],
     choque: ['Emoji choqué', SE2 + 'choque.png'], diamond: ['Emoji diamond hands', SE2 + 'diamond_hands.png'], taureau: ['Emoji taureau', SE2 + 'taureau.png'], ours: ['Emoji ours', SE2 + 'ours.png'], hype: ['Emoji hype', SE2 + 'hype.png'], pouce: ['Emoji pouce', SE2 + 'pouce.png'], dort: ['Emoji dort', SE2 + 'dort.png'], salut: ['Emoji salut', SE2 + 'salu.png'] };
-  const stkUrl = k => (k && STK[k]) ? wolfUrl(STK[k][1]) : '';
+  const stkUrl = k => (k && STK[k]) ? (PHONE && window.WOLF_TEL ? WOLF_TEL.PUB + 'stk/' + k + '.png' : wolfUrl(STK[k][1])) : '';
 
   /* --- modèles (formats) de shorts --- */
   const lines = s => String(s || '').split(/\n+/).map(z => z.trim()).filter(Boolean);
@@ -1673,7 +1685,7 @@ const SHORT = (() => {
   let lastK = null;
   function uiTick(){ const el = $('sdShortTime'); if (el){ const cur = at(tt), a = active(), i = cur ? a.indexOf(cur.s) + 1 : 0;
       el.textContent = (fc().manual ? 'Étape ' + i + ' / ' + a.length : fr(tt, 1) + ' s / ' + Math.round(total()) + ' s') + (!playing ? ' · ❄ figé' : '') + (recording ? ' · ⏺ ENREGISTREMENT' : ''); }
-    const cur = at(tt), pt = $('sdPrompt'); if (cur && pt && cur.s.k !== lastK){ lastK = cur.s.k; const o = fc(), S0 = scn(cur.s.k); pt.textContent = (o.texts[cur.s.k] != null && o.texts[cur.s.k] !== '' ? o.texts[cur.s.k] : (DATA && S0 ? safeSay(S0) : '')); document.querySelectorAll('#sdScenes li').forEach(li => li.classList.toggle('on', li.dataset.k === cur.s.k)); } }
+    const cur = at(tt), pt = $('sdPrompt'); if (cur && pt && cur.s.k !== lastK){ lastK = cur.s.k; const o = fc(), S0 = scn(cur.s.k); pt.textContent = (o.texts[cur.s.k] != null && o.texts[cur.s.k] !== '' ? o.texts[cur.s.k] : (DATA && S0 ? safeSay(S0) : '')); const ps = $('sdPromptShoot'); if (ps) ps.textContent = pt.textContent; document.querySelectorAll('#sdScenes li').forEach(li => li.classList.toggle('on', li.dataset.k === cur.s.k)); } }
   const safeSay = S0 => { try { return S0.say(DATA, fc().p) || ''; } catch(e){ return ''; } };
 
   /* --- interface --- */
@@ -1735,7 +1747,8 @@ const SHORT = (() => {
     b.innerHTML = `<div class="sd-short">
       <div class="sd-phonebox"><div class="sd-phone"><canvas id="sdShortCv" width="1080" height="1920" aria-label="Aperçu du short (clic = étape suivante)"></canvas></div>
         <div class="sd-sctrl"><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-main" data-sd-s="next">Suivant ▶</button><button type="button" data-sd-s="play">${playing ? '⏸ Figer' : '▶ Lecture'}</button><button type="button" data-sd-s="restart">↺</button><span id="sdShortTime" class="sd-time"></span></div>
-        <div class="sd-sctrl"><button type="button" class="sd-rec" id="sdRecBtn" data-sd-s="rec">${recording ? '⏹ Arrêter l’enregistrement' : '⏺ Enregistrer le short'}</button></div>
+        <div class="sd-sctrl"><button type="button" class="sd-rec" id="sdRecBtn" data-sd-s="rec">${recording ? '⏹ Arrêter l’enregistrement' : '⏺ Enregistrer le short'}</button><button type="button" class="sd-shootbtn" data-sd-s="shoot">📱 Plein écran pour filmer</button></div>
+        <div class="sd-shootbar"><p id="sdPromptShoot"></p><div><button type="button" data-sd-s="prev" aria-label="Étape précédente">◀</button><button type="button" class="sd-rec" data-sd-s="rec" aria-label="Enregistrer / arrêter">${recording ? '⏹' : '⏺'}</button><button type="button" data-sd-s="next" aria-label="Étape suivante">▶</button><button type="button" data-sd-s="shootx" aria-label="Quitter le plein écran">✕</button></div></div>
         <p class="sd-sub"><b>Pendant que tu filmes :</b> <kbd>→</kbd> ou clic sur l’aperçu = étape suivante, <kbd>←</kbd> = précédente (une télécommande de présentation marche aussi), <kbd>Espace</kbd> = figer l’écran (ta webcam et ta voix continuent d’être enregistrées). Ces boutons ne sont pas filmés.</p></div>
       <div class="sd-sside">
         <div class="sd-prompt"><small>Prompteur · texte de l’étape en cours</small><p id="sdPrompt"></p></div>
@@ -1775,10 +1788,11 @@ const SHORT = (() => {
       const c = getCfg(); if (c.cam) cs.value = c.cam; if (c.mic) ms.value = c.mic; } catch(e){} }
   async function startCam(){
     stopCam(); const c = getCfg(), cs = $('sdCamSel'), ms = $('sdMicSel');
-    const vid = cs && cs.value ? { deviceId: { exact: cs.value } } : true, aud = ms && ms.value ? { deviceId: { exact: ms.value }, echoCancellation: true, noiseSuppression: true } : true;
+    const vid = cs && cs.value && !(PHONE && !c.cam) ? { deviceId: { exact: cs.value } } : { facingMode: 'user' }, aud = ms && ms.value ? { deviceId: { exact: ms.value }, echoCancellation: true, noiseSuppression: true } : true;
     try { cam = await navigator.mediaDevices.getUserMedia({ video: Object.assign(typeof vid === 'object' ? vid : {}, { width: { ideal: 1280 }, height: { ideal: 720 } }), audio: aud });
       camVideo = document.createElement('video'); camVideo.muted = true; camVideo.playsInline = true; camVideo.srcObject = cam; await camVideo.play();
-      if (cs) c.cam = cs.value; if (ms) c.mic = ms.value; persist(); }
+      const real = cam.getVideoTracks()[0] && cam.getVideoTracks()[0].getSettings ? cam.getVideoTracks()[0].getSettings().deviceId : '';
+      c.cam = real || (cs ? cs.value : ''); if (ms) c.mic = ms.value; persist(); }
     catch(e){ cam = null; camVideo = null; const w = $('sdPrompt'); if (w) w.textContent = '⚠ Webcam ou micro refusés : ' + e.message; }
     if (!recording) view();
   }
@@ -1801,12 +1815,38 @@ const SHORT = (() => {
     rec.onstop = () => { const type = (rec && rec.mimeType) || mime || 'video/webm', blob = new Blob(recChunks, { type }), ext = /mp4/.test(type) ? 'mp4' : 'webm';
       const nm = getCfg().fmt === 'hebdo' ? 'wolf-portfolio-semaine-' + (DATA ? DATA.week : '') : 'wolf-short-' + getCfg().fmt + '-' + today();
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm + '.' + ext; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
+      if (PHONE || matchMedia('(pointer: coarse)').matches) doneSheet(blob, nm + '.' + ext);
       recording = false; rec = null; view(); };
     tt = 0; playing = false; for (countdown = 3; countdown > 0; countdown--){ await new Promise(r => setTimeout(r, 1000)); }
     countdown = 0; recording = true; rec.start(250); playing = true; last = performance.now(); syncPlay();
-    const rb = $('sdRecBtn'); if (rb) rb.textContent = '⏹ Arrêter l’enregistrement';   // jamais view() ici : le canvas filmé serait remplacé
+    recLabels();   // jamais view() ici : le canvas filmé serait remplacé
   }
   function stopRec(){ if (rec && rec.state !== 'inactive') rec.stop(); playing = false; }
+  function recLabels(){ document.querySelectorAll('[data-sd-s="rec"]').forEach(b => { b.textContent = b.closest('.sd-shootbar') ? (recording ? '⏹' : '⏺') : (recording ? '⏹ Arrêter l’enregistrement' : '⏺ Enregistrer le short'); b.classList.toggle('on', recording); }); }
+  // Plein écran pour filmer (téléphone) : l'aperçu prend tout l'écran, les boutons flottent par-dessus (ils ne sont pas filmés :
+  // seul le canvas l'est). La classe est posée sur <body> pour survivre aux reconstructions de la vue.
+  let shooting = false;
+  async function enterShoot(){
+    shooting = true; document.body.classList.add('sd-shooting');
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch(e){}
+    try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('portrait'); } catch(e){}
+    if (getCfg().layout !== 'none' && !cam) startCam();
+    lastK = null;
+  }
+  function exitShoot(){ shooting = false; document.body.classList.remove('sd-shooting'); try { if (document.fullscreenElement) document.exitFullscreen(); } catch(e){} }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && shooting && !recording && !countdown) exitShoot(); });
+  // Fin d'enregistrement sur téléphone : partager directement (galerie, YouTube, WhatsApp…) en plus du fichier téléchargé.
+  function doneSheet(blob, name){
+    const file = new File([blob], name, { type: blob.type });
+    if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return;
+    const old = $('sdDone'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'sdDone'; el.className = 'sd-done';
+    el.innerHTML = `<div><b>✅ Short enregistré</b><small>${esc(name)} · ${(blob.size / 1048576).toFixed(1).replace('.', ',')} Mo (aussi dans tes téléchargements)</small><button type="button" class="sd-rec" data-done="share">📤 Enregistrer / partager</button><button type="button" data-done="x">Fermer</button></div>`;
+    document.body.appendChild(el);
+    el.addEventListener('click', async e => { const b = e.target.closest('[data-done]'); if (!b) return;
+      if (b.dataset.done === 'share'){ try { await navigator.share({ files: [file], title: name }); } catch(err){} }
+      el.remove(); });
+  }
 
   /* --- texte de publication (YouTube / Facebook) --- */
   const tag = n => '#' + String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '').toLowerCase();
@@ -1861,12 +1901,13 @@ const SHORT = (() => {
   const DATA_KEYS = ['co', 'yrs', 'nom', 'op', 'gyrs', 'prog', 'item', 'id'];   // « une », montants, verdicts : redessinés sans recharger
   return {
     view,
+    stickers: () => Object.keys(STK).map(k => [k, wolfUrl(STK[k][1])]),
     // Ouvre un modèle de short avec des réglages (ex. depuis l'onglet Valorisation : { nom } pour le short Valorisation).
     openFormat(fmt, pp){ if (recording || !FMT[fmt]) return; const c = getCfg(); if (fmt === 'fiche' && !c.fx.fiche) c.layout = 'split'; c.fmt = fmt; const o = fc(); Object.assign(o.p, pp || {}); persist(); playing = false; pubOv = { yt: null, fb: null }; DATA = null; dataErr = null; tt = 0; ui.tab = 'short'; shell(); },
     openProgramme(id){ if (recording) return; const c = getCfg(); c.fmt = 'programme'; const o = fc(); o.p.prog = id; persist(); playing = false; pubOv = { yt: null, fb: null }; DATA = null; dataErr = null; tt = 0; ui.tab = 'short'; shell(); },
     _seek(i, q){ const a = active(), s = a[Math.min(i, a.length - 1)]; let acc = 0; for (const z of a){ if (z === s) break; acc += +z.dur || 3; } tt = acc + (+s.dur || 3) * Math.min(q, 0.999); playing = false; frame(); return $('sdShortCv').toDataURL('image/jpeg', 0.6); },
     _n: () => active().length,
-    stop(){ playing = false; if (recording) stopRec(); stopCam(); stopScreen(); cancelAnimationFrame(raf); raf = 0; },
+    stop(){ playing = false; if (recording) stopRec(); exitShoot(); stopCam(); stopScreen(); cancelAnimationFrame(raf); raf = 0; },
     key(e){ if (e.code === 'Space'){ toggleFreeze(); return true; } if (['ArrowRight', 'PageDown'].includes(e.key)){ if (!countdown) next(); return true; } if (['ArrowLeft', 'PageUp'].includes(e.key)){ if (!countdown) prev(); return true; } return false; },
     click(b){ const ds = b.dataset;
       if (ds.sdS === 'play'){ toggleFreeze(); return true; }
@@ -1877,6 +1918,8 @@ const SHORT = (() => {
       if (ds.sdS === 'scr'){ startScreen(); return true; }
       if (ds.sdS === 'scrstop'){ stopScreen(); view(); return true; }
       if (ds.sdS === 'rec'){ recording ? stopRec() : (countdown > 0 ? null : startRec()); return true; }
+      if (ds.sdS === 'shoot'){ enterShoot(); return true; }
+      if (ds.sdS === 'shootx'){ if (recording) stopRec(); exitShoot(); return true; }
       if (ds.sdS === 'pubreset'){ pubOv = { yt: null, fb: null }; ['yt', 'fb'].forEach(k => { const ta = $('sdPub_' + k); if (ta) ta.value = pubText(k); }); return true; }
       if (ds.sdCorm){ fc().p[ds.sdCorm] = null; persist(); reload(); return true; }
       if (ds.sdItrm != null){ if (recording) return true; fc().p.items.splice(+ds.sdItrm, 1); persist(); reload(); return true; }
@@ -2139,5 +2182,5 @@ async function openShort(fmt, pp){
   if (!loaded){ loaded = true; await load(); }
   SHORT.openFormat(fmt, pp);
 }
-window.STUDIO_UI = { onShow, openShort, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
+window.STUDIO_UI = { onShow, openShort, stickers: () => SHORT.stickers(), _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
 })();

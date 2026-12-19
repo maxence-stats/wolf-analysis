@@ -83,14 +83,23 @@ async function autoPublish(){
     if (wolf.D.accounts.pea.ops.length || wolf.D.accounts.cto.ops.length) throw new Error('copie invalide');
     const pj = !AUTO_PRIX ? {} : await (await fetch('/api/store/load?name=prix', { cache: 'no-store' })).json();
     const prix = pj.ok && pj.data ? { version: 1, publishedAt: new Date().toISOString(), items: pj.data.items || {} } : null;
-    const txt = JSON.stringify([wolf.D, prix && prix.items]);
+    // Perso (PEA, CTO, épargne, SCPI) : seulement si une phrase secrète a été choisie, et toujours CHIFFRÉ (js/coffre.js).
+    const key = window.WOLF_COFFRE && WOLF_COFFRE.pcKey();
+    const perso = key && window.MP_UI && MP_UI.persoSnapshotQuiet ? await MP_UI.persoSnapshotQuiet() : null;
+    if (key && !perso) throw new Error('copie perso illisible');
+    const studio = await studioCopy();
+    const txt = JSON.stringify([wolf.D, prix && prix.items, perso && perso.D, key && key.salt, studio]);
     let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 ^ txt.charCodeAt(i)) >>> 0;
     const sig = h + '-' + txt.length;
     let last = {}; try { last = JSON.parse(localStorage.getItem(AUTO_KEY)) || {}; } catch(e){}
     if (last.sig !== sig || Date.now() - (last.at || 0) > AUTO_MAX){
-      const send = async (url, body) => { const r = await post(url, body); const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'serveur à redémarrer, relance le raccourci'); };
+      const send = async (url, body, raw) => { const r = await post(url, body, raw); const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || 'serveur à redémarrer, relance le raccourci'); };
       await send('/api/publish/file?auto=1&name=portefeuille-wolf.json', wolf);
       if (prix) await send('/api/publish/file?auto=1&name=prix.json', prix);
+      // perso : la copie chiffrée, ou une copie vide « arrêtée » qui remplace l'ancienne si l'envoi a été désactivé
+      await send('/api/publish/file?auto=1&name=perso.enc.json', perso ? await WOLF_COFFRE.seal(perso, key) : { v: 1, off: true, at: new Date().toISOString() });
+      if (studio) await send('/api/publish/file?auto=1&name=studio.json', studio);
+      await autoStickers(send);
       await send('/api/publish/auto', {});
       try { localStorage.setItem(AUTO_KEY, JSON.stringify({ sig, at: Date.now() })); } catch(e){}
       if (last.sig !== sig) setMsg('📱 Envoyé au téléphone (visible d\'ici 5 minutes).', 'ok');
@@ -101,6 +110,57 @@ async function autoPublish(){
     autoWarned = true; autoSoon(5 * 60 * 1000);
   }
   autoBusy = false;
+}
+/* ---------- pour tourner les shorts sur le téléphone (2026-12-19) ----------
+   Le téléphone ne peut pas lire les cours passés de TradingView (le websocket refuse tout autre site que tradingview.com) :
+   le PC envoie les clôtures HEBDOMADAIRES (ajustées des divisions) des titres suivis — onglet Analyse, watchlists
+   TradingView, Prix par secteur, Wolf Portfolio, Studio, Tier list, indices et matières premières. JAMAIS les titres qui ne
+   sont qu'en PEA / CTO (la liste trahirait le portefeuille perso ; leurs cours voyagent dans la copie chiffrée).
+   Le serveur lance la relecture en arrière-plan (sans bloquer l'appli) ; le fichier part au prochain envoi automatique.
+   Miniatures enregistrées et programmes du Sommaire hebdo (studio.json : rien de personnel) et loups des shorts partent aussi. */
+const PRICES_KEY = 'wolfAutoPrices', PRICES_MAX = 20 * 3600 * 1000;
+const SYM_RE = /^[A-Za-z0-9_.!&-]{1,24}:[A-Za-z0-9_.!&-]{1,24}$/;
+async function studioCopy(){
+  try { const j = await (await fetch('/api/store/load?name=studio', { cache: 'no-store' })).json();
+    if (!j.ok || !j.data) return null;
+    return { version: 1, at: new Date().toISOString(), items: j.data.items || {}, progs: j.data.progs || {} };
+  } catch(e){ return null; }
+}
+async function priceUniverse(){
+  const out = new Set(['EURONEXT:PX1', 'SP:SPX', 'TVC:CAC40', 'TVC:SPX', 'FX_IDC:EURUSD', 'TVC:GOLD', 'TVC:SILVER', 'TVC:USOIL', 'TVC:UKOIL', 'COMEX:HG1!', 'NYMEX:NG1!', 'TVC:PLATINUM', 'BITSTAMP:BTCUSD', 'BITSTAMP:ETHUSD']);
+  const add = s => { if (typeof s === 'string' && SYM_RE.test(s) && !s.startsWith('###')) out.add(s); };
+  const scan = txt => { (String(txt).match(/"(?:sym|symbol|tvSym|tv)"\s*:\s*"([^"]{3,50})"/g) || []).forEach(m => add(m.replace(/^.*:\s*"|"$/g, ''))); };
+  try { if (typeof companies !== 'undefined') Object.values(companies).forEach(h => { const l = h[h.length - 1] || {}; add(String(l.ticker || '').includes(':') ? l.ticker : l.tvSymbol); }); } catch(e){}
+  try { const w = await (await fetch('data/tv-watchlists.json', { cache: 'no-store' })).json(); (w.lists || []).forEach(l => (l.symbols || []).forEach(add)); } catch(e){}
+  try { if (window.PRIX_UI) (await PRIX_UI.pubItems()).forEach(it => add(it.sym)); } catch(e){}
+  try { const wolf = window.MP_UI && await MP_UI.publicSnapshotQuiet(); if (wolf) Object.keys(wolf.hist || {}).forEach(add); } catch(e){}
+  try { const j = await (await fetch('/api/store/load?name=studio', { cache: 'no-store' })).json(); if (j.ok) scan(JSON.stringify(j.data)); } catch(e){}
+  try { if (typeof tierListLogos !== 'undefined') Object.values(tierListLogos || {}).forEach(v => add(v && v.sym)); } catch(e){}
+  return [...out].slice(0, 1500);
+}
+async function autoPrices(){
+  let last = 0; try { last = +localStorage.getItem(PRICES_KEY) || 0; } catch(e){}
+  if (Date.now() - last < PRICES_MAX) return;
+  const symbols = await priceUniverse();
+  const r = await post('/api/publish/autoprices', { symbols }); const j = await r.json().catch(() => ({}));
+  if (r.ok && j.ok){ try { localStorage.setItem(PRICES_KEY, String(Date.now())); } catch(e){} setTimeout(() => autoSoon(0), 12 * 60 * 1000); }   // envoi une fois les cours relus
+}
+async function autoStickers(send){
+  const list = window.STUDIO_UI && STUDIO_UI.stickers ? STUDIO_UI.stickers() : [];
+  let done = {}; try { done = JSON.parse(localStorage.getItem('wolfAutoStickers')) || {}; } catch(e){}
+  for (const [k, url] of list){
+    if (done[k] === url) continue;
+    try { const b = await (await fetch(url)).blob(); if (!b.size || !/^image\/(png|jpeg)/.test(b.type) || b.size > 2.5e6) continue;
+      const b64 = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = ko; fr.readAsDataURL(b); });
+      // toujours « .png » côté téléphone (js/studio.js, stkUrl) : le navigateur lit le contenu, pas l'extension
+      const r = await post('/api/publish/file?auto=1&name=' + encodeURIComponent('stk/' + k + '.png'), { b64 });
+      if (r.ok) done[k] = url; } catch(e){}
+  }
+  try { localStorage.setItem('wolfAutoStickers', JSON.stringify(done)); } catch(e){}
+}
+if (isLocal){
+  window.addEventListener('load', () => setTimeout(() => autoPrices().catch(() => {}), 60000));
+  setInterval(() => autoPrices().catch(() => {}), 2 * 3600 * 1000);
 }
 if (isLocal){
   window.addEventListener('wolf:saved', () => autoSoon(15000));

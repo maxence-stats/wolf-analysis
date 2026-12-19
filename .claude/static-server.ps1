@@ -80,6 +80,8 @@ $storeNames = @("portefeuilles", "multiples", "objectifs", "atelier", "prix", "s
 # serveur local. Une instance de test ecrit dans son propre dossier et ne lance JAMAIS git.
 if ($testInstance){ $publicDir = Join-Path $storeDirPath "public-test" } else { $publicDir = Join-Path $root "data\public" }
 $publicNames = @("portefeuille-wolf.json", "atelier.json", "prix.json")
+# Envoi automatique vers le telephone (2026-12-19) : copie perso CHIFFREE (js/coffre.js), miniatures du Studio, loups des shorts.
+$autoOnlyNames = @("perso.enc.json", "studio.json")
 $maxPublic = 40MB
 $autoPubDir = Join-Path $storeDirPath "publication-auto"
 # Atelier d'analyses (2026-11-10) : images dans un dossier a part (jamais supprimees par le serveur), cache TradingView.
@@ -392,10 +394,26 @@ function Handle-TvMemo($req, $res){
 function Handle-PublishFile($req, $res){
   if (-not (Test-WriteGuards $req $res)){ return }
   $n = [string]$req.QueryString["name"]
-  if ($publicNames -notcontains $n){ Send-Json $res 400 @{ ok = $false; error = "nom de fichier inconnu" }; return }
+  $isAuto = ($req.QueryString["auto"] -eq "1")
+  $isStk = $isAuto -and ($n -match '^stk/[a-z0-9_]{1,40}\.(png|jpg)$')
+  if (($publicNames -notcontains $n) -and -not ($isAuto -and ($autoOnlyNames -contains $n)) -and -not $isStk){ Send-Json $res 400 @{ ok = $false; error = "nom de fichier inconnu" }; return }
   $bytes = Read-BodyBytes $req $res $maxPublic
   if ($null -eq $bytes){ return }
-  if ($bytes.Length -lt 2 -or $bytes[0] -ne 123){ Send-Json $res 400 @{ ok = $false; error = "JSON attendu" }; return }
+  if ($isStk){   # image envoyee en base64 dans un JSON {"b64": "..."} (le serveur n'accepte que du JSON)
+    try { $bytes = [Convert]::FromBase64String(([System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json).b64) } catch { Send-Json $res 400 @{ ok = $false; error = "image attendue" }; return }
+    $isPng = $bytes.Length -gt 8 -and $bytes[0] -eq 0x89 -and $bytes[1] -eq 0x50
+    $isJpg = $bytes.Length -gt 3 -and $bytes[0] -eq 0xFF -and $bytes[1] -eq 0xD8
+    if (-not ($isPng -or $isJpg) -or $bytes.Length -gt 3MB){ Send-Json $res 400 @{ ok = $false; error = "image attendue" }; return }
+  } elseif ($bytes.Length -lt 2 -or $bytes[0] -ne 123){ Send-Json $res 400 @{ ok = $false; error = "JSON attendu" }; return }
+  # copie perso : refusee si elle n'est pas CHIFFREE (seuls les champs du coffre sont admis, rien en clair)
+  if ($n -eq "perso.enc.json"){
+    try { $chk = [System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json } catch { Send-Json $res 400 @{ ok = $false; error = "JSON invalide" }; return }
+    $keys = @($chk.PSObject.Properties | ForEach-Object { $_.Name })
+    $okKeys = @("v", "alg", "kdf", "it", "salt", "iv", "z", "ct", "at", "off")
+    $bad = @($keys | Where-Object { $okKeys -notcontains $_ })
+    $sealed = ($chk.alg -eq "AES-GCM") -and ([string]$chk.ct -match '^[A-Za-z0-9+/=]{24,}$') -and ([string]$chk.iv -match '^[A-Za-z0-9+/=]{16}$')
+    if ($bad.Count -gt 0 -or -not ($sealed -or $chk.off -eq $true)){ Send-Json $res 400 @{ ok = $false; error = "copie perso non chiffree : refuse" }; return }
+  }
   # auto=1 : envoi automatique vers le telephone, range a part (data\public est versionne avec le code)
   $dir = $publicDir
   if ($req.QueryString["auto"] -eq "1"){
@@ -406,8 +424,8 @@ function Handle-PublishFile($req, $res){
     }
   }
   try {
-    New-Item -ItemType Directory -Force -Path $dir | Out-Null
     $f = Join-Path $dir $n; $tmp = $f + ".tmp"
+    New-Item -ItemType Directory -Force -Path (Split-Path $f -Parent) | Out-Null
     [System.IO.File]::WriteAllBytes($tmp, $bytes)
     if (Test-Path $f -PathType Leaf){ [System.IO.File]::Replace($tmp, $f, [NullString]::Value) } else { [System.IO.File]::Move($tmp, $f) }
     Send-Json $res 200 @{ ok = $true }
@@ -426,10 +444,12 @@ function Handle-PublishAuto($req, $res){
   try {
     Remove-Item $idx -Force -ErrorAction SilentlyContinue
     $env:GIT_INDEX_FILE = $idx
-    foreach ($n in @("portefeuille-wolf.json", "prix.json")){
-      $f = Join-Path $autoPubDir $n
-      if (-not (Test-Path $f -PathType Leaf)){ continue }
-      $sha = ([string](& $git -C $root hash-object -w --no-filters $f)).Trim()
+    # tous les fichiers du dossier (copies, prices/*.json, stk/*, logos.json), sauf les fichiers de travail
+    $base = (Resolve-Path $autoPubDir).Path.TrimEnd('\') + '\'
+    foreach ($fi in @(Get-ChildItem -Path $autoPubDir -Recurse -File | Where-Object { $_.Name -notmatch '\.tmp$' -and $_.Name -ne 'symbols.txt' -and $_.Name -ne 'prices-status.json' })){
+      $n = $fi.FullName.Substring($base.Length).Replace('\', '/')
+      if ($n -notmatch '^[A-Za-z0-9_./!&-]{1,120}$'){ continue }
+      $sha = ([string](& $git -C $root hash-object -w --no-filters $fi.FullName)).Trim()
       & $git -C $root update-index --add --cacheinfo "100644,$sha,$n" | Out-Null
     }
     $tree = ([string](& $git -C $root write-tree)).Trim()
@@ -444,6 +464,28 @@ function Handle-PublishAuto($req, $res){
     Remove-Item Env:GCM_INTERACTIVE -ErrorAction SilentlyContinue
     Remove-Item $idx -Force -ErrorAction SilentlyContinue
   }
+}
+# Cours hebdomadaires pour le telephone (2026-12-19) : relus en ARRIERE-PLAN (processus a part) pour ne jamais bloquer le
+# serveur, qui ne traite qu'une demande a la fois. Ils partent avec le prochain envoi automatique.
+function Handle-PublishAutoPrices($req, $res){
+  if (-not (Test-WriteGuards $req $res)){ return }
+  $bytes = Read-BodyBytes $req $res
+  if ($null -eq $bytes){ return }
+  try { $b = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($bytes) | ConvertFrom-Json } catch { Send-Json $res 400 @{ ok = $false; error = "JSON invalide" }; return }
+  $psyms = @($b.symbols | ForEach-Object { [string]$_ } | Where-Object { $_ -match '^[A-Za-z0-9_.!&-]{1,24}:[A-Za-z0-9_.!&-]{1,24}$' } | Select-Object -Unique -First 1500)
+  if ($psyms.Count -eq 0){ Send-Json $res 400 @{ ok = $false; error = "aucun symbole" }; return }
+  if ($script:autoPricesProc -and -not $script:autoPricesProc.HasExited){ Send-Json $res 200 @{ ok = $true; busy = $true }; return }
+  $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+  if (-not $python){ $python = (Get-Command py -ErrorAction SilentlyContinue).Source }
+  if (-not $python){ Send-Json $res 500 @{ ok = $false; error = "python introuvable" }; return }
+  try {
+    New-Item -ItemType Directory -Force -Path $autoPubDir | Out-Null
+    $lst = Join-Path $autoPubDir "symbols.txt"
+    [System.IO.File]::WriteAllText($lst, ($psyms -join "`n"), $utf8NoBom)
+    $args2 = @(('"' + (Join-Path $root "tv-data\publish_prices.py") + '"'), "--symbols-file", ('"' + $lst + '"'), "--out", ('"' + $autoPubDir + '"'), "--cache", ('"' + (Join-Path $storeDirPath "cache-prix") + '"'), "--no-logos")
+    $script:autoPricesProc = Start-Process -FilePath $python -ArgumentList $args2 -WindowStyle Hidden -PassThru
+    Send-Json $res 200 @{ ok = $true; started = $psyms.Count }
+  } catch { Send-Json $res 500 @{ ok = $false; error = "lancement impossible" } }
 }
 function Handle-PublishGo($req, $res){
   if (-not (Test-WriteGuards $req $res)){ return }
@@ -902,7 +944,7 @@ while ($listener.IsListening) {
     $path = [System.Uri]::UnescapeDataString($req.Url.AbsolutePath)
     if ($path -eq "/api/ia/ping") {
       New-Item -ItemType Directory -Force -Path $iaDirPath | Out-Null
-      Send-Json $res 200 @{ ok = $true; writable = $true; v = 27; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
+      Send-Json $res 200 @{ ok = $true; writable = $true; v = 28; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
     } elseif ($path -eq "/api/ia/save") {
       Handle-IaSave $req $res
     } elseif ($path -eq "/api/ia/refresh") {
@@ -927,6 +969,8 @@ while ($listener.IsListening) {
       Handle-TvMemo $req $res
     } elseif ($path -eq "/api/publish/file") {
       Handle-PublishFile $req $res
+    } elseif ($path -eq "/api/publish/autoprices") {
+      Handle-PublishAutoPrices $req $res
     } elseif ($path -eq "/api/publish/auto") {
       Handle-PublishAuto $req $res
     } elseif ($path -eq "/api/publish/go") {

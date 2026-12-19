@@ -220,6 +220,37 @@ function periodPerf(ops, S, rows, from, to){
   const irr = xirr(cfs);
   return { twr: chain(sel), irr, irrPeriod: irr != null ? Math.pow(1 + irr, days / 365) - 1 : null, v0, v1, net, gain: v1 - v0 - net, rows: sel, days };
 }
+/* « Le même argent, aux mêmes dates, dans l'indice » (2026-12-16) : la valeur de départ puis chaque versement achète
+   l'indice le jour même (chaque retrait en revend), et on regarde ce que ça vaudrait à la fin. Comparaison directe en € et en %
+   avec « J'ai mis -> J'ai aujourd'hui ». fxSym : FX_IDC:EURUSD pour le S&P 500 (unités de dollar pour 1 €). */
+function sameMoneyIndex(perf, flows, S, sym, fxSym){
+  const px = d => { const a = at(S[sym], d); if (a == null) return null; if (!fxSym) return a; const f = at(S[fxSym], d); return f ? a / f : null; };
+  const from = perf.rows[0].from, to = perf.rows[perf.rows.length - 1].to;
+  const cfs = (perf.v0 > 0 ? [{ date: from, amt: perf.v0 }] : []).concat(flows.filter(f => f.date > from && f.date <= to));
+  let units = 0, mis = 0;
+  for (const f of cfs){ const p = px(f.date); if (!p) return null; units += f.amt / p; mis += f.amt; }
+  const pEnd = px(to); if (!pEnd) return null;
+  const value = units * pEnd;
+  return { mis, value, gain: value - mis, pct: mis > 0 ? (value - mis) / mis * 100 : null };
+}
+/* Courbes du gain en € (2026-12-16) : à chaque borne de la période, gain = valeur − argent mis jusque-là, pour moi et pour
+   « le même argent, aux mêmes dates » dans un indice. Points : début de période puis chaque perf.rows[i].to. */
+function gainCurves(perf, flows, S, sym, fxSym){
+  const px = d => { const a = at(S[sym], d); if (a == null) return null; if (!fxSym) return a; const f = at(S[fxSym], d); return f ? a / f : null; };
+  const from = perf.rows[0].from;
+  const cfs = (perf.v0 > 0 ? [{ date: from, amt: perf.v0 }] : []).concat(flows.filter(f => f.date > from)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const bounds = [from].concat(perf.rows.map(r => r.to));
+  let i = 0, units = 0, mis = 0, ok = true;
+  const idx = [], misAt = [];
+  bounds.forEach(b => {
+    while (i < cfs.length && cfs[i].date <= b){ const p = px(cfs[i].date); if (!p) ok = false; else units += cfs[i].amt / p; mis += cfs[i].amt; i++; }
+    const p = px(b);
+    misAt.push(mis); idx.push(ok && p ? +(units * p - mis).toFixed(2) : null);
+  });
+  const me = [0].concat(perf.rows.map((r, k) => +(r.v1 - misAt[k + 1]).toFixed(2)));
+  if (perf.v0 > 0) me[0] = 0;
+  return { me, idx };
+}
 /* Bilan LIGNE PAR LIGNE d'une période ]from, to] (2026-12-16) : pour chaque titre, gain ou perte =
    valeur à la fin + ventes + dividendes − achats − position de départ − valeur au début de la période.
    La somme des lignes + les frais divers = la plus-value de la période (aucune ligne oubliée, gagnante ou perdante).
@@ -300,7 +331,7 @@ function mirrorOp(op, ratio, wolfOps, persoHeldBefore){
 }
 
 window.MP_ENGINE = { sortOps, replay, validate, makeSeries, at, priceEur, valueAt, monthly, periodRows, chain, benchRows, xirr, periodPerf,
-  tradeStats, openAsTrades, lineBilan, netAmount, mirrorOp, daysBetween, isoToday, addDays, monthEnd };
+  tradeStats, openAsTrades, lineBilan, sameMoneyIndex, gainCurves, netAmount, mirrorOp, daysBetween, isoToday, addDays, monthEnd };
 
 /* ======================= INTERFACE (refonte 2026-11-08 : cartes de comptes, deux colonnes, logos, saisie en fenêtre) ======================= */
 const PAGE_ID = 'pageMesPortefeuilles';
@@ -329,6 +360,9 @@ const PALETTE = ['#D9A441', '#4A9FE0', '#F0C877', '#2F7DBF', '#B8862E', '#7FBFEF
 let D = null, serverOk = false, storeFile = '', loadErr = null;
 // RO = site public (aucun serveur local) : seule la copie publiée du Wolf Portfolio est lue, en lecture seule.
 let RO = false, publishedAt = null, rawHist = {};
+// Téléphone (2026-12-19) : copie CHIFFRÉE du perso (js/coffre.js), lue avec la copie du Wolf. persoPlain = copie déchiffrée,
+// gardée en mémoire seulement le temps de l'ouverture (jamais écrite sur le téléphone).
+let persoBlob = null, persoPlain = null, roInit = false, persoErr = null;
 let S = {};
 let histErr = {}, histLoading = false, histAt = null;
 let ui = { acc: 'patri', period: { k: 'all' }, modal: null, delConfirm: null, msg: null, showAllOps: false, includeOpen: false, saving: false };
@@ -380,7 +414,12 @@ async function load(){
       const j = await wolfPublicCopy('portefeuille-wolf.json', 'at');
       const S2 = {}; Object.keys(j.hist || {}).forEach(k => { S2[k] = Object.assign(E.makeSeries(j.hist[k]), { name: j.hist[k].name }); });
       D = j.D; S = S2;
-      RO = true; serverOk = true; loadErr = null; publishedAt = j.at || null; histAt = new Date(j.at || Date.now()); histErr = {}; ui.acc = 'wolf';
+      RO = true; serverOk = true; loadErr = null; publishedAt = j.at || null; histAt = new Date(j.at || Date.now()); histErr = {};
+      try { const b = await wolfPublicCopy('perso.enc.json', 'at'); persoBlob = b && b.ct ? b : null; } catch(e){ /* pas encore de copie perso */ }
+      if (!persoBlob) persoPlain = null;
+      if (persoPlain && persoOk()) mergePerso(persoPlain);
+      if (!roInit){ roInit = true; ui.acc = 'wolf'; }
+      if (!persoBlob && ui.acc !== 'wolf') ui.acc = 'wolf';
       await livePricesRO();
     } catch(e){ if (RO) serverOk = true; else D = null; }   // relecture ratée (réseau coupé) : on garde ce qui est affiché
     return;
@@ -393,6 +432,24 @@ async function load(){
       accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: 'Wolf Portfolio', ops: [], public: true } } };
     loadErr = null;
   } catch(e){ loadErr = e.message; D = null; }
+}
+// Copie perso déchiffrée posée par-dessus la copie du Wolf : comptes PEA / CTO, titres, épargne, SCPI et leurs cours. Pour un
+// titre présent dans les deux copies, la série dont le dernier cours est le plus récent l'emporte.
+function mergePerso(P){
+  if (!P || !P.D || !P.D.accounts) return;
+  ['pea', 'cto'].forEach(k => { if (P.D.accounts[k]) D.accounts[k] = P.D.accounts[k]; });
+  D.symbols = Object.assign({}, P.D.symbols || {}, D.symbols || {});
+  ['epargne', 'scpi'].forEach(k => { if (P.D[k]) D[k] = P.D[k]; });
+  Object.keys(P.hist || {}).forEach(k => {
+    const s = Object.assign(E.makeSeries(P.hist[k]), { name: P.hist[k].name }), o = S[k];
+    if (!o || !o.d.length || (s.d.length && s.d[s.d.length - 1] > o.d[o.d.length - 1])) S[k] = s;
+  });
+}
+async function unlockRO(phrase){
+  if (!persoBlob || !window.WOLF_COFFRE) throw new Error('aucune copie perso reçue du PC');
+  persoPlain = await WOLF_COFFRE.unlock(persoBlob, phrase);
+  try { persoUnlocked = true; } catch(e){}
+  mergePerso(persoPlain); await livePricesRO(); ui.acc = 'patri';
 }
 // Téléphone / site en ligne (2026-12-02) : le dernier cours de chaque titre, des indices et des devises est relu EN DIRECT sur le
 // scanner public TradingView, par-dessus l'historique de la copie publiée. Échec = l'historique publié reste affiché, avec sa date.
@@ -519,11 +576,15 @@ function render(){
   const c = cache[ui.acc];
   let body;
   const patri = ui.acc === 'patri';
-  const lockBar = locked ? `<div class="mp-card mp-lock"><div class="mp-lock-ico">🔒</div><div><b>Chiffres fictifs et montants floutés</b><p>Les vrais montants du PEA et du CTO s'affichent avec ton code.</p></div>
+  const telK = RO && window.WOLF_COFFRE && WOLF_COFFRE.telKey(), telKnown = !!(telK && persoBlob && telK.salt === persoBlob.salt);
+  const lockBar = !locked ? null : RO ? `<div class="mp-card mp-lock"><div class="mp-lock-ico">🔒</div><div><b>Chiffres fictifs et montants floutés</b><p>${persoBlob ? 'Copie chiffrée reçue du PC le ' + new Date(persoBlob.at).toLocaleDateString('fr-FR') + ' à ' + new Date(persoBlob.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '. ' + (telKnown ? 'Ce téléphone connaît ta clé.' : 'Tape ta phrase secrète (une seule fois sur ce téléphone).') : 'Le PC n\'a encore envoyé aucune copie perso : sur le PC, « 📱 Perso sur le téléphone ».'}${persoErr ? ' <b style="color:var(--red)">' + esc(persoErr) + '</b>' : ''}</p></div>
+      ${persoBlob ? (telKnown ? '' : '<input type="password" autocomplete="current-password" id="mpLockInput" placeholder="Phrase secrète">') + `<button class="refresh-btn" id="mpLockBtn">${telKnown ? '🔓 Afficher mes vrais chiffres' : 'Déverrouiller'}</button>` : ''}</div>`
+    : `<div class="mp-card mp-lock"><div class="mp-lock-ico">🔒</div><div><b>Chiffres fictifs et montants floutés</b><p>Les vrais montants du PEA et du CTO s'affichent avec ton code.</p></div>
       <input type="password" inputmode="numeric" maxlength="8" id="mpLockInput" placeholder="Code"><button class="refresh-btn" id="mpLockBtn">Déverrouiller</button></div>`
-    : ui.acc !== 'wolf' ? `<div class="mp-relock"><button class="mp-ghost" id="mpRelockBtn" title="Revenir aux chiffres fictifs floutés (avant une vidéo, par exemple)">🔒 Verrouiller</button></div>` : '';
+  ;
+  const lockBar2 = lockBar || (ui.acc !== 'wolf' ? `<div class="mp-relock"><button class="mp-ghost" id="mpRelockBtn" title="Revenir aux chiffres fictifs floutés (avant une vidéo, par exemple)">🔒 Verrouiller</button></div>` : '');
   if (patri){
-    body = lockBar + (locked ? `<div class="mp-card mp-empty">🔒 Ton patrimoine (bourse, épargne, SCPI) s'affiche avec ton code.</div>`
+    body = lockBar2 + (locked ? `<div class="mp-card mp-empty">🔒 Ton patrimoine (bourse, épargne, SCPI) s'affiche avec ton code.</div>`
       : !histAt ? `<div class="mp-card mp-empty">⏳ Lecture des cours TradingView…</div>` : patrimoineHtml());
   } else if (!c){
     body = toolbarHtml() + `<div class="mp-card mp-empty">Aucune opération sur ce compte pour l'instant. Commence par « + Versement » ou « + Achat ».</div>`;
@@ -531,7 +592,7 @@ function render(){
     body = `<div class="mp-card mp-empty">⏳ Lecture des cours TradingView…</div>`;
   } else {
     body = (c.missing.length ? `<div class="mp-banner err">⚠ Cours introuvables pour ${c.missing.map(s => esc(symName(s))).join(', ')} : les valeurs et performances affichées sont incomplètes. Clique sur « ↻ Cours » dans un moment.</div>` : '')
-      + lockBar + toolbarHtml()
+      + lockBar2 + toolbarHtml()
       + `<div class="mp-grid"><div class="mp-card mp-span2">${chartCardHtml(c)}</div><div class="mp-card">${kpiHtml(c)}</div></div>`
       + `<div class="mp-grid"><div class="mp-card mp-span2">${positionsHtml(c)}</div><div class="mp-card">${allocationHtml(c)}</div></div>`
       + `<div class="mp-grid mp-grid-eq"><div class="mp-card">${monthsHtml(c)}</div><div class="mp-card">${statsHtml(c)}</div></div>`
@@ -539,7 +600,7 @@ function render(){
       + `<div class="mp-card">${analysisHtml(c)}</div>`
       + `<div class="mp-card">${journalHtml()}</div>`;
   }
-  page.innerHTML = `<div class="mp${locked ? ' mp-locked' : ''}${RO ? ' mp-ro' : ''}">${titleHtml()}${accountCardsHtml()}${body}</div>` + (ui.modal ? `<div class="mp-modal-bg" id="mpModalBg"><div class="mp-modal" id="mpModal">${modalHtml()}</div></div>` : '')
+  page.innerHTML = `<div class="mp${locked ? ' mp-locked' : ''}${RO ? ' mp-ro' + (persoBlob ? ' mp-ro-perso' : '') : ''}">${titleHtml()}${accountCardsHtml()}${body}</div>` + (ui.modal ? `<div class="mp-modal-bg" id="mpModalBg"><div class="mp-modal" id="mpModal">${modalHtml()}</div></div>` : '')
     + (ui.epargne && !RO ? `<div class="mp-modal-bg" id="mpEpBg"><div class="mp-modal mp-ep-modal" id="mpEpModal">${epargneModalHtml()}</div></div>` : '')
     + (ui.scpi && !RO ? `<div class="mp-modal-bg" id="mpScBg"><div class="mp-modal sc-modal" id="mpScModal">${scpiModalHtml()}</div></div>` : '');
   wire();
@@ -562,6 +623,7 @@ function titleHtml(){
       <p>${RO ? 'Wolf Portfolio · opérations reçues du PC le ' + (publishedAt ? new Date(publishedAt).toLocaleDateString('fr-FR') + ' à ' + new Date(publishedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · lecture seule' : 'Fichier sur ton PC, sauvegardé à chaque saisie (copies datées + copie dans Documents) · cours TradingView'}</p></div>
     <div class="mp-title-right">${histLoading ? '<span class="mp-pill">⏳ Mise à jour des cours TradingView…</span>' : histAt ? histPillHtml() : ''}
       ${nErr ? `<span class="mp-pill warn" title="${esc(Object.keys(histErr).join(', '))}">⚠ ${nErr} cours manquant(s)</span>` : ''}
+      ${RO ? '' : `<button class="mp-ghost" data-mp-coffre title="Envoyer au téléphone une copie CHIFFRÉE de ton PEA, CTO, épargne et SCPI">📱 Perso sur le téléphone${window.WOLF_COFFRE && WOLF_COFFRE.pcKey() ? ' ✔' : ''}</button>`}
       ${RO ? '' : '<button class="mp-ghost mp-sizebtn" data-mp-sizing title="Combien acheter selon ton stop et le risque accepté">📐 Taille de position</button>'}
       ${RO ? '' : `<button class="refresh-btn" data-mp-refresh ${histLoading ? 'disabled' : ''} title="Relire tous les cours sur TradingView, tout de suite">🔄 Mettre à jour maintenant</button>`}</div></div>
     ${ui.msg ? `<div class="mp-banner ${ui.msg.err ? 'err' : 'ok'}"><span>${esc(ui.msg.text)}</span><span>${ui.msg.undo ? `<button class="mp-ghost" data-mp-restore="${esc(ui.msg.undo)}">↶ Annuler</button>` : ''}<button class="mp-x" data-mp-msgx>✕</button></span></div>` : ''}`;
@@ -569,7 +631,9 @@ function titleHtml(){
 const PATRI_GROUP = ['patri', 'pea', 'cto', 'perso'];
 function accCardHtml(a){
   const c = cache[a.k], lockedA = a.k !== 'wolf' && !persoOk();
-  const v = c ? c.now.value : null, p = c && c.perf ? c.perf.twr * 100 : null;
+  // % = gain réel sur l'argent mis (valeur de départ + versements − retraits), comme le bloc Performance — plus le TWR.
+  const pf = c && c.perf, mis = pf ? (pf.v0 > 0 ? pf.v0 : 0) + pf.net : 0;
+  const v = c ? c.now.value : null, p = pf && mis > 0 ? pf.gain / mis * 100 : null;
   return `<button class="mp-acc ${ui.acc === a.k ? 'active' : ''} ${a.k === 'wolf' ? 'mp-acc-wolf' : ''}" data-mp-acc="${a.k}">
       <span class="mp-acc-top"><span class="mp-acc-ico">${a.icon}</span><span><b>${a.label}</b><small>${a.sub}</small></span></span>
       <span class="mp-acc-val${lockedA ? ' mp-blur' : ''}">${histLoading && !histAt ? '…' : eur(v, 0)}${c && c.missing.length && !lockedA ? ' <span class="mp-acc-warn" title="Cours manquants : valeur incomplète">⚠</span>' : ''}</span>
@@ -578,7 +642,7 @@ function accCardHtml(a){
 /* En tête : le Wolf Portfolio (public) bien en évidence, et « Mon patrimoine » qui regroupe tout le reste.
    Dans le patrimoine, une barre donne accès au détail : vue d'ensemble, PEA, CTO, PEA + CTO, épargne, SCPI. */
 function accountCardsHtml(){
-  if (RO) return `<div class="mp-accounts">${accCardHtml(ACCOUNTS.find(a => a.k === 'wolf'))}</div>`;
+  if (RO && !persoBlob) return `<div class="mp-accounts">${accCardHtml(ACCOUNTS.find(a => a.k === 'wolf'))}</div>`;
   const locked = !persoOk(), P = locked || !histAt ? null : patriData();
   const inGroup = PATRI_GROUP.includes(ui.acc);
   const fake = '12 345 €';
@@ -704,42 +768,54 @@ function toolbarHtml(){
 function kpiHtml(c){
   const p = c.perf; if (!p) return '';
   const per = c.range.label || 'depuis le ' + fmtD(E.addDays(p.rows[0].from, 1));
-  // Argent versé = valeur de départ + tous les versements (les retraits ne le réduisent pas) : le chiffre le plus intuitif.
-  const versed = (p.v0 > 0 ? p.v0 : 0) + E.replay(c.ops).flows.filter(f => f.date > p.rows[0].from && f.date <= p.rows[p.rows.length - 1].to && f.amt > 0).reduce((s, f) => s + f.amt, 0);
-  const versedPct = versed > 0 ? p.gain / versed * 100 : null;
+  // Le chiffre simple (2026-12-16) : argent mis (valeur de départ + versements − retraits) -> valeur aujourd'hui -> gagné.
+  const mis = (p.v0 > 0 ? p.v0 : 0) + p.net, simplePct = mis > 0 ? p.gain / mis * 100 : null;
+  const fl = E.replay(c.ops).flows;
+  const idxCac = E.sameMoneyIndex(p, fl, S, D.config.cac || 'EURONEXT:PX1'), idxSpx = E.sameMoneyIndex(p, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
   const k = (label, val, sub, kl) => `<div class="mp-kpi"><span>${label}</span><b class="${kl || ''}">${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  return `<h3 class="mp-h">Performance <small>${per}</small></h3><div class="mp-kpis">
-    ${k('Plus-value', sEur(p.gain), versedPct != null ? 'soit ' + pct(versedPct) + ' de l\'argent versé' : 'hors apports', cls(p.gain))}
-    ${k('Performance', pct(p.twr * 100), 'comme un indice : 1 € placé au départ', cls(p.twr))}
-    ${k('Rendement réel (TRI)', pct(p.irrPeriod != null ? p.irrPeriod * 100 : null), p.irr != null && p.days >= 365 ? pct(p.irr * 100) + ' par an' : 'tient compte de tes apports', cls(p.irrPeriod))}
-    ${k('Apports nets', sEur(p.net), p.v0 > 0 ? 'valeur de départ ' + eur(p.v0, 0) : '')}
-    ${k('vs CAC 40', pct((p.twr - c.cacT) * 100), 'CAC 40 : ' + pct(c.cacT * 100), cls(p.twr - c.cacT))}
-    ${k('vs S&P 500 (€)', pct((p.twr - c.spxT) * 100), 'S&P 500 : ' + pct(c.spxT * 100), cls(p.twr - c.spxT))}
+  return `<h3 class="mp-h">Performance <small>${per}</small></h3>
+  <div class="mp-simple">
+    <div><span>J'ai mis</span><b>${eur(mis, 0)}</b><small>${p.v0 > 0 ? 'valeur de départ + versements − retraits' : 'versements − retraits'}</small></div>
+    <i>→</i>
+    <div><span>J'ai aujourd'hui</span><b>${eur(p.v1, 0)}</b><small>titres + liquidités</small></div>
+    <i>=</i>
+    <div class="mp-simple-res ${cls(p.gain)}"><span>J'ai gagné</span><b>${sEur(p.gain, 0)}</b><em>${pct(simplePct)}</em></div>
+  </div>
+  <h4 class="mp-h4">Si j'avais mis le même argent, aux mêmes dates, dans un indice</h4>
+  <div class="mp-kpis">${[['CAC 40', idxCac], ['S&P 500 (en €)', idxSpx]].map(([n, x]) => x
+      ? k(n, sEur(x.gain, 0) + ' <small class="mp-kpi-pct">' + pct(x.pct) + '</small>', (p.gain - x.gain >= 0 ? 'je fais mieux de ' : 'je fais moins bien de ') + eur(Math.abs(p.gain - x.gain), 0), cls(x.gain))
+      : k(n, '—', 'cours indisponible')).join('')}
   </div>`;
 }
 function perfLegendHtml(c){
-  return `<div class="mp-legend"><span><i style="background:#D9A441"></i>${esc(ACCOUNTS.find(a => a.k === c.acc).label)} <b class="${cls(c.perf && c.perf.twr)}">${pct(c.perf ? c.perf.twr * 100 : null)}</b></span>
-    <span><i style="background:#4A9FE0"></i>CAC 40 <b>${pct(c.cacT * 100)}</b></span><span><i style="background:#E9EBEE"></i>S&P 500 (€) <b>${pct(c.spxT * 100)}</b></span></div>`;
+  if (!c.perf) return '';
+  const fl = E.replay(c.ops).flows, me = c.perf.gain;
+  const ic = E.sameMoneyIndex(c.perf, fl, S, D.config.cac || 'EURONEXT:PX1'), is = E.sameMoneyIndex(c.perf, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
+  const v = x => x ? `<b class="${cls(x.gain)}">${sEur(x.gain, 0)}</b>` : '<b>—</b>';
+  return `<div class="mp-legend"><span><i style="background:#D9A441"></i>${esc(ACCOUNTS.find(a => a.k === c.acc).label)} <b class="${cls(me)}">${sEur(me, 0)}</b></span>
+    <span><i style="background:#4A9FE0"></i>CAC 40 ${v(ic)}</span><span><i style="background:#E9EBEE"></i>S&P 500 (€) ${v(is)}</span></div>`;
 }
 function chartCardHtml(c){
-  return `<div class="mp-h-row"><h3 class="mp-h">Ma performance face aux indices <small>${esc(c.range.label || 'depuis le début')}</small></h3>
+  return `<div class="mp-h-row"><h3 class="mp-h">Mon gain face au même argent placé dans les indices <small>${esc(c.range.label || 'depuis le début')}</small></h3>
     <div class="mp-h-tools">${perfLegendHtml(c)}<button class="mp-zoom-btn" data-mp-zoom="perf" title="Agrandir">⤢</button></div></div>
     <div class="mp-chart-box"><canvas id="mpChart"></canvas></div>`;
 }
 // Config Chart.js de la courbe de performance (reconstruite à chaque appel : une config ne se partage pas entre 2 instances).
 function buildPerfConfig(ctx, c, big){
-  const cum = rows => { let a = 1; return [0].concat(rows.map(r => { a *= 1 + r.r; return +((a - 1) * 100).toFixed(2); })); };
+  // Gain en € : moi vs le même argent, aux mêmes dates, dans le CAC 40 / le S&P 500 (même calcul que le bloc Performance).
+  const fl = E.replay(c.ops).flows;
+  const gc = E.gainCurves(c.perf, fl, S, D.config.cac || 'EURONEXT:PX1'), gs = E.gainCurves(c.perf, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
   const dates = [E.addDays(c.perf.rows[0].from, 1)].concat(c.perf.rows.map(r => r.to));
   const labels = c.step === 'month' ? dates.map(d => MOIS[+d.slice(5, 7) - 1].slice(0, 4) + '. ' + d.slice(2, 4)) : dates.map(d => d.slice(8, 10) + '/' + d.slice(5, 7));
   const grad = ctx.createLinearGradient(0, 0, 0, big ? 620 : 260); grad.addColorStop(0, 'rgba(217,164,65,0.28)'); grad.addColorStop(1, 'rgba(217,164,65,0)');
   const fs = big ? 14 : 11;
   return { type: 'line', data: { labels, datasets: [
-    { label: ACCOUNTS.find(a => a.k === c.acc).label, data: cum(c.perf.rows), borderColor: '#D9A441', backgroundColor: grad, fill: true, borderWidth: big ? 3.5 : 2.5, pointRadius: 0, pointHoverRadius: 5, tension: 0.3 },
-    { label: 'CAC 40', data: cum(c.cac), borderColor: '#4A9FE0', borderWidth: big ? 2.2 : 1.6, pointRadius: 0, tension: 0.3 },
-    { label: 'S&P 500 (€)', data: cum(c.spx), borderColor: 'rgba(233,235,238,0.75)', borderWidth: big ? 2 : 1.4, borderDash: [4, 4], pointRadius: 0, tension: 0.3 } ] },
+    { label: ACCOUNTS.find(a => a.k === c.acc).label, data: gc.me, borderColor: '#D9A441', backgroundColor: grad, fill: true, borderWidth: big ? 3.5 : 2.5, pointRadius: 0, pointHoverRadius: 5, tension: 0.3 },
+    { label: 'Même argent dans le CAC 40', data: gc.idx, borderColor: '#4A9FE0', borderWidth: big ? 2.2 : 1.6, pointRadius: 0, tension: 0.3 },
+    { label: 'Même argent dans le S&P 500 (€)', data: gs.idx, borderColor: 'rgba(233,235,238,0.75)', borderWidth: big ? 2 : 1.4, borderDash: [4, 4], pointRadius: 0, tension: 0.3 } ] },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { display: !!big, position: 'top', labels: { color: '#E9EBEE', usePointStyle: true, font: { size: fs } } }, tooltip: { callbacks: { label: x => ' ' + x.dataset.label + ' : ' + pct(x.parsed.y) } } },
-      scales: { x: { grid: { display: false }, ticks: { color: '#8B93A0', maxTicksLimit: big ? 14 : 8, font: { size: fs } } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8B93A0', font: { size: fs }, callback: v => v + ' %' } } } } };
+      plugins: { legend: { display: !!big, position: 'top', labels: { color: '#E9EBEE', usePointStyle: true, font: { size: fs } } }, tooltip: { callbacks: { label: x => ' ' + x.dataset.label + ' : ' + sEur(x.parsed.y, 0) } } },
+      scales: { x: { grid: { display: false }, ticks: { color: '#8B93A0', maxTicksLimit: big ? 14 : 8, font: { size: fs } } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8B93A0', font: { size: fs }, callback: v => v.toLocaleString('fr-FR') + ' €' } } } } };
 }
 function drawPerfChart(c){
   const cv = document.getElementById('mpChart'); if (!cv || !c.perf) return;
@@ -1764,10 +1840,19 @@ function wire(){
   });
   page.querySelectorAll('[data-mp-add]').forEach(b => b.addEventListener('click', () => openModal(b.dataset.mpAdd)));
   const rf = page.querySelector('[data-mp-refresh]'); if (rf) rf.addEventListener('click', forceRefresh);
+  const cfb = page.querySelector('[data-mp-coffre]'); if (cfb) cfb.addEventListener('click', openCoffre);
   const szb = page.querySelector('[data-mp-sizing]'); if (szb) szb.addEventListener('click', openSizing);
   const mx = page.querySelector('[data-mp-msgx]'); if (mx) mx.addEventListener('click', () => { ui.msg = null; render(); });
   const lk = page.querySelector('#mpLockBtn');
-  if (lk){ const go = () => { const inp = page.querySelector('#mpLockInput'), v = inp.value.trim();
+  if (lk && RO){   // téléphone : phrase secrète (ou clé déjà retenue), déchiffrement de la copie perso
+    const go = async () => { const inp = page.querySelector('#mpLockInput'), v = inp ? inp.value : '';
+      if (inp && !v.trim()) return inp.focus();
+      lk.disabled = true; lk.textContent = '⏳ Déchiffrement…'; persoErr = null;
+      try { await unlockRO(v || null); }
+      catch(e){ persoErr = /phrase/.test(e.message || '') ? e.message : 'phrase secrète incorrecte'; if (!v) WOLF_COFFRE.forgetTel(); }
+      render(); };
+    lk.addEventListener('click', go); const li = page.querySelector('#mpLockInput'); if (li) li.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  } else if (lk){ const go = () => { const inp = page.querySelector('#mpLockInput'), v = inp.value.trim();
       if (typeof persoSimpleHash === 'function' && typeof PERSO_LOCK_HASH !== 'undefined' && persoSimpleHash(v) === PERSO_LOCK_HASH){
         try { persoUnlocked = true; } catch(e){}   // jamais mémorisé : reverrouillé à la prochaine ouverture
         if (typeof renderPersoLockUI === 'function') renderPersoLockUI();
@@ -1777,6 +1862,7 @@ function wire(){
   const rl = page.querySelector('#mpRelockBtn');
   if (rl) rl.addEventListener('click', () => {
     try { persoUnlocked = false; localStorage.removeItem('wolfAnalysisPersoUnlocked'); } catch(e){}
+    if (RO){ persoPlain = null; roAt = 0; ensureHistory().then(render); }   // téléphone : la copie déchiffrée est oubliée
     if (typeof renderPersoLockUI === 'function') renderPersoLockUI();
     render();
   });
@@ -1863,6 +1949,51 @@ async function publicSnapshotQuiet(){
   if (!Object.keys(out.hist).length) throw new Error('cours TradingView indisponibles');
   return out;
 }
+// Copie PERSO pour le téléphone (2026-12-19) : tout le fichier sauf la corbeille, avec les cours de tous les titres. Elle est
+// CHIFFRÉE par publier.js (WOLF_COFFRE.seal) avant de quitter le PC : jamais envoyée en clair.
+// Fenêtre « 📱 Perso sur le téléphone » (PC) : choix de la phrase secrète. Seule la clé qui en est tirée reste dans ce navigateur.
+function openCoffre(){
+  const old = document.getElementById('mpCoffre'); if (old) old.remove();
+  if (!persoOk()){ ui.msg = { err: true, text: 'Déverrouille d\'abord le PEA / CTO avec ton code.' }; return render(); }
+  const k = window.WOLF_COFFRE && WOLF_COFFRE.pcKey();
+  const el = document.createElement('div'); el.className = 'mp-modal-bg'; el.id = 'mpCoffre';
+  el.innerHTML = `<div class="mp-modal mp-coffre"><div class="mp-modal-head"><h3>📱 Mon perso sur le téléphone</h3><button class="mp-x" data-cf-x>✕</button></div>
+    <p>Le site du téléphone est <b>public</b> : ton PEA, ton CTO, ton épargne et tes SCPI y partent donc <b>chiffrés</b> avec une phrase secrète. Sans elle, le fichier en ligne est illisible.
+    Le code 4242 ne suffit pas (il se devine en une seconde) : choisis une vraie phrase, au moins 4 mots ou 16 caractères, par exemple trois mots au hasard et un nombre.</p>
+    <p>${k ? '✔ Envoi chiffré activé depuis le ' + new Date(k.at).toLocaleDateString('fr-FR') + '. Changer la phrase : le téléphone la redemandera.' : 'Pas encore activé.'}</p>
+    <label class="mp-f">Phrase secrète<input type="password" autocomplete="new-password" data-cf-a></label>
+    <label class="mp-f">La même, encore une fois<input type="password" autocomplete="new-password" data-cf-b></label>
+    <p class="mp-cf-err" data-cf-err></p>
+    <div class="mp-modal-foot">${k ? '<button class="mp-ghost" data-cf-off>Arrêter l\'envoi</button>' : ''}<button class="refresh-btn" data-cf-ok>${k ? 'Changer la phrase' : 'Activer'}</button></div>
+    <p class="mp-sub">Note la phrase quelque part de sûr : elle n'est enregistrée nulle part, ni sur le PC ni en ligne. Sur le téléphone : onglet Mes portefeuilles › Mon patrimoine › la taper une fois.</p></div>`;
+  document.body.appendChild(el);
+  const q = s2 => el.querySelector(s2), close = () => el.remove(), err = t => { q('[data-cf-err]').textContent = t; };
+  q('[data-cf-x]').addEventListener('click', close); el.addEventListener('click', e => { if (e.target === el) close(); });
+  q('[data-cf-ok]').addEventListener('click', async () => {
+    const a = q('[data-cf-a]').value, b = q('[data-cf-b]').value;
+    if (a.length < 16 && a.trim().split(/\s+/).length < 4) return err('Trop court : au moins 4 mots ou 16 caractères.');
+    if (a !== b) return err('Les deux phrases sont différentes.');
+    q('[data-cf-ok]').disabled = true; err('⏳ Calcul de la clé…');
+    try { await WOLF_COFFRE.setPhrase(a); close(); ui.msg = { text: '📱 Envoi chiffré activé : ton perso part vers le téléphone (visible d\'ici 5 minutes).' }; render();
+      window.dispatchEvent(new Event('wolf:saved')); }
+    catch(e){ err('Impossible : ' + e.message); q('[data-cf-ok]').disabled = false; }
+  });
+  const off = q('[data-cf-off]'); if (off) off.addEventListener('click', () => { WOLF_COFFRE.clearPc(); close(); ui.msg = { text: 'Envoi du perso arrêté : la copie en ligne est retirée au prochain envoi.' }; render(); window.dispatchEvent(new Event('wolf:saved')); });
+}
+async function persoSnapshotQuiet(){
+  if (RO) return null;
+  await ensureLoaded(); await ensureHistory(); if (!D) return null;
+  const r = await fetch('/api/store/load?name=portefeuilles', { cache: 'no-store' }), j = await r.json();
+  if (!j.ok || !j.data || !j.data.accounts) return null;
+  const F = j.data, hist = {};
+  const syms = new Set([F.config.cac || 'EURONEXT:PX1', F.config.spx || 'SP:SPX', 'FX_IDC:EURUSD']);
+  ['pea', 'cto'].forEach(k => ((F.accounts[k] || {}).ops || []).forEach(o => { if (o.symbol) syms.add(o.symbol); }));
+  [...syms].forEach(s => { const c = String((F.symbols[s] && F.symbols[s].ccy) || (S[s] && S[s].ccy) || 'EUR').toUpperCase(); if (c !== 'EUR' && !s.startsWith('FX_IDC:')) syms.add('FX_IDC:EUR' + (c === 'GBX' ? 'GBP' : c)); });
+  [...syms].forEach(s => { if (rawHist[s]) hist[s] = rawHist[s]; });
+  const symbols = {}; [...syms].forEach(s => { if (F.symbols[s]) symbols[s] = F.symbols[s]; });
+  return { version: 1, at: new Date().toISOString(), hist,
+    D: { config: F.config, symbols, accounts: { pea: F.accounts.pea || { label: 'PEA', ops: [] }, cto: F.accounts.cto || { label: 'CTO', ops: [] } }, epargne: F.epargne || null, scpi: F.scpi ? { items: F.scpi.items || [] } : null } };
+}
 function buildPublic(D){
   const symCcy = sym => (D.symbols[sym] && D.symbols[sym].ccy) || (S[sym] && S[sym].ccy) || 'EUR';
   const wolf = D.accounts.wolf || { label: 'Wolf Portfolio', ops: [] };
@@ -1875,5 +2006,5 @@ function buildPublic(D){
   return { version: 1, at: new Date().toISOString(), hist,
     D: { version: 1, revision: 0, config: D.config, symbols, accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: wolf.label || 'Wolf Portfolio', ops, public: true } }, trash: [] } };
 }
-window.MP_UI = { onShow, preload, render, publicSnapshot, publicSnapshotQuiet, reload: async () => { await load(); await loadHistory(); }, _state: () => ({ D, S, histErr, ui }) };
+window.MP_UI = { onShow, preload, render, publicSnapshot, publicSnapshotQuiet, persoSnapshotQuiet, isRO: () => RO, reload: async () => { await load(); await loadHistory(); }, _state: () => ({ D, S, histErr, ui }) };
 })();

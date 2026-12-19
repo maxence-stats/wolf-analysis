@@ -24,21 +24,34 @@ def logoid(sym):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--symbols', required=True)
+    ap.add_argument('--symbols', default='')
+    ap.add_argument('--symbols-file', default='')   # longue liste (envoi automatique vers le téléphone, 2026-12-19)
+    ap.add_argument('--no-logos', action='store_true')
     ap.add_argument('--out', required=True)
     ap.add_argument('--cache', default='')
     a = ap.parse_args()
-    syms = [s for s in a.symbols.split(',') if re.match(r'^[A-Za-z0-9_.!&-]{1,24}:[A-Za-z0-9_.!&-]{1,24}$', s)]
+    raw = a.symbols
+    if a.symbols_file:
+        with open(a.symbols_file, encoding='utf-8') as f:
+            raw = f.read().replace('\n', ',')
+    syms = list(dict.fromkeys(s.strip() for s in raw.split(',') if re.match(r'^[A-Za-z0-9_.!&-]{1,24}:[A-Za-z0-9_.!&-]{1,24}$', s.strip())))
     pdir = os.path.join(a.out, 'prices')
     os.makedirs(pdir, exist_ok=True)
-    cmd = [sys.executable, os.path.join(HERE, 'tv_history.py'), '--symbols', ','.join(syms), '--from', '2006-01-01', '--ttl', '43200', '--adjust', 'splits']
-    if a.cache:
-        cmd += ['--cache', a.cache]
-    out = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=900).stdout.strip()
-    j = json.loads(out) if out.startswith('{') else {'ok': False, 'data': {}, 'errors': {'_': 'historique indisponible'}}
-    errors = dict(j.get('errors') or {})
+    data, errors = {}, {}
+    for i in range(0, len(syms), 120):   # par paquets : une liste de 1 000 titres dépasserait le délai d'un seul appel
+        cmd = [sys.executable, os.path.join(HERE, 'tv_history.py'), '--symbols', ','.join(syms[i:i + 120]), '--from', '2006-01-01', '--ttl', '43200', '--adjust', 'splits']
+        if a.cache:
+            cmd += ['--cache', a.cache]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', timeout=900).stdout.strip()
+        except Exception as e:
+            out = ''
+            errors['_%d' % i] = str(e)[:80]
+        j = json.loads(out) if out.startswith('{') else {'ok': False, 'data': {}, 'errors': {'_%d' % i: 'historique indisponible'}}
+        errors.update(j.get('errors') or {})
+        data.update(j.get('data') or {})
     n = 0
-    for sym, d in (j.get('data') or {}).items():
+    for sym, d in data.items():
         weeks = {}
         for ts, close in d.get('bars') or []:
             if close is None:
@@ -58,7 +71,7 @@ def main():
             logos = json.load(f)
     except Exception:
         logos = {}
-    for sym in syms:
+    for sym in ([] if a.no_logos else syms):
         if sym in logos:
             continue
         try:

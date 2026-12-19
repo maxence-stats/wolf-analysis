@@ -2625,8 +2625,10 @@
 @media (max-width:760px){.lp-grid3,.lp-scs{grid-template-columns:minmax(0,1fr);}.lp-top-r .at-search{width:100%;}}
 /* Lecture seule (site public) : aucun outil de modification */
 .at-ro [data-new],.at-ro [data-newver],.at-ro [data-draw],.at-ro [data-savetpl],.at-ro [data-props],.at-ro [data-mode],.at-ro .at-seg,.at-ro .at-hero-btns,.at-ro .at-save-box,.at-ro .at-trash,.at-ro .at-tpls,.at-ro .at-h3:not(:first-of-type){display:none !important;}
-.mp-ro [data-mp-refresh],.mp-ro .mp-lock,.mp-ro .mp-relock,.mp-ro [data-mp-del],.mp-ro .mp-quicks,.mp-ro .mp-acc:not([data-mp-acc="wolf"]){display:none !important;}
-.mp-ro .mp-accounts{grid-template-columns:minmax(0,420px);}
+.mp-ro [data-mp-refresh],.mp-ro [data-mp-del],.mp-ro .mp-quicks{display:none !important;}
+/* téléphone sans copie perso : Wolf seul ; avec la copie chiffrée (mp-ro-perso, 2026-12-19) : patrimoine et verrou visibles */
+.mp-ro:not(.mp-ro-perso) .mp-lock,.mp-ro:not(.mp-ro-perso) .mp-relock,.mp-ro:not(.mp-ro-perso) .mp-acc:not([data-mp-acc="wolf"]){display:none !important;}
+.mp-ro:not(.mp-ro-perso) .mp-accounts{grid-template-columns:minmax(0,420px);}
 
 /* ================= ATELIER D'ANALYSES — espace en cartes (2026-11-11) ================= */
 .aw-main{overflow-y:auto;padding-right:4px;display:block}
@@ -4829,6 +4831,7 @@ body.tp-noscroll{overflow:hidden;}
 #valoBtcRoot .tdb-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 #valoBtcRoot .tdb-stat{display:inline-block;margin:0 14px 6px 0;color:var(--text-dim)}
 #valoBtcRoot .tdb-stat b{color:var(--text);font-size:15px}
+#valoBtcRoot .tdb-stat b.pos{color:var(--green)} #valoBtcRoot .tdb-stat b.neg{color:var(--red)} #valoBtcRoot .tdb-dim{color:var(--text-faint);font-size:12px}
 #valoBtcRoot .tdb-sn{display:flex;flex-direction:column;gap:8px}
 #valoBtcRoot .tdb-sn-r{display:grid;grid-template-columns:200px minmax(0,1fr) 90px 300px;align-items:center;gap:12px}
 #valoBtcRoot .tdb-sn-r .l{font-size:14px;font-weight:600}
@@ -4907,3 +4910,49 @@ body.tp-noscroll{overflow:hidden;}
 .mp-bl-bar{height:6px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden;}
 .mp-bl-bar i{display:block;height:100%;border-radius:3px;} .mp-bl-bar i.pos{background:var(--green);} .mp-bl-bar i.neg{background:var(--red);}
 .mp-locked .mp-bl-sum b,.mp-locked .mp-bl .mp-trade-res small,.mp-locked .mp-bl .mp-trade-res b{filter:blur(6px);}
+/* Mes portefeuilles : le chiffre simple en tête (j'ai mis -> j'ai aujourd'hui = j'ai gagné), 2026-12-16 */
+.mp-simple{display:grid;grid-template-columns:1fr auto 1fr auto 1.15fr;gap:10px;align-items:center;margin:6px 0 14px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,0.03);}
+.mp-simple > i{font-style:normal;font-size:22px;color:var(--text-faint);}
+.mp-simple span{display:block;font-size:12px;color:var(--text-dim);}
+.mp-simple b{display:block;font-size:22px;font-weight:700;color:var(--text);white-space:nowrap;}
+.mp-simple small{display:block;font-size:10.5px;color:var(--text-faint);}
+.mp-simple-res b{font-size:30px;} .mp-simple-res em{font-style:normal;font-size:20px;font-weight:700;}
+.mp-simple-res.pos b,.mp-simple-res.pos em{color:var(--green);} .mp-simple-res.neg b,.mp-simple-res.neg em{color:var(--red);}
+@media (max-width:700px){.mp-simple{grid-template-columns:1fr;} .mp-simple > i{display:none;}}
+.mp-locked .mp-simple b{filter:blur(7px);}
+.mp-h4{font-size:12.5px;font-weight:600;color:var(--text-dim);margin:2px 0 8px;}
+.mp-kpi-pct{font-size:13px;font-weight:600;margin-left:4px;}
+
+/* ===== Téléphone (2026-12-19) : filmer un short en plein écran (js/studio.js, enterShoot) et copie perso chiffrée ===== */
+.sd-shootbar{display:none}
+body.sd-shooting{overflow:hidden}
+body.sd-shooting .sd-phonebox{position:fixed;inset:0;z-index:6000;background:#000;align-items:center;justify-content:center;gap:0;padding:0}
+body.sd-shooting .sd-phonebox > :not(.sd-phone):not(.sd-shootbar){display:none}
+body.sd-shooting .sd-phone{padding:0;border-radius:0;box-shadow:none;max-width:none;width:auto;height:100dvh;aspect-ratio:9/16;max-height:100dvh}
+@media (max-aspect-ratio:9/16){body.sd-shooting .sd-phone{width:100vw;height:auto}}
+body.sd-shooting .sd-phone canvas{width:100%;height:100%;display:block;border-radius:0}
+body.sd-shooting .sd-shootbar{display:flex;flex-direction:column;gap:8px;position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.75) 35%);pointer-events:none}
+body.sd-shooting .sd-shootbar p{margin:0;color:#fff;font:600 15px/1.35 var(--font-body);text-shadow:0 1px 3px #000;max-height:4.2em;overflow:auto}
+body.sd-shooting .sd-shootbar div{display:flex;justify-content:center;gap:14px;pointer-events:auto}
+body.sd-shooting .sd-shootbar button{width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(20,20,20,.55);color:#fff;font-size:22px;opacity:.85}
+body.sd-shooting .sd-shootbar .sd-rec{width:72px;height:72px;font-size:28px;background:#C62828;border-color:#fff;opacity:1}
+body.sd-shooting .sd-shootbar .sd-rec.on{animation:sdRecPulse 1.2s infinite}
+@keyframes sdRecPulse{50%{box-shadow:0 0 0 10px rgba(198,40,40,.35)}}
+.sd-done{position:fixed;inset:0;z-index:7000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.sd-done>div{background:var(--panel-2);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px;width:min(420px,100%);color:var(--text)}
+.sd-done small{color:var(--text-dim)}
+.sd-done button{padding:14px;border-radius:12px;border:1px solid var(--hair);background:var(--panel);color:var(--text);font:700 16px var(--font-body)}
+.sd-done .sd-rec{background:#C62828;color:#fff;border-color:transparent}
+.sd-shootbtn{display:none}
+@media (pointer:coarse), (max-width:700px){.sd-shootbtn{display:inline-flex}}
+@media (max-width:700px){
+  .sd-phone{max-width:none;border-radius:20px;padding:6px}
+  .sd-sctrl button{min-height:42px}
+}
+.mp-coffre{max-width:520px}
+.mp-coffre p{color:var(--text-dim);line-height:1.5;margin:8px 0}
+.mp-coffre label{display:flex;flex-direction:column;gap:6px;margin:10px 0;font-weight:600;font-size:13px}
+.mp-coffre input{padding:10px 12px;border-radius:10px;border:1px solid var(--hair);background:var(--panel);color:var(--text);font:500 15px var(--font-body)}
+.mp-cf-err{color:var(--red)!important;min-height:1.2em}
+.mp-coffre .mp-sub{font-size:12px}
+.mp-lock input[type=password]:not([inputmode]){min-width:180px}
