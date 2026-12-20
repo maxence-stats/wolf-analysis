@@ -1929,9 +1929,13 @@ const SHORT = (() => {
     const cv = $('sdShortCv'); if (!cv || !cv.captureStream){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ Enregistrement impossible dans ce navigateur (utilise Chrome ou Edge).'; return; }
     const stream = cv.captureStream(30); if (cam) cam.getAudioTracks().forEach(tk => stream.addTrack(tk));
     const mime = pickMime(); recChunks = [];
-    try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192000 } : { audioBitsPerSecond: 192000 }); } catch(e){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ ' + e.message; return; }
+    // Vrai MP4 (durée et index au début) : YouTube sur le téléphone refusait les fichiers de MediaRecorder (js/enregistreur-mp4.js)
+    rec = null; try { if (window.WOLF_MP4) rec = await WOLF_MP4.create(stream, { width: cv.width, height: cv.height, videoBitsPerSecond: 8e6 }); } catch(e){ rec = null; }
+    if (!rec) try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192000 } : { audioBitsPerSecond: 192000 }); } catch(e){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ ' + e.message; return; }
     rec.ondataavailable = ev => { if (ev.data && ev.data.size) recChunks.push(ev.data); };
-    rec.onstop = () => { const type = (rec && rec.mimeType) || mime || 'video/webm', blob = new Blob(recChunks, { type }), ext = /mp4/.test(type) ? 'mp4' : 'webm';
+    rec.onstop = () => {
+      if (rec && !rec.blob && rec.error){ const w = $('sdPrompt'); if (w) w.textContent = '⚠ Vidéo non enregistrée : ' + (rec.error.message || rec.error); recording = false; rec = null; view(); return; }
+      const type = (rec && rec.mimeType) || mime || 'video/webm', blob = (rec && rec.blob) || new Blob(recChunks, { type }), ext = /mp4/.test(type) ? 'mp4' : 'webm';
       const nm = getCfg().fmt === 'hebdo' ? 'wolf-portfolio-semaine-' + (DATA ? DATA.week : '') : 'wolf-short-' + getCfg().fmt + '-' + today();
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm + '.' + ext; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 3000);
       if (PHONE || matchMedia('(pointer: coarse)').matches) doneSheet(blob, nm + '.' + ext);
