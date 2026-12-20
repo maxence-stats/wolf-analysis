@@ -728,10 +728,26 @@ const TV_SNAP_FIELDS = 'description,currency,exchange,sector,industry,close,mark
 // Copie publiée la plus récente : branche « donnees-publiques » (envoi automatique du PC, js/publier.js) ou data/public/ (bouton
 // « Publier en ligne »). Jamais sur le PC : une panne du serveur local ne doit pas faire passer l'appli en lecture seule.
 const PUBLIC_DATA_URL = 'https://raw.githubusercontent.com/maxence-stats/wolf-analysis/donnees-publiques/';
+async function publicDataSha(){
+  const me = publicDataSha;
+  if (me.at && Date.now() - me.at < 20000) return me.sha;
+  if (!me.p) me.p = (async () => {
+    try {
+      const r = await fetch('https://api.github.com/repos/maxence-stats/wolf-analysis/git/ref/heads/donnees-publiques', { cache:'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined });
+      const j = r.ok ? await r.json() : null; const s = j && j.object && j.object.sha;
+      me.sha = /^[0-9a-f]{40}$/.test(s || '') ? s : null;
+    } catch(e){ me.sha = null; }
+    me.at = Date.now(); me.p = null; return me.sha;
+  })();
+  return me.p;
+}
 async function wolfPublicCopy(name, dateKey){
   if (!TV_ONLINE) throw new Error('serveur local injoignable');
   const get = async u => { try{ const r = await fetch(u + '?_=' + Date.now(), { cache:'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined }); return r.ok ? await r.json() : null; }catch(e){ return null; } };
-  const found = (await Promise.all([get(PUBLIC_DATA_URL + name), get('data/public/' + name)])).filter(Boolean);
+  // raw.githubusercontent garde une branche 5 min en cache : on lit le DERNIER envoi par son numéro de commit (adresse neuve à
+  // chaque envoi, jamais en cache). Numéro demandé à l'API GitHub (60 demandes / heure : gardé 20 s), repli sur la branche.
+  const base = (await publicDataSha()) ? PUBLIC_DATA_URL.replace(/donnees-publiques\/$/, publicDataSha.sha + '/') : PUBLIC_DATA_URL;
+  const found = (await Promise.all([get(base + name), get('data/public/' + name)])).filter(Boolean);
   if (!found.length) throw new Error('aucune copie publiée');
   return found.sort((a, b) => (Date.parse(b[dateKey]) || 0) - (Date.parse(a[dateKey]) || 0))[0];
 }

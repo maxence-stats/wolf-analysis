@@ -163,7 +163,7 @@ if (isLocal){
   setInterval(() => autoPrices().catch(() => {}), 2 * 3600 * 1000);
 }
 if (isLocal){
-  window.addEventListener('wolf:saved', () => autoSoon(15000));
+  window.addEventListener('wolf:saved', () => autoSoon(3000));   // téléphone à jour en moins d'une minute (2026-12-20)
   window.addEventListener('load', () => autoSoon(20000));
   setInterval(() => autoSoon(0), 30 * 60 * 1000);
 }

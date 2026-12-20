@@ -643,6 +643,7 @@ async function save(keepalive){
     if (r.status === 409){ conflict = true; dirty = true; throw new Error('Modifié depuis un autre onglet (ton travail est gardé dans le dossier secours).'); }
     if (!r.ok || !j.ok) throw new Error(j.error || 'enregistrement refusé');
     D.revision = j.revision; lastSaved = new Date(); pendingDeleted = pendingDeleted.filter(x2 => !deleted.includes(x2)); saveErr = null;
+    window.dispatchEvent(new Event('wolf:saved'));   // js/publier.js : miniatures et programmes partent vers le téléphone (seulement s'ils ont changé)
   } catch(e){ saveErr = e.message || 'erreur'; dirty = true; if (!conflict){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000); } }
   saving = false; status();
 }
@@ -2294,8 +2295,25 @@ document.addEventListener('keyup', e => { if (e.code === 'Space' && shortKeyOk(e
 let loaded = false;
 async function onShow(){
   if (!loaded){ loaded = true; await load(); }
+  else if (PHONE && Date.now() - phoneLoadedAt > 20000) await phoneRefresh();
   shell();
 }
+// Téléphone : relit les miniatures et programmes envoyés par le PC à chaque ouverture du Studio et au retour sur l'appli
+let phoneLoadedAt = Date.now();
+async function phoneRefresh(){
+  if (!PHONE || !D || typeof wolfPublicCopy !== 'function') return false;
+  phoneLoadedAt = Date.now();
+  let pub = null; try { pub = await wolfPublicCopy('studio.json', 'at'); } catch(e){ return false; }
+  if (!pub) return false;
+  const before = JSON.stringify([D.items, D.progs]);
+  D.items = pub.items || {}; D.progs = pub.progs || {};
+  return JSON.stringify([D.items, D.progs]) !== before;
+}
+if (PHONE) document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !loaded || document.body.classList.contains('sd-shooting')) return;
+  const pg = document.getElementById(PAGE_ID);
+  if (await phoneRefresh() && pg && pg.classList.contains('active')) shell();
+});
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-page]'); if (!b) return; if (b.dataset.page === PAGE_ID) setTimeout(onShow, 0); else if (ui.tab === 'short') SHORT.stop(); });
 // Ouvrir le Studio directement sur un short (bouton « 🎬 Faire le short Valorisation » de l'onglet Valorisation).
 async function openShort(fmt, pp){
