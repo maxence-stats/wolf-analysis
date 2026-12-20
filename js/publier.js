@@ -100,9 +100,10 @@ async function autoPublish(){
       await send('/api/publish/file?auto=1&name=perso.enc.json', perso ? await WOLF_COFFRE.seal(perso, key) : { v: 1, off: true, at: new Date().toISOString() });
       if (studio) await send('/api/publish/file?auto=1&name=studio.json', studio);
       await autoStickers(send);
+      if (studio) await autoMinis(studio.items);
       await send('/api/publish/auto', {});
       try { localStorage.setItem(AUTO_KEY, JSON.stringify({ sig, at: Date.now() })); } catch(e){}
-      if (last.sig !== sig) setMsg('📱 Envoyé au téléphone (visible d\'ici 5 minutes).', 'ok');
+      if (last.sig !== sig) setMsg('📱 Envoyé au téléphone (visible d\'ici une minute).', 'ok');
     }
     autoWarned = false;
   } catch(e){
@@ -144,6 +145,19 @@ async function autoPrices(){
   const symbols = await priceUniverse();
   const r = await post('/api/publish/autoprices', { symbols }); const j = await r.json().catch(() => ({}));
   if (r.ok && j.ok){ try { localStorage.setItem(PRICES_KEY, String(Date.now())); } catch(e){} setTimeout(() => autoSoon(0), 12 * 60 * 1000); }   // envoi une fois les cours relus
+}
+// Miniatures enregistrées en image COMPLÈTE (loup de la banque compris : le téléphone n'a pas la banque) -> stk/mini_<id>_<date>.jpg,
+// lues par le short « Nouvelle vidéo » du téléphone. Une miniature modifiée change de nom (date) : jamais d'ancienne image servie.
+async function autoMinis(items){
+  if (!window.STUDIO_UI || !STUDIO_UI.miniJpeg) return;
+  let done = {}; try { done = JSON.parse(localStorage.getItem('wolfAutoMinis')) || {}; } catch(e){}
+  for (const [id, it] of Object.entries(items || {})){
+    const k = STUDIO_UI.miniKey(id, it); if (done[id] === k) continue;
+    try { const b64 = await STUDIO_UI.miniJpeg(it);
+      const r = await post('/api/publish/file?auto=1&name=' + encodeURIComponent('stk/' + k + '.jpg'), { b64 });
+      if (r.ok) done[id] = k; } catch(e){ console.warn('miniature pour le téléphone', id, e); }
+  }
+  try { localStorage.setItem('wolfAutoMinis', JSON.stringify(done)); } catch(e){}
 }
 async function autoStickers(send){
   const list = window.STUDIO_UI && STUDIO_UI.stickers ? STUDIO_UI.stickers() : [];

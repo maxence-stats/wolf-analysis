@@ -607,6 +607,22 @@ async function prep(t, s){
   await Promise.all(jobs);
   return ctx;
 }
+// Une miniature enregistrée redessinée en grand (1280×720) : short « Nouvelle vidéo » et envoi au téléphone (js/publier.js).
+async function renderItemTo(cv, it){
+  const t = T.find(z => z.id === it.tpl); if (!t) throw new Error('modèle inconnu');
+  const st = Object.assign(newState(T.indexOf(t)), JSON.parse(JSON.stringify(it.state || {})));
+  render(cv, t, st, await prep(t, st)); return cv;
+}
+const miniKey = (id, it) => 'mini_' + String(id).toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24) + '_' + String(Date.parse(it.updatedAt || it.createdAt || '') || 0).slice(-8);
+async function miniFromPc(id, it){
+  try {
+    const sha = typeof publicDataSha === 'function' ? await publicDataSha() : null;
+    const base = sha ? 'https://raw.githubusercontent.com/maxence-stats/wolf-analysis/' + sha + '/' : (window.WOLF_TEL ? WOLF_TEL.PUB : '');
+    if (!base) return null;
+    const im = await img(base + 'stk/' + miniKey(id, it) + '.jpg'); if (!im) return null;
+    const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; cv.getContext('2d').drawImage(im, 0, 0, 1280, 720); return cv;
+  } catch(e){ return null; }
+}
 function render(cv, t, st, ctx){ x = cv.getContext('2d'); x.setTransform(cv.width / 1280, 0, 0, cv.height / 720, 0, 0); x.filter = 'none';
   let ps = st; if (t.poseOf){ try { ps = Object.assign({}, st, { pose: t.poseOf(st, ctx || {}) || st.pose }); } catch(e){} } if (t.ownBg) t.ownBg(st); else bg(ps); try { t.v[st.vi][2](st, ctx || {}); } catch(e){ console.warn('Studio', e); } }
 
@@ -1176,9 +1192,12 @@ const SHORT = (() => {
       const its = D ? Object.entries(D.items).sort((a, b) => (b[1].updatedAt || '').localeCompare(a[1].updatedAt || '')) : [];
       if (!its.length) throw new Error('aucune miniature enregistrée : crée-la dans « Miniatures » puis « 💾 Enregistrer »');
       const e = its.find(z => z[0] === p.item) || its[0], it = e[1]; if (!p.item) p.item = e[0];
-      const t = T.find(z => z.id === it.tpl), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
-      try { if (!t) throw 0; const st = Object.assign(newState(T.indexOf(t)), JSON.parse(JSON.stringify(it.state || {}))); const ctx = await prep(t, st); render(cv, t, st, ctx); }
-      catch(err){ const im = await img(it.preview); if (!im) throw new Error('miniature illisible'); cv.getContext('2d').drawImage(im, 0, 0, 1280, 720); }
+      const t = T.find(z => z.id === it.tpl); let cv = null;
+      // Téléphone : la banque de loups est sur le PC -> image complète envoyée par le PC (js/publier.js, stk/mini_<id>.jpg)
+      if (PHONE) cv = await miniFromPc(e[0], it);
+      if (!cv){ cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
+        try { if (!t) throw 0; await renderItemTo(cv, it); }
+        catch(err){ const im = await img(it.preview); if (!im) throw new Error('miniature illisible'); cv.getContext('2d').drawImage(im, 0, 0, 1280, 720); } }
       return { cv, title: it.title || (t && t.name) || 'Nouvelle vidéo' };
     },
     async programme(p){
@@ -2321,5 +2340,7 @@ async function openShort(fmt, pp){
   if (!loaded){ loaded = true; await load(); }
   SHORT.openFormat(fmt, pp);
 }
-window.STUDIO_UI = { onShow, openShort, stickers: () => SHORT.stickers(), _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
+window.STUDIO_UI = { onShow, openShort, stickers: () => SHORT.stickers(),
+  // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
+  miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
 })();
