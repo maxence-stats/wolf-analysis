@@ -85,6 +85,8 @@ async function autoPublish(){
     const prix = pj.ok && pj.data ? { version: 1, publishedAt: new Date().toISOString(), items: pj.data.items || {} } : null;
     // Perso (PEA, CTO, épargne, SCPI) : seulement si une phrase secrète a été choisie, et toujours CHIFFRÉ (js/coffre.js).
     const key = window.WOLF_COFFRE && WOLF_COFFRE.pcKey();
+    // sans clé : on ne touche aux copies perso / fiches QUE si l'envoi a été arrêté ici (sinon ce navigateur n'a juste pas la clé)
+    const stopped = !key && window.WOLF_COFFRE && WOLF_COFFRE.pcStopped && WOLF_COFFRE.pcStopped();
     const perso = key && window.MP_UI && MP_UI.persoSnapshotQuiet ? await MP_UI.persoSnapshotQuiet() : null;
     if (key && !perso) throw new Error('copie perso illisible');
     const studio = await studioCopy();
@@ -98,10 +100,10 @@ async function autoPublish(){
       await send('/api/publish/file?auto=1&name=portefeuille-wolf.json', wolf);
       if (prix) await send('/api/publish/file?auto=1&name=prix.json', prix);
       // perso : la copie chiffrée, ou une copie vide « arrêtée » qui remplace l'ancienne si l'envoi a été désactivé
-      await send('/api/publish/file?auto=1&name=perso.enc.json', perso ? await WOLF_COFFRE.seal(perso, key) : { v: 1, off: true, at: new Date().toISOString() });
+      if (key || stopped) await send('/api/publish/file?auto=1&name=perso.enc.json', perso ? await WOLF_COFFRE.seal(perso, key) : { v: 1, off: true, at: new Date().toISOString() });
       if (studio) await send('/api/publish/file?auto=1&name=studio.json', studio);
       // fiches thèse (short « Fiche thèse » sur le téléphone) : CHIFFRÉES avec la même clé que le perso, jamais en clair
-      await send('/api/publish/file?auto=1&name=fiches.enc.json', fiches ? await WOLF_COFFRE.seal({ items: fiches.items }, key) : { v: 1, off: true, at: new Date().toISOString() });
+      if (key || stopped) await send('/api/publish/file?auto=1&name=fiches.enc.json', fiches ? await WOLF_COFFRE.seal({ items: fiches.items }, key) : { v: 1, off: true, at: new Date().toISOString() });
       await autoStickers(send);
       if (studio) await autoMinis(studio.items);
       await send('/api/publish/auto', {});

@@ -66,7 +66,11 @@ window.WOLF_COFFRE = {
   pcKey: () => { const k = get(KEY_PC); return k && k.kind === 'cle' ? k : null; },
   newKey(){ const k = { kind: 'cle', salt: newSalt(), raw: b64(crypto.getRandomValues(new Uint8Array(32))), at: new Date().toISOString() }; set(KEY_PC, k); return k; },
   link: k => k ? SITE + '#cle=' + url64(k.salt) + '.' + url64(k.raw) : '',
-  clearPc: () => set(KEY_PC, null),
+  // « Arrêter l'envoi » : marque l'arrêt (au lieu d'effacer seulement la clé) pour que l'envoi automatique retire la copie en
+  // ligne. Un navigateur qui n'a JAMAIS eu la clé (autre navigateur, autre profil) ne doit, lui, rien envoyer : avant le
+  // 2026-12-21 il remplaçait le perso et les fiches du téléphone par une copie vide « arrêtée ».
+  clearPc: () => set(KEY_PC, { kind: 'stop', at: new Date().toISOString() }),
+  pcStopped: () => { const k = get(KEY_PC); return !!(k && k.kind === 'stop'); },
   // Téléphone
   telKey: () => get(KEY_TEL),
   async unlock(blob){
