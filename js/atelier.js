@@ -1794,7 +1794,7 @@ function scrBlocks(x){
   if (m.valo_modules){
     const vc = Object.values(ver().cards).find(k => k.type === 'valorisation'), r = vc ? valoRes(vc) : null;
     if (r && !r.incomplete){
-      const e = v => v == null || !isFinite(v) ? '—' : nb(fr(v, 0) + ' €');
+      const e = v => v == null || !isFinite(v) ? '—' : nb(fr(v, 0) + ' ' + curSym(coursNow().ccy));
       const row = (l, s, hl) => s ? '<tr' + (hl ? ' class="hl"' : '') + '><td>' + l + '</td><td>' + esc(nb((s.g >= 0 ? '+' : '') + fr(s.g, 0) + ' %')) + '</td><td>' + esc(nb(fr(s.M, 0) + 'x')) + '</td><td>' + esc(e(s.P5)) + '</td><td><b>' + esc(e(s.Pmax)) + '</b></td></tr>' : '';
       return '<div class="sc-valo"><table><thead><tr><th>Test</th><th>Croissance du FCF/action</th><th>Multiple P/FCF</th><th>Prix dans 5 ans</th><th>Prix max. aujourd\'hui (' + esc(String(r.r)) + ' %/an)</th></tr></thead><tbody>' +
         '<tr class="grp"><td colspan="5">A · on fait varier la croissance</td></tr>' + row('Pessimiste', r.A.pessimiste) + row('Réaliste', r.A.realiste, 1) + row('Optimiste', r.A.optimiste) +
@@ -1817,10 +1817,10 @@ function scrValoPts(x){
 }
 function valoSentence(x){
   const o = scrValoPts(x); if (!o) return '';
-  const { r, mod, pts } = o, s0 = pts[0].s, eur = v => nb(fr(v, 0) + ' €'), cr = coursNow();
+  const { r, mod, pts } = o, s0 = pts[0].s, eur = v => nb(fr(v, 0) + ' ' + curSym(coursNow().ccy)), cr = coursNow();
   const lst = pts.slice().reverse().map(p => eur(p.s.Pmax) + (mod === 'B' ? ' à ' + p.tag : ' (' + p.tag + ')')).join(', ');
   const mid = pts.find(p => p.key === 'central');
-  let t = 'Prix maximum à payer aujourd\'hui pour gagner ' + r.r + ' % par an pendant ' + r.n + ' ans (hors dividendes), avec ' + nb(fr(r.F0, 2) + ' €') + ' de FCF par action ' +
+  let t = 'Prix maximum à payer aujourd\'hui pour gagner ' + r.r + ' % par an pendant ' + r.n + ' ans (hors dividendes), avec ' + nb(fr(r.F0, 2) + ' ' + curSym(coursNow().ccy)) + ' de FCF par action ' +
     (mod === 'B' ? 'qui croît de ' + nb((s0.g >= 0 ? '+' : '') + fr(s0.g, 0) + ' %') + ' par an' : 'et un multiple de ' + nb(fr(s0.M, 0) + 'x')) + ' : ' + lst + '.';
   if (mid && cr.v != null){ const e = (cr.v / mid.s.Pmax - 1) * 100; t += ' Au cours de ' + nb(fr(cr.v, 2) + ' ' + curSym(cr.ccy)) + ', l\'action est ' + nb(fr(Math.abs(e), 0) + ' %') + (e >= 0 ? ' au-dessus' : ' en dessous') + ' du prix central.'; }
   return t;
@@ -1897,7 +1897,7 @@ function scrVisual(x){
       const vals = pts.map(p => p[1].Pmax).concat([cr.v]), lo = Math.min(...vals) * 0.7, hi = Math.max(...vals) * 1.1, X = val => ((val - lo) / (hi - lo) * 100).toFixed(1);
       const real = r.A.realiste ? r.A.realiste.Pmax : pts[0][1].Pmax, opt = r.A.optimiste ? r.A.optimiste.Pmax : real;
       return '<div class="sc-scale"><div class="sc-zone" style="left:0;width:' + X(real) + '%;background:rgba(79,209,165,0.6)"></div><div class="sc-zone" style="left:' + X(real) + '%;width:' + (X(opt) - X(real)).toFixed(1) + '%;background:rgba(242,196,61,0.55)"></div><div class="sc-zone" style="left:' + X(opt) + '%;right:0;background:rgba(229,99,107,0.5)"></div>' +
-        pts.map(([l, s]) => '<div class="sc-mk" style="left:' + X(s.Pmax) + '%"><span>' + l + '</span><b>' + esc(nb(fr(s.Pmax, 0) + ' €')) + '</b><i></i></div>').join('') +
+        pts.map(([l, s]) => '<div class="sc-mk" style="left:' + X(s.Pmax) + '%"><span>' + l + '</span><b>' + esc(nb(fr(s.Pmax, 0) + ' ' + curSym(coursNow().ccy))) + '</b><i></i></div>').join('') +
         '<div class="sc-cours" style="left:' + X(cr.v) + '%"><i></i><b>' + esc(nb(fr(cr.v, 2) + ' ' + curSym(cr.ccy))) + '</b><span>le cours' + (cr.at ? ' au ' + frDate(cr.at) : '') + '</span></div></div>';
     }
     case 'liste': {

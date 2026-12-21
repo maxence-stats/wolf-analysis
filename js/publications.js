@@ -539,8 +539,7 @@ const T = [
       nom = nom || followed()[0]; const rows = (typeof companies !== 'undefined' && companies[nom]) || [], last = rows[rows.length - 1];
       if (!last || !isNum(last.prixJuste)) throw new Error('Pas de prix juste dans la fiche Analyse pour cette entreprise.');
       cours = last.prixActuel; juste = last.prixJuste; ccy = last.devise || 'EUR'; sym = last.ticker; logo = last.lienImage;
-      lines.push({ v: juste, color: C.gold2, label: 'Prix juste ' + fr(juste, 0) }); if (isNum(last.prixCible)) lines.push({ v: last.prixCible, color: C.green, label: 'Prix cible ' + fr(last.prixCible, 0) });
-      extra = { l: 'Prix cible', v: isNum(last.prixCible) ? money(last.prixCible, ccy, 0) : '—', c: C.green };
+      lines.push({ v: juste, color: C.gold2, label: 'Prix juste ' + fr(juste, 0) });
       P.info = 'Source : fiche Analyse (prix juste ' + money(juste, ccy) + ', calcul automatique). Vérifie que c\'est bien ton analyse.';
     }
     if (!isNum(cours) || !isNum(juste) || juste <= 0) throw new Error('Cours ou prix juste manquant pour ' + nom + '.');

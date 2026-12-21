@@ -81,7 +81,7 @@ $storeNames = @("portefeuilles", "multiples", "objectifs", "atelier", "prix", "s
 if ($testInstance){ $publicDir = Join-Path $storeDirPath "public-test" } else { $publicDir = Join-Path $root "data\public" }
 $publicNames = @("portefeuille-wolf.json", "atelier.json", "prix.json")
 # Envoi automatique vers le telephone (2026-12-19) : copie perso CHIFFREE (js/coffre.js), miniatures du Studio, loups des shorts.
-$autoOnlyNames = @("perso.enc.json", "studio.json")
+$autoOnlyNames = @("perso.enc.json", "studio.json", "fiches.enc.json")
 $maxPublic = 40MB
 $autoPubDir = Join-Path $storeDirPath "publication-auto"
 # Atelier d'analyses (2026-11-10) : images dans un dossier a part (jamais supprimees par le serveur), cache TradingView.
@@ -406,7 +406,7 @@ function Handle-PublishFile($req, $res){
     if (-not ($isPng -or $isJpg) -or $bytes.Length -gt 3MB){ Send-Json $res 400 @{ ok = $false; error = "image attendue" }; return }
   } elseif ($bytes.Length -lt 2 -or $bytes[0] -ne 123){ Send-Json $res 400 @{ ok = $false; error = "JSON attendu" }; return }
   # copie perso : refusee si elle n'est pas CHIFFREE (seuls les champs du coffre sont admis, rien en clair)
-  if ($n -eq "perso.enc.json"){
+  if ($n -eq "perso.enc.json" -or $n -eq "fiches.enc.json"){
     try { $chk = [System.Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json } catch { Send-Json $res 400 @{ ok = $false; error = "JSON invalide" }; return }
     $keys = @($chk.PSObject.Properties | ForEach-Object { $_.Name })
     $okKeys = @("v", "alg", "kdf", "it", "salt", "iv", "z", "ct", "at", "off")
@@ -944,7 +944,7 @@ while ($listener.IsListening) {
     $path = [System.Uri]::UnescapeDataString($req.Url.AbsolutePath)
     if ($path -eq "/api/ia/ping") {
       New-Item -ItemType Directory -Force -Path $iaDirPath | Out-Null
-      Send-Json $res 200 @{ ok = $true; writable = $true; v = 28; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
+      Send-Json $res 200 @{ ok = $true; writable = $true; v = 29; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
     } elseif ($path -eq "/api/ia/save") {
       Handle-IaSave $req $res
     } elseif ($path -eq "/api/ia/refresh") {

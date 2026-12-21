@@ -634,6 +634,14 @@ async function loadTvAnalyse(){
         Object.values(data.companies || {}).forEach(c => { const u = logos[c.tv]; if (u) (c.rows || []).forEach(r => { r.lienImage = u; }); }); }
     }catch(e){ /* sans logos : initiales */ }
   }
+  // 2026-12-20 : plus de « prix cible −20 % » ni de plafond 25x (demande de l'utilisateur). Le fichier préparé avant ce
+  // changement contient encore les deux : prix juste recalculé ici = FCF/action × médiane P/FCF 10 ans, prix cible retiré.
+  Object.values(data.companies || {}).forEach(c => (c.rows || []).forEach(r => {
+    r.prixCible = null;
+    if (r.fcfParAction > 0 && r.medianePFCF > 0 && r.prixActuel > 0){
+      r.prixJuste = r.fcfParAction * r.medianePFCF; r.ecartValeur = (r.prixActuel - r.prixJuste) / r.prixJuste;
+    }
+  }));
   handleTvAnalyseData(data);
 }
 
@@ -890,11 +898,12 @@ function tvApplySnapshotToRow(row, d, tv){
   if (num(d.net_debt_fq) != null && ocf) row.detteOCF = d.net_debt_fq / ocf;
   if (ocf != null && shares){ row.ocfParAction = ocf / shares; if (row.prixActuel) row.pOcf = row.prixActuel / row.ocfParAction; }
   if (row.dividende && row.eps && row.eps > 0) row.payoutRatio = row.dividende / row.eps * 100;
-  // valorisation : FCF/action × médiane P/FCF de la fiche (plafonnée à 25x) — impossible sans médiane (fiche « partielle »)
+  // valorisation : FCF/action × médiane P/FCF de la fiche — impossible sans médiane (fiche « partielle »).
+  // 2026-12-20 : plus de plafond à 25x ni de prix cible −20 % (demande de l'utilisateur).
   const med = num(row.medianePFCF), fcfps = num(row.fcfParAction);
+  row.prixCible = null;
   if (med && fcfps && fcfps > 0 && row.prixActuel){
-    row.prixJuste = fcfps * Math.min(med, 25);
-    row.prixCible = row.prixJuste * 0.8;
+    row.prixJuste = fcfps * med;
     row.ecartValeur = (row.prixActuel - row.prixJuste) / row.prixJuste;
   } else if (!row.tvPartial){
     row.prixJuste = null; row.prixCible = null; row.ecartValeur = null;
@@ -966,8 +975,8 @@ async function tvEnrichPartial(nom, snap){
   if (latest.pFcf > 0 && st.cagrFcf5 > 0) latest.fcfpeg = latest.pFcf / st.cagrFcf5;
   const fcfps = latest.fcfParAction;
   if (st.medianePFCF && fcfps > 0 && latest.prixActuel){
-    latest.prixJuste = fcfps * Math.min(st.medianePFCF, 25);
-    latest.prixCible = latest.prixJuste * 0.8;
+    latest.prixJuste = fcfps * st.medianePFCF;   // sans plafond ni −20 % (2026-12-20)
+    latest.prixCible = null;
     latest.ecartValeur = (latest.prixActuel - latest.prixJuste) / latest.prixJuste;
   }
   return true;
@@ -3158,7 +3167,7 @@ const ANALYSE_CHART_EXPORT_LIST = [
 // clonage brut de .ratio-grid, qui porte le style ÉCRAN, pas la charte PDF) — même
 // palette pos/neg (vert/rouge) que la carte à l'écran.
 const ANALYSE_PDF_RATIOS = [
-  ['rPrixJuste', 'Prix juste'], ['rPrixCible', 'Prix cible'], ['rEcart', 'Écart de valeur'],
+  ['rPrixJuste', 'Prix juste'], ['rEcart', 'Écart de valeur'],
   ['rRendDiv', 'Rendement du dividende'], ['rRend5', 'Rendement total estimé, 5 ans'],
   ['rFcfpeg', 'FCF PEG'], ['rMedFcf', 'Médiane P/FCF'], ['rPfcfActuel', 'P/FCF actuel'],
 ];
@@ -3305,7 +3314,7 @@ function exportValorisationFullAsPdf(){
     if (!v) return '';
     const chart = scenarioCharts[s.key];
     const img = chart ? `<img class="print-chart-img" src="${chartToPrintDataUrl(chart)}" alt="">` : '';
-    const rows = ['prixJuste', 'prixCible', 'prixEst', 'rendement'].map(k => {
+    const rows = ['prixJuste', 'potentiel', 'prixEst', 'rendement', 'tgtPx', 'tgtMPx'].map(k => {
       const el = document.getElementById('vo-' + s.key + '-' + k);
       if (!el) return '';
       const kEl = el.parentElement && el.parentElement.querySelector('.r-k');
@@ -5463,7 +5472,7 @@ let classementTopN = 50; // 'all' ou un nombre
 // dessous). Par défaut ACTIF : l'utilisateur a explicitement demandé à repartir de cette
 // version prudente plutôt que du multiple brut ("non, je veux que tu refasses tout avec
 // maximum vingt cinq"), avec la possibilité de désactiver pour voir la valeur "brute".
-let classementCapMultiple = true;
+let classementCapMultiple = false;   // 2026-12-20 : plus de plafond 25x par défaut (bouton du Classement gardé, désactivé)
 const CLASSEMENT_MAX_MULTIPLE = 25;
 // Filet de sécurité UNIQUEMENT pour les cas extrêmes qui sentent la donnée incohérente
 // (devise du FCF ≠ devise du prix, même famille que le bug AXA/Hyundai/HSBC — repéré sur
@@ -6612,7 +6621,7 @@ const PORTFOLIO_GROUP_PAGES = ['pagePortfolio', 'pageDividende', 'pageMesPortefe
 const ANALYSE_GROUP_PAGES = ['pageAnalyse', 'pageValorisation', 'pageDocuments', 'pageRevenus', 'pageTableauBord'];
 // Secteur/Classement/Watchlist regroupés sous "🔍 Screener" (même pattern que
 // Portefeuille) — demande explicite pour désencombrer la nav principale.
-const SCREENER_GROUP_PAGES = ['pageSecteur', 'pageClassement', 'pageWatchlist', 'pageTvListes', 'pageComparaison', 'pageTierList', 'pageFiltres'];
+const SCREENER_GROUP_PAGES = ['pageSecteur', 'pageClassement', 'pageWatchlist', 'pageUnivers', 'pageTvListes', 'pageComparaison', 'pageTierList', 'pageFiltres'];
 // Macroéconomie éclatée en 3 sous-onglets (même pattern) — demande explicite : la page
 // mélangeait Crédit, cycle sectoriel et indicateurs macro US sur un seul écran de plus
 // en plus long à mesure que le Crédit s'étoffait.
@@ -6620,7 +6629,8 @@ const MACRO_GROUP_PAGES = ['pageMacroCredit', 'pageMacroSecteur', 'pageMacroEco'
 const NAV_GROUPS = [
   { key:'portfolio', subnavId:'portfolioSubnav', pages:PORTFOLIO_GROUP_PAGES },
   { key:'screener', subnavId:'screenerSubnav', pages:SCREENER_GROUP_PAGES },
-  { key:'macro', subnavId:'macroSubnav', pages:MACRO_GROUP_PAGES }
+  { key:'macro', subnavId:'macroSubnav', pages:MACRO_GROUP_PAGES },
+  { key:'autres', subnavId:'autresSubnav', pages:['pageCerveau', 'pageAlertes', 'pageIdees'] }   // « ⋯ Autres » (2026-12-21)
 ];
 // RENDU DIFFÉRÉ (2026-11-15) : un onglet caché n'est dessiné qu'à son ouverture. Avant, le démarrage dessinait aussi
 // Filtres / Secteur / Classement / Watchlist / Tier list : le navigateur téléchargeait ~2 600 logos TradingView (deux fois)
@@ -6642,7 +6652,8 @@ function switchPage(pageId){
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === pageId));
   runDeferredRenders(pageId);
   if (pageId === 'pageValorisation' && typeof scheduleValoFan === 'function') scheduleValoFan();   // éventail : dessiné à la taille réelle
-  if (pageId === 'pageTableauBord' && window.TDB) window.TDB.onShow();   // tableau de bord sur mesure (js/tableau-de-bord.js)
+  if (pageId === 'pageTableauBord' && window.TDB) window.TDB.onShow();
+  if (pageId === 'pageUnivers' && window.UNIVERS_UI) window.UNIVERS_UI.refresh(false);   // Mon univers (js/univers.js)   // tableau de bord sur mesure (js/tableau-de-bord.js)
   document.querySelectorAll('.page-nav-btn').forEach(b => b.classList.toggle('active',
     b.dataset.page === pageId ||
     NAV_GROUPS.some(g => b.dataset.group === g.key && g.pages.includes(pageId)) ||
@@ -6693,9 +6704,8 @@ const MOBILE_NAV_MANIFEST = [
     { page:'pageConstruction', label:'Construction de portefeuille' }
   ] },
   { group:'🔍 Screener', items:[
-    { page:'pageSecteur', label:'Secteur' },
+    { page:'pageUnivers', label:'Wolf Univers' },
     { page:'pageClassement', label:'Classement' },
-    { page:'pageWatchlist', label:'Watchlist' },
     { page:'pageComparaison', label:'Comparaison' },
     { page:'pageTierList', label:'Tier List' },
     { page:'pageFiltres', label:'Filtres' }
@@ -6705,9 +6715,6 @@ const MOBILE_NAV_MANIFEST = [
   { page:'pagePublications', label:'📣 Publications' },
   { page:'pageStudio', label:'🎬 Studio (shorts, miniatures)' },
   { page:'pageLive', label:'🎙 Le Live' },
-  { page:'pageCerveau', label:'Cerveau numérique' },
-  { page:'pageAlertes', label:'Alertes' },
-  { page:'pageIdees', label:'Idées' },
   { page:'pageRevue', label:'Revue de la semaine' },
   { group:'Macroéconomie', items:[
     { page:'pageMacroCredit', label:'Crédit' },
@@ -6716,7 +6723,12 @@ const MOBILE_NAV_MANIFEST = [
     { page:'pageMacroCycleRead', label:'Lecture du Cycle' }
   ] },
   { page:'pageWolfLabo', label:'🧪 Wolf Labo' },
-  { page:'pagePdfEditor', label:'🖊️ Éditeur PDF' }
+  { page:'pagePdfEditor', label:'🖊️ Éditeur PDF' },
+  { group:'⋯ Autres', items:[
+    { page:'pageCerveau', label:'Cerveau numérique' },
+    { page:'pageAlertes', label:'Alertes' },
+    { page:'pageIdees', label:'Idées' }
+  ] }
 ];
 function mobileNavItemHtml(item){
   const active = document.getElementById(item.page) && document.getElementById(item.page).classList.contains('active');
@@ -6865,6 +6877,14 @@ function configureChartDefaults(){
 const baseAxis = { grid:{display:false}, ticks:{color:THEME.dim}, border:{color:THEME.hair} };
 const baseGrid = { color: THEME.hair, drawTicks:false };
 
+// Symbole de la devise de COTATION d'une action ($, €, CHF, p…) : nom d'entreprise, ligne `latest`, ou l'entreprise affichée.
+function pxSym(x){
+  const h = typeof x === 'object' && x ? null : companies[x || activeCompany];
+  const latest = typeof x === 'object' && x ? x : (h && h.length ? h[h.length - 1] : null);
+  return valoQuoteSym(latest);
+}
+// Prix d'une action dans SA devise (jamais « € » en dur pour une action en dollars).
+function fmtPx(v, d = 2, x){ return v == null ? 'N/D' : v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' ' + pxSym(x); }
 function fmtEUR(v, d=2){ return v==null ? 'N/D' : v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}) + ' €'; }
 function fmtPct(v, d=1){ return v==null ? 'N/D' : v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}) + ' %'; }
 // Médiane calculée côté client sur les N dernières années d'historique disponibles pour
@@ -6964,7 +6984,6 @@ function renderCompany(nom){
   renderPriceAlertWidget(nom, latest.prixActuel);
 
   document.getElementById('rPrixJuste').textContent = fmtQ(latest.prixJuste);
-  document.getElementById('rPrixCible').textContent = fmtQ(latest.prixCible);
   const ecartEl = document.getElementById('rEcart');
   ecartEl.className = 'v';
   if (latest.ecartValeur != null){
@@ -7012,6 +7031,8 @@ function renderCompany(nom){
   setBadge('badgeDiv', 'CAGR div. 10a', latest.cagrDiv10 != null ? latest.cagrDiv10 : cagrPct(hist, 'dividende', 10));
   setBadge('badgeCA', 'CAGR CA 10a', latest.cagrCA10 != null ? latest.cagrCA10 : cagrPct(hist, 'ca', 10));
   setBadge('badgeActions', 'CAGR actions 20a', latest.cagrActions != null ? latest.cagrActions : cagrPct(hist, 'actions', 20));
+  { const sb = document.getElementById('sharesBilan'); if (sb) sb.innerHTML = sharesBilanHtml(hist); }
+  { const fb = document.getElementById('fcfBilan'); if (fb) fb.innerHTML = fcfBilanHtml(hist); }
   // Carte FCF/action : les 3 CAGR (5/10/20a) directement sur la carte plutôt qu'un
   // seul badge 10a — demande explicite ("que tu affiches bien le CAGR de FCF sur
   // cinq, dix et vingt ans, là je ne l'ai pas toujours"). + médiane FCF/action et
@@ -7022,7 +7043,7 @@ function renderCompany(nom){
     cagrBadgeSpan('CAGR 10a', latest.cagrFcf10 != null ? latest.cagrFcf10 : cagrPct(hist, 'fcfParAction', 10)) +
     cagrBadgeSpan('CAGR 20a', latest.cagrFcf20 != null ? latest.cagrFcf20 : cagrPct(hist, 'fcfParAction', 20));
   document.getElementById('medianeBadgesFcfAction').innerHTML =
-    medianeBadgeHtml('Médiane 10a', medianOfLastYears(hist, 'fcfParAction', 10), ' €') + medianeBadgeHtml('Médiane 20a', medianOfLastYears(hist, 'fcfParAction', 20), ' €');
+    medianeBadgeHtml('Médiane 10a', medianOfLastYears(hist, 'fcfParAction', 10), ' ' + pxSym(nom)) + medianeBadgeHtml('Médiane 20a', medianOfLastYears(hist, 'fcfParAction', 20), ' ' + pxSym(nom));
   document.getElementById('medianeBadgesOcfAction').innerHTML =
     cagrBadgeSpan('CAGR BPA 5a', latest.cagrEps5 != null ? latest.cagrEps5 : cagrPct(hist, 'eps', 5)) + cagrBadgeSpan('CAGR BPA 10a', latest.cagrEps10 != null ? latest.cagrEps10 : cagrPct(hist, 'eps', 10));
   // ROIC et marge opérationnelle : valeurs ACTUELLES TradingView seulement (pas d'historique public)
@@ -7130,7 +7151,7 @@ function applyFmpRatioOverrides(nom){
   if (stockCandleFull && stockCandleFull.length){
     prixActuelFmp = stockCandleFull[stockCandleFull.length - 1].c;
     const el = document.getElementById('prixActuel');
-    if (el && prixActuelFmp != null) el.innerHTML = prixActuelFmp.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' <sup>€</sup>';
+    if (el && prixActuelFmp != null) el.innerHTML = prixActuelFmp.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' <sup>' + pxSym(nom) + '</sup>';
   }
   const rankingEntry = rankingSummaryData.find(x => x.nom === nom);
   if (rankingEntry){
@@ -7138,9 +7159,7 @@ function applyFmpRatioOverrides(nom){
     const v = classementValuationFor(e);
     if (v.prixJuste != null){
       const prixJuste = v.prixJuste;
-      const prixCible = prixJuste * 0.8;
-      document.getElementById('rPrixJuste').textContent = fmtEUR(prixJuste);
-      document.getElementById('rPrixCible').textContent = fmtEUR(prixCible);
+      document.getElementById('rPrixJuste').textContent = fmtPx(prixJuste);
       const ecartEl = document.getElementById('rEcart');
       ecartEl.className = 'v';
       if (v.ecartPrix != null){
@@ -7159,7 +7178,7 @@ function applyFmpRatioOverrides(nom){
         rend5El.textContent = (rend5>=0?'+':'') + fmtPct(rend5);
         rend5El.classList.add(rend5>=0 ? 'pos':'neg');
       } else { rend5El.textContent = 'N/D'; }
-      drawGauge({ prixCible, prixJuste, prixActuel: e.prixActuel });
+      drawGauge({ prixJuste, prixActuel: e.prixActuel });
     }
   }
   if (!real) return;
@@ -7178,7 +7197,7 @@ function applyFmpRatioOverrides(nom){
     const divTtm = divSeries.length ? divSeries[divSeries.length - 1] : null;
     if (divTtm != null && prixActuelBest){
       document.getElementById('rRendDiv').textContent = fmtPct(divTtm / prixActuelBest * 100);
-      document.getElementById('rRendDivSub').textContent = fmtEUR(divTtm) + ' / action (12 derniers mois)';
+      document.getElementById('rRendDivSub').textContent = fmtPx(divTtm) + ' / action (12 derniers mois)';
     }
   }
   if (real.chartsHistory){
@@ -7268,6 +7287,138 @@ function destroyHistoricalCharts(){
 }
 const HISTORICAL_CHART_KEYS = ['div','ca','marges','fcf','pfcf','ocf','actions','dette','cash'];
 const HISTORICAL_CHART_CANVAS_ID = { div:'chartDiv', ca:'chartCA', marges:'chartMarges', fcf:'chartFCF', pfcf:'chartPFCF', ocf:'chartOCF', actions:'chartActions', dette:'chartDette', cash:'chartCash' };
+// ============================================================
+// RACHATS / ÉMISSIONS D'ACTIONS (2026-12-20, demande de l'utilisateur) : variation du nombre d'actions
+// en circulation d'une année à l'autre (en %) et bilan sur 5 / 10 / 15 / 20 ans. Négatif = rachats
+// (l'actionnaire possède une plus grosse part), positif = émissions (dilution). Calcul sur les lignes
+// annuelles de l'historique TradingView (`actions` = résultat net ÷ BPA dilué, en millions).
+// ============================================================
+function sharesYoy(hist){
+  return hist.map((r, i) => {
+    const p = i > 0 ? hist[i - 1] : null;
+    if (!p || r.actions == null || p.actions == null || !(p.actions > 0) || r.annee !== p.annee + 1) return null;
+    return +((r.actions / p.actions - 1) * 100).toFixed(2);
+  });
+}
+function sharesChangeStats(hist){
+  const rows = (hist || []).filter(r => r && r.actions != null && r.actions > 0 && r.annee != null);
+  if (rows.length < 2) return null;
+  const last = rows[rows.length - 1], first = rows[0];
+  const periods = [5, 10, 15, 20].map(n => {
+    const base = rows.find(r => r.annee === last.annee - n);
+    if (!base) return { n, pct: null, perYear: null, from: null, to: last.annee };
+    const pct = (last.actions / base.actions - 1) * 100;
+    // Années de rachat / d'émission dans la période (variations d'une année à l'autre, années consécutives).
+    let buy = 0, iss = 0, cnt = 0;
+    rows.forEach((r, i) => { if (i === 0 || r.annee <= base.annee) return; const pr = rows[i - 1]; if (r.annee !== pr.annee + 1) return; const v = (r.actions / pr.actions - 1) * 100; cnt++; if (v <= -0.1) buy++; else if (v >= 0.1) iss++; });
+    return { n, pct, perYear: (Math.pow(last.actions / base.actions, 1 / n) - 1) * 100, from: base.annee, to: last.annee, a0: base.actions, a1: last.actions, buy, iss, cnt };
+  });
+  const span = last.annee - first.annee;
+  const all = span > 0 ? { n: span, pct: (last.actions / first.actions - 1) * 100, perYear: (Math.pow(last.actions / first.actions, 1 / span) - 1) * 100, from: first.annee, to: last.annee } : null;
+  const yoy = sharesYoy(rows);
+  return { last, periods, all, yoy: rows.map((r, i) => ({ annee: r.annee, actions: r.actions, pct: yoy[i] })) };
+}
+function sharesPctTxt(v, d = 1){ return v == null || !isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }) + ' %'; }
+// Seuil de « stable » : moins de 0,5 % sur la période.
+function sharesVerdict(pct){ return pct == null ? '' : pct <= -0.5 ? 'rachats' : pct >= 0.5 ? 'dilution' : 'stable'; }
+// Bloc « bilan » : 4 tuiles 5 / 10 / 15 / 20 ans (+ tout l'historique si plus court que 20 ans).
+function sharesBilanHtml(hist, opts = {}){
+  const st = sharesChangeStats(hist);
+  if (!st) return '<p class="chart-hint">Pas d\u2019historique du nombre d\u2019actions pour cette entreprise.</p>';
+  const tile = (title, p, sub) => {
+    const v = sharesVerdict(p && p.pct);
+    // 2026-12-20 : la MOYENNE PAR AN (taux composé) passe en grand, le total en dessous (demande de l'utilisateur).
+    if (!p || p.pct == null) return '<div class="sh-tile"><span class="sh-k">' + title + '</span><b>—</b><em>pas assez d\u2019années</em></div>';
+    return '<div class="sh-tile ' + v + '"><span class="sh-k">' + title + ' · moyenne</span><b>' + sharesPctTxt(p.perYear, 2) + '<span class="sh-u">/an</span></b><em>' +
+      (v === 'rachats' ? 'rachète' : v === 'dilution' ? 'émet' : 'stable') + ' · ' + sharesPctTxt(p.pct) + ' au total</em>' +
+      '<small>' + (sub ? sub : '') + (p.cnt ? (sub ? ' · ' : '') + 'rachats ' + p.buy + ' an' + (p.buy > 1 ? 's' : '') + ', émissions ' + p.iss + ' sur ' + p.cnt : '') + '</small></div>';
+  };
+  let tiles = st.periods.map(p => tile(p.n + ' ans', p, p.from != null ? p.from + ' → ' + p.to : '')).join('');
+  if (st.all && !st.periods.some(p => p.n >= st.all.n && p.pct != null)) tiles += tile('Depuis ' + st.all.from, st.all, st.all.n + ' ans de données');
+  const lastY = st.yoy[st.yoy.length - 1];
+  let txt = '';
+  if (opts.fcf){
+    const ref = st.periods.find(p => p.n === 5 && p.pct != null) || st.periods.find(p => p.pct != null) || st.all;
+    if (ref && ref.perYear != null){
+      const boost = (1 / (1 + ref.perYear / 100) - 1) * 100;
+      txt = '<p class="sh-txt">Sur ' + ref.n + ' ans, le nombre d\u2019actions a ' + (ref.pct < 0 ? 'baissé' : 'augmenté') + ' de <b>' + sharesPctTxt(Math.abs(ref.pct)).replace(/^[+−]/, '') + '</b> (' + sharesPctTxt(ref.perYear, 2) + ' par an). ' +
+        (Math.abs(ref.perYear) < 0.25 ? 'Quasiment aucun effet sur le FCF par action : sa croissance vient de l\u2019entreprise elle-même.'
+          : ref.pct < 0 ? 'À FCF total égal, les rachats font monter le FCF <b>par action</b> d\u2019environ <b class="pos">' + sharesPctTxt(boost, 2) + ' par an</b> : une partie de la croissance du FCF par action vient des rachats, pas de l\u2019activité.'
+          : 'À FCF total égal, la dilution fait baisser le FCF <b>par action</b> d\u2019environ <b class="neg">' + sharesPctTxt(boost, 2) + ' par an</b> : l\u2019actionnaire voit sa part du gâteau rétrécir.') + '</p>';
+    }
+  }
+  const lastTxt = lastY && lastY.pct != null ? '<p class="chart-hint">Dernière année (' + lastY.annee + ') : <b class="' + (lastY.pct < 0 ? 'pos' : lastY.pct > 0 ? 'neg' : '') + '">' + sharesPctTxt(lastY.pct, 2) + '</b> d\u2019actions. Vert = rachats (moins d\u2019actions), rouge = émissions (dilution).</p>' : '';
+  return '<div class="sh-tiles">' + tiles + '</div>' + txt + lastTxt;
+}
+/* ---------- Évolution d'une année à l'autre (FCF par action, 2026-12-20) ----------
+   Plugin Chart.js enregistré une fois, actif seulement si options.plugins.yoyLabels.enabled : étiquette verte / rouge
+   au-dessus de chaque barre = variation par rapport à la barre précédente (années consécutives seulement). Base négative :
+   variation rapportée à sa valeur absolue ; base nulle : pas d'étiquette. Les options sont gardées par le zoom et les plages. */
+function yoyChange(prev, cur){
+  if (prev == null || cur == null || !isFinite(prev) || !isFinite(cur) || prev === 0) return null;
+  return (cur - prev) / Math.abs(prev) * 100;
+}
+function ensureYoyPlugin(){
+  if (!window.Chart || window.__yoyLabelsReg) return;
+  window.__yoyLabelsReg = true;
+  Chart.register({ id: 'yoyLabels', afterDatasetsDraw(chart, args, o){
+    if (!o || !o.enabled) return;
+    const meta = chart.getDatasetMeta(0), ds = chart.data.datasets[0], labels = chart.data.labels || [];
+    if (!meta || meta.hidden || !ds) return;
+    const ctx = chart.ctx, bars = meta.data, w = bars.length > 1 ? Math.abs(bars[1].x - bars[0].x) : 40;
+    const big = chart.width > 700, fs = big ? 13 : w >= 30 ? 10.5 : 9.5, vertical = w < (big ? 44 : 30);
+    ctx.save(); ctx.font = '700 ' + fs + 'px "Plus Jakarta Sans", sans-serif';
+    bars.forEach((b, i) => {
+      if (i === 0) return;
+      const y0 = +labels[i - 1], y1 = +labels[i];
+      if (isFinite(y0) && isFinite(y1) && y1 !== y0 + 1) return;
+      const v = yoyChange(ds.data[i - 1], ds.data[i]); if (v == null) return;
+      const txt = (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('fr-FR', { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 }) + ' %';
+      const neg = ds.data[i] < 0, y = neg ? b.y + 4 : b.y - 4;
+      ctx.fillStyle = v >= 0 ? '#4FD1A5' : '#E5636B';
+      if (vertical){ ctx.save(); ctx.translate(b.x + fs / 3, y); ctx.rotate(-Math.PI / 2); ctx.textAlign = neg ? 'right' : 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 0); ctx.restore(); }
+      else { ctx.textAlign = 'center'; ctx.textBaseline = neg ? 'top' : 'bottom'; ctx.fillText(txt, b.x, y); }
+    });
+    ctx.restore();
+  } });
+}
+// Bilan du FCF par action sur 5 / 10 / 15 / 20 ans : évolution totale, croissance moyenne par an (CAGR), années en hausse.
+// La dernière ligne de l'historique (année en cours) porte les chiffres des 12 DERNIERS MOIS, pas un exercice clos : comme
+// les pastilles CAGR, le bilan s'arrête au dernier exercice clos ; les 12 mois sont montrés à part (ttm).
+function fcfChangeStats(hist){
+  let rows = (hist || []).filter(r => r && r.fcfParAction != null && isFinite(r.fcfParAction) && r.annee != null);
+  let ttm = null;
+  if (rows.length > 2 && rows[rows.length - 1].annee >= new Date().getFullYear()){ ttm = rows[rows.length - 1]; rows = rows.slice(0, -1); }
+  if (rows.length < 2) return null;
+  const last = rows[rows.length - 1], first = rows[0];
+  const per = (base, n) => {
+    if (!base) return { n, from: null, to: last.annee };
+    const a = base.fcfParAction, b = last.fcfParAction, win = rows.filter(r => r.annee > base.annee && r.annee <= last.annee);
+    let up = 0, cnt = 0;
+    win.forEach(r => { const pr = rows.find(x => x.annee === r.annee - 1); const v = pr ? yoyChange(pr.fcfParAction, r.fcfParAction) : null; if (v != null){ cnt++; if (v > 0) up++; } });
+    return { n, from: base.annee, to: last.annee, a, b, pct: yoyChange(a, b), cagr: a > 0 && b > 0 ? (Math.pow(b / a, 1 / n) - 1) * 100 : null, up, cnt };
+  };
+  const periods = [5, 10, 15, 20].map(n => per(rows.find(r => r.annee === last.annee - n), n));
+  const span = last.annee - first.annee;
+  return { last, ttm, ttmVsLast: ttm ? yoyChange(last.fcfParAction, ttm.fcfParAction) : null, periods, all: span > 0 ? per(first, span) : null };
+}
+function fcfBilanHtml(hist){
+  const st = fcfChangeStats(hist);
+  if (!st) return '';
+  const sym = pxSym(hist[hist.length - 1]);
+  const f2 = v => v == null ? '—' : v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const tile = (title, p) => {
+    if (!p || p.from == null) return '<div class="sh-tile"><span class="sh-k">' + title + '</span><b>—</b><em>pas assez d\u2019années</em></div>';
+    const cls = p.cagr != null ? (p.cagr >= 0.5 ? 'rachats' : p.cagr <= -0.5 ? 'dilution' : '') : (p.pct != null ? (p.pct > 0 ? 'rachats' : 'dilution') : '');
+    return '<div class="sh-tile ' + cls + '"><span class="sh-k">' + title + '</span><b>' + (p.cagr != null ? sharesPctTxt(p.cagr, 1) + '<span class="sh-u">/an</span>' : 'n.c.') + '</b>' +
+      '<em>' + (p.cagr != null ? 'soit ' + sharesPctTxt(p.pct, 0) + ' au total' : 'FCF négatif au départ ou à l\u2019arrivée : pas de moyenne par an') + '</em>' +
+      '<small>' + p.from + ' : ' + f2(p.a) + ' ' + sym + ' → ' + p.to + ' : ' + f2(p.b) + ' ' + sym + (p.cnt ? ' · en hausse ' + p.up + ' an' + (p.up > 1 ? 's' : '') + ' sur ' + p.cnt : '') + '</small></div>';
+  };
+  let tiles = st.periods.map(p => tile(p.n + ' ans', p)).join('');
+  if (st.all && !st.periods.some(p => p.from != null && p.n >= st.all.n)) tiles += tile('Depuis ' + st.all.from, st.all);
+  const ttmTxt = st.ttm ? '<p class="sh-txt">12 derniers mois (dernière barre, ' + st.ttm.annee + ') : <b>' + f2(st.ttm.fcfParAction) + ' ' + sym + '</b>, soit <b class="' + (st.ttmVsLast >= 0 ? 'pos' : 'neg') + '">' + sharesPctTxt(st.ttmVsLast, 1) + '</b> par rapport à l\u2019exercice ' + st.last.annee + '.</p>' : '';
+  return '<div class="sh-tiles">' + tiles + '</div>' + ttmTxt + '<p class="chart-hint">Croissance moyenne par an du FCF par action (taux composé), calculée jusqu\u2019au dernier exercice clos (' + st.last.annee + '), comme les pastilles CAGR. Étiquettes au-dessus des barres : variation par rapport à l\u2019année précédente.</p>';
+}
 function buildHistoricalChartConfig(key, hist, years, detteMetric){
   const series = k => hist.map(r => r[k]);
   // Séries TradingView (tv-data/fetch_tv_extra.py) : TradingView ne publie pas l'historique de la marge opérationnelle,
@@ -7303,18 +7454,18 @@ function buildHistoricalChartConfig(key, hist, years, detteMetric){
   if (key === 'div') return {
     type:'bar',
     data:{ labels:years, datasets:[
-      { label:'Dividende (€)', data:series('dividende'), backgroundColor:THEME.gold, borderRadius:4, yAxisID:'y', order:2, barPercentage:0.55 },
+      { label:'Dividende (' + pxSym(hist[hist.length - 1]) + ')', data:series('dividende'), backgroundColor:THEME.gold, borderRadius:4, yAxisID:'y', order:2, barPercentage:0.55 },
       { label:'Payout ratio (%)', data:series('payoutRatio'), type:'line', borderColor:THEME.blue, backgroundColor:THEME.blue, yAxisID:'y1', tension:0.35, spanGaps:true, pointRadius:3, order:1 }
     ]},
     options:{ responsive:true, maintainAspectRatio:false,
       plugins:{ legend:{position:'bottom', labels:{boxWidth:8, usePointStyle:true}}},
-      scales:{ x: baseAxis, y:{ position:'left', grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' €'} }, y1:{ position:'right', grid:{display:false}, ticks:{color:THEME.dim, callback:v=>v+'%'} } }
+      scales:{ x: baseAxis, y:{ position:'left', grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' '+pxSym(hist[hist.length - 1])} }, y1:{ position:'right', grid:{display:false}, ticks:{color:THEME.dim, callback:v=>v+'%'} } }
     }
   };
   if (key === 'ca') return {
     type:'line',
-    data:{ labels:years, datasets:[{ label:'CA (Md€)', data:series('ca').map(v => v==null?null:+(v/1000).toFixed(1)), borderColor:THEME.gold, backgroundColor:'rgba(217,164,65,0.15)', fill:true, tension:0.35, pointRadius:3, spanGaps:true }]},
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' Md€'} } } }
+    data:{ labels:years, datasets:[{ label:'CA (Md' + pxSym(hist[hist.length - 1]) + ')', data:series('ca').map(v => v==null?null:+(v/1000).toFixed(1)), borderColor:THEME.gold, backgroundColor:'rgba(217,164,65,0.15)', fill:true, tension:0.35, pointRadius:3, spanGaps:true }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' Md' + pxSym(hist[hist.length - 1]) + ''} } } }
   };
   if (key === 'marges') return {
     type:'line',
@@ -7324,11 +7475,16 @@ function buildHistoricalChartConfig(key, hist, years, detteMetric){
     ]},
     options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:8, usePointStyle:true}}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+'%'} } } }
   };
-  if (key === 'fcf') return {
+  if (key === 'fcf'){ ensureYoyPlugin(); return {
     type:'bar',
-    data:{ labels:years, datasets:[{ label:'FCF / action (€)', data:series('fcfParAction'), backgroundColor:THEME.blue, borderRadius:4, barPercentage:0.6 }]},
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' €'} } } }
-  };
+    data:{ labels:years, datasets:[{ label:'FCF / action (' + pxSym(hist[hist.length - 1]) + ')', data:series('fcfParAction'), backgroundColor:THEME.blue, borderRadius:4, barPercentage:0.6 }]},
+    options:{ responsive:true, maintainAspectRatio:false, layout:{ padding:{ top:22 } },
+      plugins:{ legend:{display:false}, yoyLabels:{ enabled:true },
+        tooltip:{ callbacks:{ afterLabel: c => { if (c.dataIndex === 0) return ''; const l = c.chart.data.labels, i = c.dataIndex;
+          if (+l[i] !== +l[i - 1] + 1) return ''; const v = yoyChange(c.dataset.data[i - 1], c.dataset.data[i]);
+          return v == null ? '' : 'vs ' + l[i - 1] + ' : ' + sharesPctTxt(v, 1); } } } },
+      scales:{ x: baseAxis, y:{ grid:baseGrid, grace:'10%', ticks:{color:THEME.dim, callback:v=>v+' '+pxSym(hist[hist.length - 1])} } } }
+  }; }
   // Rendement FCF (remplace l'ancien "Multiple P/FCF payé par le marché", redondant avec
   // P/FCF vs P/OCF juste à côté) — dérivé de pFcf (déjà mappé) plutôt que recalculé
   // depuis fcfParAction/prixActuel séparément, pour rester exactement cohérent avec le
@@ -7342,13 +7498,26 @@ function buildHistoricalChartConfig(key, hist, years, detteMetric){
   };
   if (key === 'ocf') return {
     type:'bar',
-    data:{ labels:years, datasets:[{ label:'OCF / action (€)', data:series('ocfParAction'), backgroundColor:THEME.gold, borderRadius:4, barPercentage:0.6 }]},
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' €'} } } }
+    data:{ labels:years, datasets:[{ label:'OCF / action (' + pxSym(hist[hist.length - 1]) + ')', data:series('ocfParAction'), backgroundColor:THEME.gold, borderRadius:4, barPercentage:0.6 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' '+pxSym(hist[hist.length - 1])} } } }
   };
+  // Double lecture : la courbe du nombre d'actions (axe gauche) + la variation de chaque année en % (barres, axe droit :
+  // vert = rachats, rouge = émissions). Couleur calculée par point (et non un tableau) pour rester juste dans le zoom 5/10/20 ans.
   if (key === 'actions') return {
-    type:'line',
-    data:{ labels:years, datasets:[{ label:'Actions en circulation (M)', data:series('actions'), borderColor:THEME.blue, backgroundColor:'rgba(74,159,224,0.12)', fill:true, tension:0.35, pointRadius:3, spanGaps:true }]},
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+'M'} } } }
+    type:'bar',
+    data:{ labels:years, datasets:[
+      { type:'line', label:'Actions en circulation (M)', data:series('actions'), borderColor:THEME.blue, backgroundColor:'rgba(74,159,224,0.12)', fill:false, tension:0.35, pointRadius:3, spanGaps:true, yAxisID:'y', order:1 },
+      { type:'bar', label:'Variation sur l\'année (%)', data:sharesYoy(hist), yAxisID:'y1', order:2, borderRadius:3, barPercentage:0.6,
+        backgroundColor: c => c.raw == null ? 'transparent' : c.raw < 0 ? 'rgba(79,209,165,0.75)' : 'rgba(229,99,107,0.75)' }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{position:'bottom', labels:{boxWidth:8, usePointStyle:true}},
+        tooltip:{ callbacks:{ label: c => c.dataset.yAxisID === 'y1'
+          ? (c.raw == null ? 'Variation : —' : 'Variation : ' + sharesPctTxt(c.raw, 2) + (c.raw < 0 ? ' (rachats)' : c.raw > 0 ? ' (émissions)' : ''))
+          : 'Actions : ' + (c.raw == null ? '—' : (+c.raw).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' M') } } },
+      scales:{ x: baseAxis,
+        y:{ position:'left', beginAtZero:false, grace:'8%', grid:baseGrid, ticks:{color:THEME.dim, callback:v=>Math.round(v).toLocaleString('fr-FR')+' M'} },
+        y1:{ position:'right', grid:{ display:false }, ticks:{color:THEME.dim, callback:v=>sharesPctTxt(v, Number.isInteger(v) ? 0 : 1)} } } }
   };
   // Dette/EBITDA demandée mais non calculable (aucune donnée EBITDA dans le Sheet, voir
   // COL.detteNetteAction) — seule la bascule OCF/FCF est proposée. detteMetric n'est
@@ -7370,10 +7539,10 @@ function buildHistoricalChartConfig(key, hist, years, detteMetric){
   return {
     type:'bar',
     data:{ labels:years, datasets:[
-      { label:'Cash (M€)', data:series('cash'), backgroundColor:THEME.blue, borderRadius:4, barPercentage:0.55 },
-      { label:'Cash investi (M€)', data:series('cashInvesti'), backgroundColor:THEME.gold, borderRadius:4, barPercentage:0.55 }
+      { label:'Cash (M' + pxSym(hist[hist.length - 1]) + ')', data:series('cash'), backgroundColor:THEME.blue, borderRadius:4, barPercentage:0.55 },
+      { label:'Cash investi (M' + pxSym(hist[hist.length - 1]) + ')', data:series('cashInvesti'), backgroundColor:THEME.gold, borderRadius:4, barPercentage:0.55 }
     ]},
-    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:8, usePointStyle:true}}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' M€'} } } }
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:8, usePointStyle:true}}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim, callback:v=>v+' M' + pxSym(hist[hist.length - 1]) + ''} } } }
   };
 }
 
@@ -9581,7 +9750,7 @@ function renderStockChartCandleView(){
   const latestStock = activeCompany && companies[activeCompany] ? companies[activeCompany][companies[activeCompany].length - 1] : null;
   if (stockIndicators.prixJusteCible && latestStock){
     if (latestStock.prixJuste != null) stockCandlePriceLines.juste = { series:priceAnchorSeries, line:priceAnchorSeries.createPriceLine({ price: latestStock.prixJuste, color: THEME.gold, lineWidth:1.5, lineStyle: window.LightweightCharts.LineStyle.Dashed, axisLabelVisible:true, title:'Prix juste' }) };
-    if (latestStock.prixCible != null) stockCandlePriceLines.cible = { series:priceAnchorSeries, line:priceAnchorSeries.createPriceLine({ price: latestStock.prixCible, color: THEME.green, lineWidth:1.5, lineStyle: window.LightweightCharts.LineStyle.Dashed, axisLabelVisible:true, title:'Prix cible' }) };
+    // (plus de ligne « Prix cible » : −20 % automatique retiré le 2026-12-20) };
   }
 
   stockCandleChart.timeScale().fitContent();
@@ -9935,7 +10104,6 @@ function buildStockChartConfig(range){
     }
     if (stockIndicators.prixJusteCible && latestStock){
       if (latestStock.prixJuste != null) datasets.push({ label:'Prix juste', data:flatLine(latestStock.prixJuste), borderColor:THEME.gold, borderWidth:1.5, borderDash:[6,3], pointRadius:0, spanGaps:false, tension:0, _legend:true });
-      if (latestStock.prixCible != null) datasets.push({ label:'Prix cible', data:flatLine(latestStock.prixCible), borderColor:THEME.green, borderWidth:1.5, borderDash:[6,3], pointRadius:0, spanGaps:false, tension:0, _legend:true });
     }
   }
 
@@ -10727,19 +10895,20 @@ function comparisonScenariosHtml(nom){
   const saved = savedList && savedList.length ? savedList[savedList.length - 1] : null;
   const note = saved
     ? `<p class="chart-hint">Objectifs enregistrés le ${saved.date} (onglet Valorisation).</p>`
-    : `<p class="chart-hint">Aucun objectif enregistré pour cette entreprise — valeurs par défaut (historique ± un delta type). Enregistre un objectif dans l'onglet Valorisation pour qu'il s'affiche ici.</p>`;
+    : `<p class="chart-hint">Aucun objectif enregistré pour cette entreprise — valeurs par défaut (même médiane P/FCF, croissance FCF 10 ans réduite d'un tiers, +3 / −4 points). Enregistre un objectif dans l'onglet Valorisation pour qu'il s'affiche ici.</p>`;
   return `<div class="comparaison-scenarios-row">${SCENARIOS.map(s => {
     const savedS = saved && saved.scenarios && saved.scenarios[s.key];
-    const cagr = savedS ? savedS.cagr : +(cagrHist + s.deltaCagr).toFixed(1);
-    const multiple = savedS ? savedS.multiple : +(medianeHist + s.deltaMultiple).toFixed(1);
+    const def = fcfDefaultScenario(s.key, cagrHist, medianeHist);
+    const cagr = savedS ? savedS.cagr : def.cagr;
+    const multiple = savedS ? savedS.multiple : def.multiple;
     const rachat = savedS ? (savedS.rachat || 0) : 0;
     const r = computeScenario(fcfActuel, prixActuel, cagr, multiple, rachat, evDetteArg(vIn, savedS));
     return `<div class="comparaison-scenario-mini ${s.key}">
       <div class="k">${s.label}</div>
       <div class="comparaison-scenario-mini-row"><span>CAGR</span><b>${cagr >= 0 ? '+' : ''}${cagr.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})}%</b></div>
       <div class="comparaison-scenario-mini-row"><span>Multiple</span><b>${multiple.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})}x</b></div>
-      <div class="comparaison-scenario-mini-row"><span>Prix juste sim.</span><b>${fmtEUR(r.prixJusteSim)}</b></div>
-      <div class="comparaison-scenario-mini-row"><span>Prix est. (5a)</span><b>${fmtEUR(r.prixEst5A)}</b></div>
+      <div class="comparaison-scenario-mini-row"><span>Prix juste sim.</span><b>${fmtPx(r.prixJusteSim, 2, nom)}</b></div>
+      <div class="comparaison-scenario-mini-row"><span>Prix est. (5a)</span><b>${fmtPx(r.prixEst5A, 2, nom)}</b></div>
       <div class="comparaison-scenario-mini-row"><span>Rendement (5a)</span><b class="${r.rendement5A != null && r.rendement5A >= 0 ? 'pos' : 'neg'}">${r.rendement5A != null ? (r.rendement5A >= 0 ? '+' : '') + fmtPct(r.rendement5A) : 'N/D'}</b></div>
     </div>`;
   }).join('')}</div>${note}`;
@@ -11173,9 +11342,8 @@ function ratioCardsHtml(latest){
     rend5 = `<div class="v ${r5 >= 0 ? 'pos' : 'neg'}">${r5 >= 0 ? '+' : ''}${fmtPct(r5)}</div>`;
   }
   return `
-    <div class="ratio-card"><div class="k">Prix juste</div><div class="v">${fmtEUR(latest.prixJuste)}</div><div class="sub">valorisation intrinsèque</div></div>
-    <div class="ratio-card"><div class="k">Prix cible</div><div class="v">${fmtEUR(latest.prixCible)}</div><div class="sub">seuil d'achat, marge de sécurité</div></div>
-    <div class="ratio-card"><div class="k">Écart de valeur</div>${ecart}<div class="sub">entre prix juste et prix cible</div></div>
+    <div class="ratio-card"><div class="k">Prix juste</div><div class="v">${fmtPx(latest.prixJuste, 2, latest)}</div><div class="sub">valorisation intrinsèque</div></div>
+    <div class="ratio-card"><div class="k">Écart de valeur</div>${ecart}<div class="sub">cours vs prix juste</div></div>
     <div class="ratio-card"><div class="k">Rendement du dividende</div><div class="v">${fmtPct(latest.rendementDiv)}</div><div class="sub">sur prix actuel</div></div>
     <div class="ratio-card"><div class="k">Rendement total estimé, 5 ans</div>${rend5}<div class="sub">retour à la juste valeur + dividende</div></div>
     <div class="ratio-card"><div class="k">FCF PEG</div>${fcfpeg}<div class="sub">prix / FCF rapporté à la croissance</div></div>
@@ -11192,7 +11360,6 @@ function ratioCardsHtml(latest){
 const ANALYSE_FICHE_RATIO_CATALOG = [
   { key:'prixActuel', label:'Prix actuel' },
   { key:'prixJuste', label:'Prix juste' },
-  { key:'prixCible', label:'Prix cible' },
   { key:'ecartValeur', label:'Écart de valeur' },
   { key:'rendementDiv', label:'Rendement du dividende' },
   { key:'rendement5ans', label:'Rendement total estimé, 5 ans' },
@@ -11211,7 +11378,7 @@ function analyseFicheSelectedRatiosHtml(nom, selectedKeys){
   const latest = hist[hist.length - 1];
   let prixActuelHtml = '';
   if (selectedKeys.includes('prixActuel')){
-    prixActuelHtml = `<div class="ratio-card"><div class="k">Prix actuel</div><div class="v">${fmtEUR(latest.prixActuel)}</div><div class="sub">cours du moment</div></div>`;
+    prixActuelHtml = `<div class="ratio-card"><div class="k">Prix actuel</div><div class="v">${fmtPx(latest.prixActuel, 2, latest)}</div><div class="sub">cours du moment</div></div>`;
   }
   const wrap = document.createElement('div');
   wrap.innerHTML = ratioCardsHtml(latest);
@@ -11227,24 +11394,23 @@ function drawGauge(latest, svgId, badgeId){
   const badge = document.getElementById(badgeId || 'verdictBadge');
   badge.className = 'gauge-verdict';
 
-  if (latest.prixCible == null || latest.prixJuste == null || latest.prixActuel == null){
+  if (latest.prixJuste == null || latest.prixActuel == null){
     svg.innerHTML = '';
     badge.textContent = 'Données insuffisantes';
     return;
   }
 
   const W = 1000, H = 90, top = 30, barH = 14;
-  const lo = Math.min(latest.prixCible, latest.prixJuste, latest.prixActuel) * 0.85;
-  const hi = Math.max(latest.prixCible, latest.prixJuste, latest.prixActuel) * 1.12;
+  // Échelle d'affichage seulement (marges du dessin), aucune décote sur un prix.
+  const lo = Math.min(latest.prixJuste, latest.prixActuel) * 0.85;
+  const hi = Math.max(latest.prixJuste, latest.prixActuel) * 1.12;
   const x = v => 20 + (v - lo) / (hi - lo) * (W - 40);
 
-  const xCible = x(latest.prixCible);
   const xJuste = x(latest.prixJuste);
   const xActuel = x(latest.prixActuel);
 
   let html = '';
-  html += `<rect x="20" y="${top}" width="${xCible-20}" height="${barH}" rx="7" fill="${THEME.green}" opacity="0.28"/>`;
-  html += `<rect x="${xCible}" y="${top}" width="${xJuste-xCible}" height="${barH}" fill="${THEME.gold}" opacity="0.28"/>`;
+  html += `<rect x="20" y="${top}" width="${xJuste-20}" height="${barH}" rx="7" fill="${THEME.green}" opacity="0.28"/>`;
   html += `<rect x="${xJuste}" y="${top}" width="${W-20-xJuste}" height="${barH}" rx="7" fill="${THEME.red}" opacity="0.28"/>`;
   html += `<rect x="20" y="${top}" width="${W-40}" height="${barH}" rx="7" fill="none" stroke="${THEME.hair}"/>`;
 
@@ -11256,7 +11422,6 @@ function drawGauge(latest, svgId, badgeId){
       <text x="${xv}" y="${top+barH+22}" text-anchor="middle" fill="${THEME.dim}" font-size="12" font-family="Plus Jakarta Sans, sans-serif">${value.toFixed(1)} ${latest.devise ? (latest.devise === 'GBX' || latest.devise === 'GBp' ? 'p' : fmpCurrencySymbol(latest.devise)) : '€'}</text>
     `;
   }
-  html += marker(xCible, 'CIBLE', latest.prixCible, THEME.green);
   html += marker(xJuste, 'JUSTE', latest.prixJuste, THEME.gold);
   html += marker(xActuel, 'ACTUEL', latest.prixActuel, THEME.red);
   svg.innerHTML = html;
@@ -11264,9 +11429,6 @@ function drawGauge(latest, svgId, badgeId){
   if (latest.prixActuel > latest.prixJuste){
     badge.textContent = 'Survalorisée';
     badge.classList.add('verdict-over');
-  } else if (latest.prixActuel > latest.prixCible){
-    badge.textContent = 'Valorisation équitable';
-    badge.classList.add('verdict-fair');
   } else {
     badge.textContent = "Zone d'achat";
     badge.classList.add('verdict-under');
@@ -11276,7 +11438,6 @@ function drawGauge(latest, svgId, badgeId){
 /* ============================================================
    ONGLET VALORISATION — simulations scénarisées
    Prix Juste Sim.  = FCF actuel × Médiane P/FCF
-   Prix Cible       = Prix Juste Sim. × 0.8 (marge de sécurité 20%)
    Prix Est. (5a)   = FCF actuel × (1 + CAGR FCF)^5 × Médiane P/FCF
    Rendement (5a)   = (Prix Est. 5a / Prix actuel)^(1/5) - 1
    Historique de prix : colonne H (prixActuel), déjà en mémoire par année,
@@ -11310,29 +11471,36 @@ const SCENARIO_QUICK_MULTIPLES = [10, 15, 20, 25];
 // dette (EV/EBITDA uniquement) : objet { actuelle, future } par action -> délégué au moteur pur
 // VALO_MULTIPLES.evEbitdaScenario (js/valo-multiples.js, testé) : valeur actuelle = EBITDA/action × multiple − dette
 // nette ACTUELLE/action ; prix 5 ans = EBITDA futur × multiple − dette nette FUTURE/action (une seule soustraction).
-// Pas de « prix cible −20 % » pour cette méthode : prixCible vaut le prix théorique actuel. Nombre (ancien appel) ou
+// Plus aucun « prix cible −20 % » nulle part (retiré le 2026-12-20). Nombre (ancien appel) ou
 // absent = 0 : FCF/OCF/PER/P/B inchangés. potentiel5A (% total sur 5 ans) est renvoyé pour toutes les méthodes.
 // Argument « dette » à passer à computeScenario() depuis un résultat de valorisationInputs() : seulement en EV/EBITDA.
 function evDetteArg(vIn, scen){
   if (valorisationMetric !== 'ev' || !vIn) return 0;
   return { actuelle: vIn.detteNetteParAction || 0, future: scen && scen.detteFuture != null ? scen.detteFuture : null };
 }
+// Scénarios FCF par défaut (2026-12-20, règle de l'utilisateur) : MÊME multiple pour les 3 (médiane P/FCF 10 ans) ;
+// croissance centrale = CAGR du FCF par action 10 ans réduit d'un tiers (« fade »), bornée entre 0 et 15 % ;
+// optimiste = centrale + 3 points, pessimiste = centrale − 4 points (jamais sous 0 %). Seulement quand rien n'est enregistré.
+function fcfDefaultScenario(key, cagr10, mediane){
+  const central = cagr10 != null && isFinite(cagr10) ? Math.min(15, Math.max(0, cagr10 * 2 / 3)) : 0;
+  const g = key === 'optimiste' ? central + 3 : key === 'pessimiste' ? Math.max(0, central - 4) : central;
+  return { cagr: +g.toFixed(1), multiple: mediane != null && isFinite(mediane) ? Math.max(0, +(+mediane).toFixed(1)) : 0, rachat: 0, detteFuture: null, fcf: null };
+}
 function computeScenario(fcfActuel, prixActuel, cagr, multiple, rachatPct, detteNetteParAction){
   if (detteNetteParAction && typeof detteNetteParAction === 'object' && window.VALO_MULTIPLES){
     const r = window.VALO_MULTIPLES.evEbitdaScenario({ ebitdaPS: fcfActuel, multiple, cagr, prix: prixActuel, rachatPct,
       detteNettePS: detteNetteParAction.actuelle, detteNetteFuturePS: detteNetteParAction.future });
-    if (!r.ok) return { prixJusteSim: 0, prixCible: 0, prixEst5A: 0, rendement5A: null, potentiel5A: null };
-    return { prixJusteSim: r.prixTheoActuel, prixCible: r.prixTheoActuel, prixEst5A: r.prixFutur, rendement5A: r.rendementAnnualise,
+    if (!r.ok) return { prixJusteSim: 0, prixEst5A: 0, rendement5A: null, potentiel5A: null };
+    return { prixJusteSim: r.prixTheoActuel, prixEst5A: r.prixFutur, rendement5A: r.rendementAnnualise,
       potentiel5A: r.potentielTotal, potentielActuel: r.potentielActuel, ebitdaFutur: r.ebitdaFuturPS, detteFuture: r.detteNetteFuturePS, ev: r };
   }
   const dn = (typeof detteNetteParAction === 'number' && detteNetteParAction) || 0;
   const prixJusteSim = Math.max(0, fcfActuel * multiple - dn);
-  const prixCible = prixJusteSim * 0.8;
   const rachatFactor = Math.pow(1 + (rachatPct || 0) / 100, 5);
   const prixEst5A = Math.max(0, fcfActuel * Math.pow(1 + cagr / 100, 5) * multiple - dn) * rachatFactor;
   const rendement5A = prixActuel > 0 ? (Math.pow(prixEst5A / prixActuel, 1 / 5) - 1) * 100 : null;
   const potentiel5A = prixActuel > 0 ? (prixEst5A / prixActuel - 1) * 100 : null;
-  return { prixJusteSim, prixCible, prixEst5A, rendement5A, potentiel5A };
+  return { prixJusteSim, prixEst5A, rendement5A, potentiel5A };
 }
 
 // Libellés par métrique de valorisation — le PER casse le pattern "toUpperCase()"
@@ -11356,9 +11524,9 @@ function scenarioCardHtml(s){
   const vl = valorisationLabels();
   const isEv = valorisationMetric === 'ev';
   return `
-    <div class="scenario-card ${s.key}" data-key="${s.key}">
-      <div class="scenario-title-row">
-        <h3 class="scenario-title">${s.label.replace('Scénario ', '')}</h3>
+    <div class="scenario-card ${s.key} vs-collapsed" data-key="${s.key}">
+      <div class="scenario-title-row" data-vs-toggle role="button" tabindex="0" aria-expanded="false">
+        <h3 class="scenario-title"><span class="vs-car">▸</span> ${s.label.replace('Scénario ', '')} <span class="vs-det">— détails et réglages</span></h3>
         <button class="zoom-btn scenario-zoom-btn" data-zoom-scenario="${s.key}" title="Agrandir">⤢</button>
       </div>
       <div class="scenario-fcf-history">
@@ -11373,11 +11541,11 @@ function scenarioCardHtml(s){
         </div>
         <div class="scenario-ev-note" id="vo-${s.key}-fcf-note"></div>
       </div>
-      <div class="scenario-row">
+      <div class="scenario-row vs-cagr">
         <div class="scenario-row-head"><span>CAGR ${vl.growth} Prévu (%)</span><span class="val" id="vo-${s.key}-cagrVal">—</span></div>
         <input type="number" class="scenario-number" id="vo-${s.key}-cagr" step="0.1">
       </div>
-      <div class="scenario-row">
+      <div class="scenario-row vs-mult">
         <div class="scenario-row-head"><span>${vl.multRow}</span><span class="val" id="vo-${s.key}-multVal">—</span></div>
         <input type="number" class="scenario-number" id="vo-${s.key}-mult" min="0" step="${valorisationMetric === 'pb' ? '0.01' : '0.1'}">
         <div class="scenario-quick-picks">
@@ -11388,6 +11556,7 @@ function scenarioCardHtml(s){
       <div class="scenario-row">
         <div class="scenario-row-head"><span>Rachat d'actions suppl. (%/an)</span><span class="val" id="vo-${s.key}-rachatVal">—</span></div>
         <input type="number" class="scenario-number" id="vo-${s.key}-rachat" step="0.1" title="Hypothèse additionnelle de baisse des actions en circulation, au-delà de la tendance déjà intégrée dans le CAGR ci-dessus. 0 = pas d'hypothèse supplémentaire.">
+        <div class="vv-warn">⚠ Laisser à 0 si la croissance est déjà par action, sinon double comptage.</div>
       </div>
       ${isEv ? `<div class="scenario-row">
         <div class="scenario-row-head"><span>Dette nette future / action (5a)</span><span class="val" id="vo-${s.key}-detteVal">—</span></div>
@@ -11400,13 +11569,12 @@ function scenarioCardHtml(s){
       ${isEv ? `<div class="scenario-results">
         <div class="vv-juste"><div class="r-k">Prix théorique actuel</div><div class="r-v" id="vo-${s.key}-prixJuste">—</div><div class="r-sub" id="vo-${s.key}-potActuel"></div></div>
         <div><div class="r-k">Prix théorique (5a)</div><div class="r-v" id="vo-${s.key}-prixEst">—</div><div class="r-sub" id="vo-${s.key}-ebitdaFutur"></div></div>
-        <div><div class="r-k">Potentiel total (5a)</div><div class="r-v" id="vo-${s.key}-prixCible">—</div></div>
-        <div><div class="r-k">Rendement annualisé</div><div class="r-v" id="vo-${s.key}-rendement">—</div></div>
+        <div><div class="r-k">Potentiel total (5a)</div><div class="r-v" id="vo-${s.key}-potentiel">—</div></div>
+        <div><div class="r-k">Rendement annualisé</div><div class="r-v" id="vo-${s.key}-rendement">—</div><div class="r-sub">hors dividendes</div></div>
       </div>` : `<div class="scenario-results">
-        <div class="vv-juste"><div class="r-k">Prix juste</div><div class="r-v" id="vo-${s.key}-prixJuste">—</div><div class="vv-vs" id="vo-${s.key}-vsCours"></div></div>
-        <div><div class="r-k">Prix cible (-20%)</div><div class="r-v" id="vo-${s.key}-prixCible">—</div></div>
+        <div class="vv-juste"><div class="r-k" id="vo-${s.key}-pjK">Prix juste</div><div class="r-v" id="vo-${s.key}-prixJuste">—</div><div class="vv-vs" id="vo-${s.key}-vsCours"></div><div class="vv-mult-now" id="vo-${s.key}-multNow"></div></div>
         <div><div class="r-k">Prix est. (5a)</div><div class="r-v" id="vo-${s.key}-prixEst">—</div></div>
-        <div><div class="r-k">Rendement (5a)</div><div class="r-v" id="vo-${s.key}-rendement">—</div></div>
+        <div><div class="r-k">Rendement (5a)</div><div class="r-v" id="vo-${s.key}-rendement">—</div><div class="r-sub">hors dividendes</div></div>
       </div>`}
       <div class="vv-tgt" data-key="${s.key}">
         <div class="vv-tgt-in">
@@ -11415,7 +11583,7 @@ function scenarioCardHtml(s){
         </div>
         <div class="vv-tgt-out">
           <div><div class="r-k" id="vo-${s.key}-tgtK">Prix d'achat max</div><div class="r-v" id="vo-${s.key}-tgtPx">—</div><div class="vv-vs" id="vo-${s.key}-tgtVs"></div></div>
-          <div><div class="r-k" id="vo-${s.key}-tgtMK">Avec ma marge</div><div class="r-v vv-tgt-gold" id="vo-${s.key}-tgtMPx">—</div><div class="vv-vs" id="vo-${s.key}-tgtMVs"></div></div>
+          <div class="vv-tgtm"><div class="r-k" id="vo-${s.key}-tgtMK">Avec ma marge</div><div class="r-v vv-tgt-gold" id="vo-${s.key}-tgtMPx">—</div><div class="vv-vs" id="vo-${s.key}-tgtMVs"></div></div>
         </div>
       </div>
       <div class="scenario-chart-holder"><canvas id="vo-${s.key}-chart"><button class="chart-card-cart-btn" onclick="addChartInstanceToCart(scenarioCharts['${s.key}'], '${s.label}', this)" title="Ajouter au panier d'export" aria-label="Ajouter au panier d'export">🧺</button></div>
@@ -12521,7 +12689,7 @@ function renderFcfNorm(nom){
   const saved = Object.keys(h.years || {}).map(Number);
   const r = fcfNormRange[nom] || { from: Math.min(2006, ...(saved.length ? saved : [2006])), to: Math.max(lastYear, ...(saved.length ? saved : [lastYear])) };
   fcfNormRange[nom] = r;
-  const st = V.fcfNormStats(h.years), fx = x => x == null ? '—' : fmtEUR(x);
+  const st = V.fcfNormStats(h.years), fx = x => x == null ? '—' : fmtPx(x);
   const yearOpts = sel => { let o = ''; for (let y = 1995; y <= lastYear + 1; y++) o += `<option ${y === sel ? 'selected' : ''}>${y}</option>`; return o; };
   let cells = '';
   for (let y = r.to; y >= r.from; y--){
@@ -12582,7 +12750,7 @@ function wireFcfNorm(nom){
     markScenarioEdited();
     if (cyclicDetteFor(nom)){ activeValoDetteNetteParAction = 0; setCyclicActive(nom, null).then(() => renderCyclic(nom)).catch(() => {}); }
     applyFcfOverride(nom, fcfCtx.hist, fcfCtx.prixActuel, fcfCtx.fcfActuelAuto, +val.toFixed(4));
-    const m = msg(); if (m) m.textContent = '✔ FCF des 3 scénarios = ' + fmtEUR(val) + ' (↺ dans une carte pour revenir au FCF actuel)';
+    const m = msg(); if (m) m.textContent = '✔ FCF des 3 scénarios = ' + fmtPx(val) + ' (↺ dans une carte pour revenir au FCF actuel)';
   });
 }
 /* MÉTHODE CYCLIQUE (2026-11-22, méthode de l'utilisateur) : FCF normalisé 7 ans ajusté au CA actuel
@@ -12651,20 +12819,20 @@ function renderCyclic(nom){
     <div class="cyc-steps">
       <div><span>Marge FCF moyenne</span><b>${pct(c.marge)}</b></div><i>×</i>
       <div><span>CA 12 mois</span><b>${big(c.caActuel)}</b></div><i>=</i>
-      <div class="hl"><span>FCF normalisé</span><b>${big(c.fcfNorm)}</b><em>${c.fcfNormPS != null ? fmtEUR(c.fcfNormPS) + ' par action' : ''}</em></div>
+      <div class="hl"><span>FCF normalisé</span><b>${big(c.fcfNorm)}</b><em>${c.fcfNormPS != null ? fmtPx(c.fcfNormPS) + ' par action' : ''}</em></div>
     </div>
-    ${ex && c.fcfNormPS != null ? `<div class="cyc-steps sub"><div><span>FCF normalisé par action</span><b>${fmtEUR(c.fcfNormPS)}</b><em>${big(c.fcfNorm)} ÷ ${(c.actions / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M actions</em></div><i>×</i>
+    ${ex && c.fcfNormPS != null ? `<div class="cyc-steps sub"><div><span>FCF normalisé par action</span><b>${fmtPx(c.fcfNormPS)}</b><em>${big(c.fcfNorm)} ÷ ${(c.actions / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M actions</em></div><i>×</i>
       <div><span>Multiple (réaliste)</span><b>${rea.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</b></div><i>=</i>
-      ${avecDette ? `<div><span>Valeur d'entreprise par action</span><b>${fmtEUR(c.fcfNormPS * rea)}</b></div><i>−</i>
-      <div><span>Dette nette par action</span><b>${c.dettePS != null ? fmtEUR(c.dettePS) : '—'}</b><em>${big(c.detteNette)} au total</em></div><i>=</i>` : ''}
-      <div class="hl"><span>Prix juste (réaliste)</span><b>${ex.prix != null ? fmtEUR(ex.prix) : '—'}</b></div></div>
+      ${avecDette ? `<div><span>Valeur d'entreprise par action</span><b>${fmtPx(c.fcfNormPS * rea)}</b></div><i>−</i>
+      <div><span>Dette nette par action</span><b>${c.dettePS != null ? fmtPx(c.dettePS) : '—'}</b><em>${big(c.detteNette)} au total</em></div><i>=</i>` : ''}
+      <div class="hl"><span>Prix juste (réaliste)</span><b>${ex.prix != null ? fmtPx(ex.prix) : '—'}</b></div></div>
       <p class="valo-intro">${avecDette ? 'La dette nette est retirée : à garder seulement si l’entreprise range ses intérêts payés dans le financement (son free cash-flow est alors avant intérêts).' : 'La dette n’est pas retirée : le free cash-flow TradingView est déjà calculé après les intérêts payés, la retirer en plus la compterait deux fois.'} Sources TradingView : FCF et chiffre d'affaires de chaque exercice, chiffre d'affaires des 12 derniers mois, nombre d'actions${avecDette ? ', dette nette du dernier trimestre' : ''}. Les scénarios pessimiste et optimiste changent seulement le multiple.</p>` : ''}
-    <label class="fcfn-label cyc-avec"><input type="checkbox" id="cycAvecDette" ${avecDette ? 'checked' : ''}> Retirer aussi la dette nette <span class="valo-intro">(seulement si l’entreprise range ses intérêts payés dans le financement : voir son tableau des flux de trésorerie)</span></label>
+    <label class="fcfn-label cyc-avec"><input type="checkbox" id="cycAvecDette" ${avecDette ? 'checked' : ''}> Retirer aussi la dette nette <span class="valo-intro">(décochée par défaut : le FCF TradingView est en général déjà après intérêts. À cocher seulement pour une entreprise en normes IFRS qui range ses intérêts payés dans le financement — son FCF est alors AVANT intérêts, trop généreux pour l’actionnaire ; vérifier dans son tableau des flux de trésorerie)</span></label>
     ${avecDette ? `<label class="fcfn-label cyc-dette">Dette nette par action <input type="text" inputmode="decimal" id="cycDette" value="${man != null ? String(+man.toFixed(2)).replace('.', ',') : ''}" placeholder="${tvDettePS != null ? 'TradingView : ' + tvDettePS.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : 'inconnue'}"> <span class="valo-intro">vide = chiffre TradingView${man != null ? ' · corrigée à la main' : ''}</span></label>` : ''}
     ${avecDette && ex && ex.capitauxPropres <= 0 ? `<p class="cyc-warn">⚠ La dette nette dépasse la valeur d'entreprise. Pour un groupe qui a sa propre banque (constructeurs auto, matériel agricole…), TradingView compte les crédits accordés aux clients : mets ici la dette nette INDUSTRIELLE (rapport annuel).</p>` : ''}
     <div class="fcfn-bar"><span class="ev-hist-msg fcfn-msg" id="cycMsg"></span><span class="fcfn-btns">
       ${act ? '<button type="button" class="fcfn-ghost" id="cycOff">Ne plus l’utiliser</button>' : ''}
-      <button type="button" class="fcfn-apply" id="cycApply" ${c.fcfNormPS == null ? 'disabled' : ''}>Utiliser dans les 3 scénarios (FCF ${c.fcfNormPS != null ? fmtEUR(c.fcfNormPS) : '—'}${avecDette ? ', dette nette déduite' : ''})</button></span></div></div>`;
+      <button type="button" class="fcfn-apply" id="cycApply" ${c.fcfNormPS == null ? 'disabled' : ''}>Utiliser dans les 3 scénarios (FCF ${c.fcfNormPS != null ? fmtPx(c.fcfNormPS) : '—'}${avecDette ? ', dette nette déduite' : ''})</button></span></div></div>`;
   const msg = t => { const m = document.getElementById('cycMsg'); if (m) m.textContent = t; };
   box.querySelectorAll('[data-cycy]').forEach(b => b.addEventListener('click', async () => {
     const y = +b.dataset.cycy; if (y === yrs) return;
@@ -12703,7 +12871,14 @@ function renderCyclic(nom){
   const off = document.getElementById('cycOff');
   if (off) off.addEventListener('click', async () => { try { await setCyclicActive(nom, null); } catch(e){} activeValoDetteNetteParAction = 0; if (fcfCtx && fcfCtx.nom === nom) applyFcfOverride(nom, fcfCtx.hist, fcfCtx.prixActuel, fcfCtx.fcfActuelAuto, null); renderCyclic(nom); });
 }
+function renderValoShares(nom){
+  const box = document.getElementById('voShares'); if (!box) return;
+  const hist = companies[nom];
+  box.innerHTML = '<div class="section-label" style="margin-top:14px;">Rachats ou dilution : nombre d\u2019actions (TradingView)</div>' +
+    '<div class="sh-valo">' + sharesBilanHtml(hist || [], { fcf: true }) + '</div>';
+}
 function renderValoMetricHistory(nom){
+  renderValoShares(nom);
   renderFcfNorm(nom);
   renderCyclic(nom);
   const content = document.getElementById('voMetricHistoryContent');
@@ -12741,7 +12916,7 @@ function renderValoMetricHistory(nom){
   }).join('');
   content.innerHTML = `
     <div class="chart-card wide">
-      <div class="chart-card-head"><div><h3>${f.chartLabel}</h3><p>Historique complet, données TradingView</p></div></div>
+      <div class="chart-card-head"><div><h3>${f.chartLabel.replace('€', pxSym())}</h3><p>Historique complet, données TradingView</p></div></div>
       <div class="chart-holder" style="height:200px;"><canvas id="voMetricChart"></canvas></div>
     </div>
     <div class="section-label" style="margin-top:10px;">Médianes ${multipleLabel}</div>
@@ -12753,7 +12928,7 @@ function renderValoMetricHistory(nom){
   if (canvas){
     voMetricChart = new Chart(canvas.getContext('2d'), {
       type:'bar',
-      data:{ labels: years, datasets:[{ label: f.chartLabel, data: rows.map(r => r[f.perShare]), backgroundColor:THEME.blue, borderRadius:4, barPercentage:0.6 }]},
+      data:{ labels: years, datasets:[{ label: f.chartLabel.replace('€', pxSym()), data: rows.map(r => r[f.perShare]), backgroundColor:THEME.blue, borderRadius:4, barPercentage:0.6 }]},
       options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x: baseAxis, y:{ grid:baseGrid, ticks:{color:THEME.dim} } } }
     });
   }
@@ -12800,7 +12975,7 @@ function renderMultiplesSummaryTiles(nom, v){
   if (valorisationMetric === 'ev'){
     const dn = v.netDebt;
     const md = x => (Math.abs(x) / 1e9).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' Md';
-    const dnPs = v.detteNetteParAction != null ? ' = ' + fmtEUR(Math.abs(v.detteNetteParAction)) + '/action' : '';
+    const dnPs = v.detteNetteParAction != null ? ' = ' + fmtPx(Math.abs(v.detteNetteParAction)) + '/action' : '';
     setSub('voMediane20', 'valeur d\'entreprise du jour ÷ EBITDA 12 mois · ' + (dn != null ? (dn < 0 ? 'trésorerie nette ' + md(dn) + dnPs + ' (s\'ajoute)' : 'dette nette ' + md(dn) + dnPs + ' (se retranche)') + ' · TradingView en direct' : 'TradingView en direct'));
     setSub('voFcfActuelInput', v.baseNote + ' ÷ actions — modifiable');
     setSub('voCagrHist', 'CAGR de l\'EBITDA sur 10 ans');
@@ -12835,7 +13010,7 @@ function renderMultiplesHistory(nom, content, label){
   if (valorisationMetric === 'pb'){
     label.textContent = 'Actif net (TradingView)';
     content.innerHTML = `<div class="ratio-grid">
-      <div class="ratio-card"><div class="k">Actif net par action</div><div class="v">${m.bvps != null ? fmtEUR(m.bvps) : 'N/D'}</div><div class="sub">TradingView en direct</div></div>
+      <div class="ratio-card"><div class="k">Actif net par action</div><div class="v">${m.bvps != null ? fmtPx(m.bvps) : 'N/D'}</div><div class="sub">TradingView en direct</div></div>
       <div class="ratio-card"><div class="k">P/B actuel</div><div class="v">${m.pbActuel != null ? m.pbActuel.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'x' : 'N/D'}</div><div class="sub">${m.pbActuel != null && m.pbActuel < 1 ? 'sous l\'actif net comptable' : 'cours ÷ actif net'}</div></div>
     </div>
     <p class="valo-intro" style="margin-top:8px;">Méthode faite pour les banques, assurances et foncières. TradingView ne fournit pas l'historique de l'actif net : le P/B moyen historique se relève dans l'appli TradingView et se colle dans la tuile du haut.</p>`;
@@ -12984,7 +13159,7 @@ function renderValorisation(nom){
   const vl = valorisationLabels();
   activeFcfActuel = fcfActuel;
 
-  document.getElementById('voPrixActuel').textContent = prixActuel != null ? fmtEUR(prixActuel) : 'N/D';
+  document.getElementById('voPrixActuel').textContent = prixActuel != null ? fmtPx(prixActuel) : 'N/D';
   document.getElementById('voFcfLabel').textContent = vl.fixed + ' actuel';
   // Libellés dynamiques FCF/OCF sur les tuiles CAGR et médiane — sans ça, rien ne
   // distinguait "CAGR (historique)" d'un CAGR FCF ou OCF une fois la valorisation
@@ -13021,7 +13196,8 @@ function renderValorisation(nom){
     const evPick = valorisationMetric === 'ev' && vInputs.evStats ? { pessimiste: vInputs.evStats.minAvg, realiste: vInputs.evStats.medianAvg, optimiste: vInputs.evStats.maxAvg }[s.key] : null;
     const cur = (currentScenarioFor(nom, valorisationMetric) || {})[s.key];
     if (cur && isFinite(cur.multiple) && isFinite(cur.cagr)){ scenarioValues[s.key] = { cagr: cur.cagr, multiple: cur.multiple, rachat: cur.rachat || 0, detteFuture: cur.detteFuture != null ? cur.detteFuture : null, fcf: cur.fcf != null && isFinite(cur.fcf) ? cur.fcf : null }; return; }
-    scenarioValues[s.key] = saved ? { cagr: saved.cagr, multiple: saved.multiple, rachat: saved.rachat || 0, detteFuture: saved.detteFuture != null ? saved.detteFuture : null, fcf: saved.fcf != null && isFinite(saved.fcf) ? saved.fcf : null } : {
+    scenarioValues[s.key] = saved ? { cagr: saved.cagr, multiple: saved.multiple, rachat: saved.rachat || 0, detteFuture: saved.detteFuture != null ? saved.detteFuture : null, fcf: saved.fcf != null && isFinite(saved.fcf) ? saved.fcf : null }
+      : valorisationMetric === 'fcf' ? fcfDefaultScenario(s.key, cagrHist != null ? cagrHist : cagrPct(hist, 'fcfParAction', 10), medianeHist) : {
       cagr: cagrHist != null ? +(cagrHist + s.deltaCagr).toFixed(1) : 0,
       multiple: evPick != null ? +evPick.toFixed(1) : medianeHist != null ? Math.max(0, +(medianeHist + dMult).toFixed(dec)) : 0,
       rachat: 0, detteFuture: null, fcf: null
@@ -13032,13 +13208,27 @@ function renderValorisation(nom){
   scenarioCharts = {};
 
   const scenarioGrid = document.getElementById('scenarioGrid');
+  activeValoEvStats = valorisationMetric === 'ev' ? vInputs.evStats || null : null;
+  enforceSharedMultiple();
   scenarioGrid.innerHTML = SCENARIOS.map(scenarioCardHtml).join('');
+  loadValoTrio(nom, savedObjectif);
+  renderValoCols();
   scenarioGrid.querySelectorAll('[data-zoom-scenario]').forEach(btn => {
     btn.addEventListener('click', () => openScenarioZoom(btn.dataset.zoomScenario));
   });
 
   SCENARIOS.forEach(s => wireScenarioCard(s, hist, prixActuel));
   wireFcfActuelControls(nom, hist, prixActuel, fcfActuelAuto);
+  const tR = document.getElementById('voTgtR'), tM = document.getElementById('voTgtM');
+  if (tR) tR.value = valoCible.r; if (tM) tM.value = valoCible.m;
+  scenarioGrid.querySelectorAll('[data-vs-toggle]').forEach(h => {
+    const tog = e => { if (e.target.closest('.scenario-zoom-btn')) return; if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault();
+      const card = h.closest('.scenario-card'), open = card.classList.toggle('vs-collapsed') === false;
+      h.setAttribute('aria-expanded', open ? 'true' : 'false'); const car = h.querySelector('.vs-car'); if (car) car.textContent = open ? '▾' : '▸';
+      const ch = scenarioCharts[card.dataset.key]; if (open && ch) setTimeout(() => ch.resize(), 0); };
+    h.addEventListener('click', tog); h.addEventListener('keydown', tog);
+  });
+  fillValoCols();
 
   renderObjectifsHistory(nom);
 
@@ -13073,18 +13263,139 @@ function renderValoHeader(nom, latest){
 }
 let vvFanTimer = null, vvFanChart = null, vvFanYears = 3;
 const vvFanPrices = {};   // nom -> { at, data }
-function scheduleValoFan(){ clearTimeout(vvFanTimer); vvFanTimer = setTimeout(renderValoFan, 120); }
-function valoScenarioEstimates(){
+function scheduleValoFan(){ clearTimeout(vvFanTimer); vvFanTimer = setTimeout(() => { try { fillValoCols(); } catch(e){} renderValoFan(); }, 120); }
+// col : 'A' (3 croissances) ou 'B' (thèse réaliste × 3 multiples) ; par défaut la colonne retenue par l'utilisateur.
+function valoScenarioEstimates(col){
   const nom = activeCompany, hist = nom && companies[nom];
   if (!hist) return {};
+  const c = col || valoRetainedCol(), vals = c === 'B' ? trioScenarioValues() : scenarioValues;
   const prix = hist[hist.length - 1].prixActuel, out = {};
   SCENARIOS.forEach(s => {
-    const v = scenarioValues[s.key];
-    if (!v || scenarioFcf(s.key) == null || prix == null) return;
+    const v = vals && vals[s.key], fcf = scenarioFcf(c === 'B' ? 'realiste' : s.key);
+    if (!v || fcf == null || prix == null) return;
     const detteArg = valorisationMetric === 'ev' ? { actuelle: activeValoDetteNetteParAction || 0, future: v.detteFuture } : activeValoDetteNetteParAction;
-    out[s.key] = computeScenario(scenarioFcf(s.key), prix, v.cagr, v.multiple, v.rachat, detteArg);
+    out[s.key] = computeScenario(fcf, prix, v.cagr, v.multiple, v.rachat, detteArg);
   });
   return out;
+}
+
+/* ============================================================
+   DEUX COLONNES DE SCÉNARIOS (2026-12-20, méthode de l'utilisateur)
+   Colonne 1 = « Mes 3 croissances » : les 3 cartes (même multiple médian, croissance différente).
+   Colonne 2 = « Ma thèse réaliste × 3 multiples » : croissance, base et rachats du scénario RÉALISTE, multiple bas /
+   central / haut. Une case à cocher par colonne ; la colonne 2 est cochée d'office et c'est elle qui compte (graphique
+   « Où peut aller le cours », « Envoyer dans Prix par secteur », objectif enregistré). Gardé dans objectifs.json :
+   courant[nom][méthode].trio = { bas, central, haut, useA, useB } (et dans chaque objectif enregistré).
+   ============================================================ */
+let valoTrio = null, activeValoEvStats = null;
+const TRIO_KEYS = [['pessimiste', 'bas', 'Multiple bas'], ['realiste', 'central', 'Multiple central'], ['optimiste', 'haut', 'Multiple haut']];
+function trioDefaults(){
+  const c = scenarioValues.realiste ? +scenarioValues.realiste.multiple || 0 : 0;
+  const d = valorisationMetric === 'pb' ? c * 0.2 : valorisationMetric === 'ev' ? 2 : 5, dec = valorisationMetric === 'pb' ? 2 : 1;
+  const ev = valorisationMetric === 'ev' && activeValoEvStats && activeValoEvStats.minAvg < c && activeValoEvStats.maxAvg > c ? activeValoEvStats : null;
+  return { bas: ev ? +ev.minAvg.toFixed(1) : Math.max(0, +(c - d).toFixed(dec)), central: +c.toFixed(dec), haut: ev ? +ev.maxAvg.toFixed(1) : +(c + d).toFixed(dec) };
+}
+function loadValoTrio(nom, savedObj){
+  const cur = objectifsFile && objectifsFile.courant[nom] && objectifsFile.courant[nom][valorisationMetric];
+  const t = (cur && cur.trio) || (savedObj && savedObj.trio) || null;
+  valoTrio = Object.assign({ useA: false, useB: true }, trioDefaults(), t || {});
+  valoTrio.central = trioDefaults().central;   // toujours le multiple des 3 croissances
+}
+// UN SEUL multiple pour les 3 croissances (2026-12-20, demande de l'utilisateur) = multiple central de la colonne 2.
+// Un objectif ancien avec 3 multiples différents reprend celui du réaliste. Les champs des cartes restent la source
+// (cachés), le tableau y écrit puis déclenche leur mise à jour : même chemin de calcul qu'avant.
+function enforceSharedMultiple(){
+  const R = scenarioValues.realiste; if (!R) return;
+  SCENARIOS.forEach(s => { if (scenarioValues[s.key]) scenarioValues[s.key].multiple = R.multiple; });
+}
+function valoRetainedCol(){ return valoTrio && (valoTrio.useB || !valoTrio.useA) ? 'B' : valoTrio ? 'A' : 'A'; }
+function trioScenarioValues(){
+  const R = scenarioValues.realiste; if (!R || !valoTrio) return null;
+  const o = {}; TRIO_KEYS.forEach(([k, t]) => { o[k] = Object.assign({}, R, { multiple: +valoTrio[t] || 0 }); });
+  return o;
+}
+function retainedScenarioValues(){ return valoRetainedCol() === 'B' ? (trioScenarioValues() || scenarioValues) : scenarioValues; }
+function renderValoCols(){
+  const box = document.getElementById('valoCols'); if (!box) return;
+  if (!valoTrio || !activeCompany || !scenarioValues.realiste){ box.innerHTML = ''; return; }
+  const vl = valorisationLabels(), dec = valorisationMetric === 'pb' ? '0.01' : '0.1', R = scenarioValues.realiste;
+  const num = (attr, v, step) => '<input type="number" class="scenario-number vc-in" ' + attr + ' step="' + step + '" value="' + (v != null && isFinite(v) ? v : '') + '">';
+  const res = (c, k) => '<td id="vc-' + c + '-' + k + '-p0">—</td><td id="vc-' + c + '-' + k + '-p5">—</td><td id="vc-' + c + '-' + k + '-r">—</td><td id="vc-' + c + '-' + k + '-mx">—</td>';
+  // « Prix aujourd'hui » (2026-12-20, demande de l'utilisateur) : ce que vaut l'action AUJOURD'HUI avec le multiple de la ligne
+  const head = first => '<tr><th></th><th>' + first + '</th><th>Prix aujourd\u2019hui<span class="vc-sub">vs cours</span></th><th>Prix dans 5 ans</th><th>Rendement / an<span class="vc-sub">hors div.</span></th><th>Achat max<span class="vc-sub vc-mxsub"></span></th></tr>';
+  const lab = { pessimiste: 'Pessimiste', realiste: 'Réaliste', optimiste: 'Optimiste' };
+  const rowsA = ['pessimiste', 'realiste', 'optimiste'].map(k => '<tr class="' + k + '"><th>' + lab[k] + '</th><td>' + num('data-vc-cagr="' + k + '"', scenarioValues[k] && scenarioValues[k].cagr, '0.1') + '<span class="vc-u">%</span></td>' + res('A', k) + '</tr>').join('');
+  const rowsB = TRIO_KEYS.map(([k, t]) => '<tr class="' + k + '"><th>' + { bas: 'Bas', central: 'Central', haut: 'Haut' }[t] + '</th><td>' +
+    (t === 'central' ? '<span class="vc-linked" id="vc-central" title="Toujours le multiple des 3 croissances">' + (+valoTrio.central).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + 'x</span>'
+      : num('data-vc-mult="' + t + '"', valoTrio[t], dec) + '<span class="vc-u">x</span>') + '</td>' + res('B', k) + '</tr>').join('');
+  const ret = valoRetainedCol();
+  box.innerHTML = '<div class="vc2">' +
+    '<div class="vc2-col' + (ret === 'A' ? ' kept' : '') + '"><div class="vc2-head"><label><input type="checkbox" data-vc-use="A"' + (valoTrio.useA ? ' checked' : '') + '><b>1 · Mes 3 croissances</b></label>' +
+      '<span class="vc2-m">même multiple ' + num('data-vc-shared', R.multiple, dec) + '<span class="vc-u">x</span></span></div>' +
+      '<table class="vc2-t"><thead>' + head('Croissance') + '</thead><tbody>' + rowsA + '</tbody></table></div>' +
+    '<div class="vc2-col' + (ret === 'B' ? ' kept' : '') + '"><div class="vc2-head"><label><input type="checkbox" data-vc-use="B"' + (valoTrio.useB ? ' checked' : '') + '><b>2 · Ma thèse réaliste × 3 multiples</b></label>' +
+      '<span class="vc2-m">croissance réaliste <b id="vc-gR">—</b><button type="button" class="mp-ghost vc2-reset" data-vc-reset title="Multiples bas / haut : central −/+ l\u2019écart habituel">↺</button></span></div>' +
+      '<table class="vc2-t"><thead>' + head(escapeHtml(vl.mediane)) + '</thead><tbody>' + rowsB + '</tbody></table></div>' +
+    '</div><p class="vc2-note" id="vcNote"></p>';
+  if (!box.dataset.wired){
+    box.dataset.wired = '1';
+    const fire = (id, v) => { const el = document.getElementById(id); if (!el) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+    box.addEventListener('change', e => {
+      const u = e.target.closest('[data-vc-use]');
+      if (u && valoTrio){ valoTrio[u.dataset.vcUse === 'A' ? 'useA' : 'useB'] = u.checked; markScenarioEdited(); renderValoCols(); scheduleValoFan(); }
+    });
+    box.addEventListener('input', e => {
+      const t = e.target, v = parseFloat(String(t.value).replace(',', '.'));
+      if (!isFinite(v) || !valoTrio) return;
+      if (t.dataset.vcCagr){ fire('vo-' + t.dataset.vcCagr + '-cagr', v); return; }
+      if (t.matches('[data-vc-shared]')){
+        if (v < 0) return;
+        const d = v - (+valoTrio.central || 0);   // bas et haut suivent : l'écart choisi est gardé
+        valoTrio.central = v; valoTrio.bas = Math.max(0, +((+valoTrio.bas || 0) + d).toFixed(2)); valoTrio.haut = +((+valoTrio.haut || 0) + d).toFixed(2);
+        box.querySelectorAll('[data-vc-mult]').forEach(i => { i.value = valoTrio[i.dataset.vcMult]; });
+        const cl = document.getElementById('vc-central'); if (cl) cl.textContent = v.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + 'x';
+        SCENARIOS.forEach(s => fire('vo-' + s.key + '-mult', v));
+        return;
+      }
+      const m = t.closest('[data-vc-mult]'); if (!m || v < 0) return;
+      valoTrio[m.dataset.vcMult] = v; markScenarioEdited(); scheduleValoFan();
+    });
+    box.addEventListener('click', e => {
+      if (!e.target.closest('[data-vc-reset]') || !valoTrio) return;
+      Object.assign(valoTrio, trioDefaults()); markScenarioEdited(); renderValoCols(); scheduleValoFan();
+    });
+  }
+  fillValoCols();
+}
+function fillValoCols(){
+  if (!valoTrio || !document.getElementById('vc-A-realiste-p5')) return;
+  const prix = companies[activeCompany] ? companies[activeCompany][companies[activeCompany].length - 1].prixActuel : null;
+  const set = (id, t, cls) => { const el = document.getElementById(id); if (el){ el.innerHTML = t; el.className = cls || ''; } };
+  const pctTxt = v => v == null || !isFinite(v) ? '—' : (v >= 0 ? '+' : '−') + Math.abs(v).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+  const r = valoCible.r, m = Math.min(90, Math.max(0, valoCible.m));
+  ['A', 'B'].forEach(c => {
+    const est = valoScenarioEstimates(c);
+    SCENARIOS.forEach(s => {
+      const x = est[s.key];
+      const mx = x && x.prixEst5A > 0 && r > -100 ? x.prixEst5A / Math.pow(1 + r / 100, 5) * (1 - m / 100) : null;
+      const p0 = x && x.prixJusteSim > 0 ? x.prixJusteSim : null, e0 = p0 != null && prix > 0 ? (p0 / prix - 1) * 100 : null;
+      set('vc-' + c + '-' + s.key + '-p0', p0 != null ? '<b>' + fmtPx(p0) + '</b>' + (e0 != null ? '<span class="vc-sub ' + (e0 >= 0 ? 'pos' : 'neg') + '">' + pctTxt(e0) + '</span>' : '') : '—');
+      set('vc-' + c + '-' + s.key + '-p5', x ? '<b>' + fmtPx(x.prixEst5A) + '</b>' : '—');
+      set('vc-' + c + '-' + s.key + '-r', x ? '<b>' + pctTxt(x.rendement5A) + '</b>' : '—', x && x.rendement5A != null ? (x.rendement5A >= 0 ? 'pos' : 'neg') : '');
+      set('vc-' + c + '-' + s.key + '-mx', mx != null ? '<b>' + fmtPx(mx) + '</b>' : '—', mx != null && prix ? (prix <= mx ? 'pos' : '') : '');
+    });
+  });
+  const R = scenarioValues.realiste, g = document.getElementById('vc-gR');
+  if (g) g.textContent = R ? pctTxt(R.cagr) + '/an' : '—';
+  document.querySelectorAll('#valoCols .vc-mxsub').forEach(sp => { sp.textContent = fmtValoCiblePct(r) + ' %/an' + (m > 0 ? ', marge ' + fmtValoCiblePct(m) + ' %' : ''); });
+  // ligne de réglages : multiple actuel (cours ÷ base) et rendement / marge
+  const fR = scenarioFcf('realiste'), mNow = prix != null && fR > 0 ? prix / fR : null, vl = valorisationLabels();
+  const mn = document.getElementById('voMultNow'), ml = document.getElementById('voMultNowLabel');
+  if (ml) ml.textContent = vl.mediane + ' actuel';
+  if (mn) mn.textContent = mNow != null ? mNow.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'x' : 'N/D';
+  const note = document.getElementById('vcNote');
+  if (note) note.textContent = 'Colonne prise en compte : ' + (valoRetainedCol() === 'B' ? '2 · thèse réaliste × 3 multiples' : '1 · mes 3 croissances') +
+    ' (graphique « Où peut aller le cours », « Envoyer dans Prix par secteur », objectif enregistré). Achat max : prix dans 5 ans ÷ (1 + rendement visé)^5' + (m > 0 ? ', moins ta marge.' : '.');
 }
 async function renderValoFan(){
   const canvas = document.getElementById('vvFanCanvas'), empty = document.getElementById('vvFanEmpty'), tools = document.getElementById('vvFanTools');
@@ -13123,14 +13434,14 @@ async function renderValoFan(){
   for (let t = today.getTime() + stepDays * 864e5; t <= end.getTime(); t += stepDays * 864e5) fut.push(new Date(t).toISOString().slice(0, 10));
   const labels = pastD.concat(fut), nP = pastD.length, nF = fut.length;
   const C = { pessimiste: '#E5636B', realiste: '#F2C43D', optimiste: '#3DC88C' };
-  const L = { pessimiste: 'Pessimiste', realiste: 'Réaliste', optimiste: 'Optimiste' };
+  const L = valoRetainedCol() === 'B' ? { pessimiste: 'Multiple bas', realiste: 'Central', optimiste: 'Multiple haut' } : { pessimiste: 'Pessimiste', realiste: 'Réaliste', optimiste: 'Optimiste' };
   const tgt = k => est[k] && isFinite(est[k].prixEst5A) && est[k].prixEst5A > 0 ? est[k].prixEst5A : null;
   // trajectoire à rendement constant entre le cours du jour et le prix estimé à 5 ans
   const path = target => labels.map((_, i) => i < nP - 1 ? null : now * Math.pow(target / now, (i - (nP - 1)) / nF));
   const ds = [];
-  const pessIdx = tgt('pessimiste') != null ? ds.push({ label: 'Pessimiste (5a)', data: path(tgt('pessimiste')), borderColor: C.pessimiste, borderDash: [8, 6], borderWidth: 2, pointRadius: 0, fill: false }) - 1 : -1;
-  if (tgt('realiste') != null) ds.push({ label: 'Réaliste (5a)', data: path(tgt('realiste')), borderColor: C.realiste, borderDash: [8, 6], borderWidth: 2.4, pointRadius: 0, fill: false });
-  if (tgt('optimiste') != null) ds.push({ label: 'Optimiste (5a)', data: path(tgt('optimiste')), borderColor: C.optimiste, borderDash: [8, 6], borderWidth: 2, pointRadius: 0,
+  const pessIdx = tgt('pessimiste') != null ? ds.push({ label: L.pessimiste + ' (5a)', data: path(tgt('pessimiste')), borderColor: C.pessimiste, borderDash: [8, 6], borderWidth: 2, pointRadius: 0, fill: false }) - 1 : -1;
+  if (tgt('realiste') != null) ds.push({ label: L.realiste + ' (5a)', data: path(tgt('realiste')), borderColor: C.realiste, borderDash: [8, 6], borderWidth: 2.4, pointRadius: 0, fill: false });
+  if (tgt('optimiste') != null) ds.push({ label: L.optimiste + ' (5a)', data: path(tgt('optimiste')), borderColor: C.optimiste, borderDash: [8, 6], borderWidth: 2, pointRadius: 0,
     fill: pessIdx >= 0 ? pessIdx : false, backgroundColor: ctx => {
       const ch = ctx.chart, a = ch.chartArea, y = ch.scales && ch.scales.y;
       if (!a || !y || tgt('pessimiste') == null) return 'rgba(242,196,61,0.15)';
@@ -13323,8 +13634,8 @@ function syncScenarioFcfDisplay(key){
   const fcfEl = document.getElementById('vo-' + key + '-fcf'), note = document.getElementById('vo-' + key + '-fcf-note');
   if (input){ if (document.activeElement !== input) input.value = val != null ? +(+val).toFixed(4) : ''; input.classList.toggle('overridden', own); }
   if (reset) reset.classList.toggle('visible', own);
-  if (fcfEl){ fcfEl.textContent = val != null ? fmtEUR(val) : 'N/D'; fcfEl.classList.toggle('overridden', own); }
-  if (note) note.textContent = own ? 'Propre à ce scénario (base commune : ' + (activeFcfActuel != null ? fmtEUR(activeFcfActuel) : 'N/D') + ')' : '';
+  if (fcfEl){ fcfEl.textContent = val != null ? fmtPx(val) : 'N/D'; fcfEl.classList.toggle('overridden', own); }
+  if (note) note.textContent = own ? 'Propre à ce scénario (base commune : ' + (activeFcfActuel != null ? fmtPx(activeFcfActuel) : 'N/D') + ')' : '';
 }
 function syncFcfActuelDisplays(nom){
   const overridden = !!(valorisationFcfOverrides[nom] && valorisationFcfOverrides[nom][valorisationMetric] != null);
@@ -13459,45 +13770,51 @@ function updateScenarioCard(s, hist, prixActuel){
   document.getElementById('vo-' + s.key + '-rachatVal').textContent = (rachat >= 0 ? '+' : '') + rachat.toLocaleString('fr-FR', {minimumFractionDigits:1}) + '%';
 
   if (fcfActuel == null || prixActuel == null){
-    ['prixJuste','prixCible','prixEst','rendement'].forEach(k => { document.getElementById('vo-'+s.key+'-'+k).textContent = 'N/D'; });
+    ['prixJuste','potentiel','prixEst','rendement'].forEach(k => { const el = document.getElementById('vo-'+s.key+'-'+k); if (el) el.textContent = 'N/D'; });
     return;
   }
 
   const isEv = valorisationMetric === 'ev';
   const detteArg = isEv ? { actuelle: activeValoDetteNetteParAction || 0, future: scenarioValues[s.key].detteFuture } : activeValoDetteNetteParAction;
   const sc = computeScenario(fcfActuel, prixActuel, cagr, multiple, rachat, detteArg);
-  const { prixJusteSim, prixCible, prixEst5A, rendement5A } = sc;
+  const { prixJusteSim, prixEst5A, rendement5A } = sc;
   const signPct = v => v == null ? 'N/D' : (v >= 0 ? '+' : '') + v.toLocaleString('fr-FR', {minimumFractionDigits:1, maximumFractionDigits:1}) + '%';
 
-  document.getElementById('vo-'+s.key+'-prixJuste').textContent = fmtEUR(prixJusteSim);
+  document.getElementById('vo-'+s.key+'-prixJuste').textContent = fmtPx(prixJusteSim);
+  // « Prix juste » seulement si le multiple du scénario est celui que le marché paie aujourd'hui (à 0,5x près) ;
+  // sinon c'est le prix qu'aurait l'action SI ce multiple s'appliquait déjà (règle de l'utilisateur, 2026-12-20).
+  if (!isEv){
+    const pjK = document.getElementById('vo-'+s.key+'-pjK'), mNow = document.getElementById('vo-'+s.key+'-multNow');
+    const cur = fcfActuel > 0 ? prixActuel / fcfActuel : null, differs = cur != null && Math.abs(multiple - cur) > 0.5;
+    if (pjK) pjK.textContent = differs ? "Prix si le multiple s'appliquait aujourd'hui" : 'Prix juste';
+    if (mNow) mNow.textContent = cur != null ? valorisationLabels().mediane + ' actuel : ' + cur.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'x (cours ÷ ' + valorisationLabels().fixed + ')' : '';
+  }
   const vsEl = document.getElementById('vo-'+s.key+'-vsCours');
   if (vsEl){ const e = prixActuel > 0 ? (prixJusteSim / prixActuel - 1) * 100 : null;
     vsEl.textContent = e == null ? '' : (e >= 0 ? '+' : '−') + Math.abs(e).toLocaleString('fr-FR', { maximumFractionDigits: 0 }) + ' % vs le cours';
     vsEl.className = 'vv-vs ' + (e == null ? '' : e >= 0 ? 'pos' : 'neg'); }
   scheduleValoFan();
   if (isEv){
-    const potEl = document.getElementById('vo-'+s.key+'-prixCible');
+    const potEl = document.getElementById('vo-'+s.key+'-potentiel');
     potEl.textContent = signPct(sc.potentiel5A);
     potEl.className = 'r-v ' + (sc.potentiel5A != null && sc.potentiel5A >= 0 ? 'pos' : 'neg');
     const pa = document.getElementById('vo-'+s.key+'-potActuel');
     if (pa) pa.textContent = sc.potentielActuel != null ? signPct(sc.potentielActuel) + ' vs cours' : '';
     const ef = document.getElementById('vo-'+s.key+'-ebitdaFutur');
-    if (ef) ef.textContent = sc.ebitdaFutur != null ? 'EBITDA/action 5a : ' + fmtEUR(sc.ebitdaFutur) : '';
+    if (ef) ef.textContent = sc.ebitdaFutur != null ? 'EBITDA/action 5a : ' + fmtPx(sc.ebitdaFutur) : '';
     const dVal = document.getElementById('vo-'+s.key+'-detteVal');
-    if (dVal) dVal.textContent = sc.detteFuture != null ? fmtEUR(sc.detteFuture) : '—';
+    if (dVal) dVal.textContent = sc.detteFuture != null ? fmtPx(sc.detteFuture) : '—';
     const dNote = document.getElementById('vo-'+s.key+'-detteNote');
     const auto = scenarioValues[s.key].detteFuture == null;
     if (dNote){
-      dNote.textContent = auto ? 'Hypothèse : dette nette actuelle (' + fmtEUR(activeValoDetteNetteParAction || 0) + '/action) — modifiable'
-        : 'Hypothèse personnalisée (actuelle : ' + fmtEUR(activeValoDetteNetteParAction || 0) + '/action)';
+      dNote.textContent = auto ? 'Hypothèse : dette nette actuelle (' + fmtPx(activeValoDetteNetteParAction || 0) + '/action) — modifiable'
+        : 'Hypothèse personnalisée (actuelle : ' + fmtPx(activeValoDetteNetteParAction || 0) + '/action)';
       if (sc.ev && sc.ev.negatif) dNote.textContent += " · ⚠ dette > valeur d'entreprise : prix ramené à 0";
     }
     const dReset = document.getElementById('vo-'+s.key+'-dette-reset');
     if (dReset) dReset.classList.toggle('visible', !auto);
-  } else {
-    document.getElementById('vo-'+s.key+'-prixCible').textContent = fmtEUR(prixCible);
   }
-  document.getElementById('vo-'+s.key+'-prixEst').textContent = fmtEUR(prixEst5A);
+  document.getElementById('vo-'+s.key+'-prixEst').textContent = fmtPx(prixEst5A);
   const rendEl = document.getElementById('vo-'+s.key+'-rendement');
   rendEl.textContent = rendement5A == null ? 'N/D' : (rendement5A >= 0 ? '+' : '') + rendement5A.toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '%' + (isEv ? '/an' : '');
   rendEl.className = 'r-v ' + (rendement5A != null && rendement5A >= 0 ? 'pos' : 'neg');
@@ -13518,7 +13835,14 @@ let valoCible = (() => {
 })();
 const valoCibleCache = {};
 function fmtValoCiblePct(v){ return String(+(+v).toFixed(2)).replace('.', ','); }
+// Seule marge de sécurité : celle réglée par l'utilisateur (0 % par défaut), appliquée au seul prix d'achat max.
+// « Avec ma marge » n'apparaît que si elle est au-dessus de 0 % (le −20 % automatique a été retiré le 2026-12-20).
+function applyValoMarginVisibility(){
+  const m = Math.min(90, Math.max(0, valoCible.m)) > 0;
+  document.querySelectorAll('.scenario-card .vv-tgtm').forEach(el => { el.style.display = m ? '' : 'none'; });
+}
 function updateScenarioTarget(key){
+  applyValoMarginVisibility();
   const c = valoCibleCache[key];
   const set = (id, t, cls) => { const el = document.getElementById('vo-' + key + '-' + id); if (el){ el.textContent = t; if (cls != null) el.className = cls; } };
   const r = valoCible.r, m = Math.min(90, Math.max(0, valoCible.m));
@@ -13527,7 +13851,7 @@ function updateScenarioTarget(key){
   if (!c || !(c.prixEst5A > 0) || !(r > -100)){ ['tgtPx','tgtMPx'].forEach(k => set(k, 'N/D')); set('tgtVs', ''); set('tgtMVs', ''); return; }
   const px = c.prixEst5A / Math.pow(1 + r / 100, 5);
   const pxM = px * (1 - m / 100);
-  set('tgtPx', fmtEUR(px)); set('tgtMPx', fmtEUR(pxM));
+  set('tgtPx', fmtPx(px)); set('tgtMPx', fmtPx(pxM));
   const vs = (p, id) => {
     if (!(c.prixActuel > 0)) { set(id, ''); return; }
     const e = (p / c.prixActuel - 1) * 100;
@@ -13546,6 +13870,7 @@ document.addEventListener('input', e => {
   document.querySelectorAll(isR ? '.vv-tgt-r' : '.vv-tgt-m').forEach(i => { if (i !== t) i.value = v; });
   try { localStorage.setItem('wolfValoCible', JSON.stringify(valoCible)); } catch(err){}
   Object.keys(valoCibleCache).forEach(updateScenarioTarget);
+  try { fillValoCols(); } catch(err){}
 });
 
 function buildScenarioChartConfig(s, hist, prixJusteSim, prixEst5A){
@@ -13575,7 +13900,7 @@ function buildScenarioChartConfig(s, hist, prixJusteSim, prixEst5A){
       plugins:{ legend:{position:'top', labels:{boxWidth:8, usePointStyle:true, font:{size:9.5}}}},
       scales:{
         x:{ grid:{display:false}, ticks:{color:THEME.dim, maxTicksLimit:8, font:{size:9.5}}, border:{color:THEME.hair} },
-        y:{ grid:baseGrid, ticks:{color:THEME.dim, font:{size:9.5}, callback:v=>v+' €'} }
+        y:{ grid:baseGrid, ticks:{color:THEME.dim, font:{size:9.5}, callback:v=>v+' '+pxSym()} }
       }
     }
   };
@@ -13743,6 +14068,7 @@ function markScenarioEdited(){
   if (!objectifsFile || !activeCompany) return;
   const c = objectifsFile.courant[activeCompany] = objectifsFile.courant[activeCompany] || {};
   c[valorisationMetric] = { scenarios: JSON.parse(JSON.stringify(scenarioValues)), at: new Date().toISOString() };
+  if (valoTrio) c[valorisationMetric].trio = Object.assign({}, valoTrio);
   scheduleObjectifsFileSave();
 }
 function currentScenarioFor(nom, metric){
@@ -13757,7 +14083,7 @@ function saveObjectif(nom){
     if (valorisationMetric === 'ev' && scenarioValues[s.key].detteFuture != null) snapshot[s.key].detteFuture = scenarioValues[s.key].detteFuture;
     if (scenarioValues[s.key].fcf != null) snapshot[s.key].fcf = scenarioValues[s.key].fcf;
   });
-  objectifsStore[nom].push({ date: new Date().toISOString().slice(0, 10), scenarios: snapshot, metric: valorisationMetric });
+  objectifsStore[nom].push(Object.assign({ date: new Date().toISOString().slice(0, 10), scenarios: snapshot, metric: valorisationMetric }, valoTrio ? { trio: Object.assign({}, valoTrio) } : {}));
   persistObjectifsLocal();
   renderObjectifsHistory(nom);
 }
@@ -13817,8 +14143,13 @@ function applyObjectif(nom, idx){
     if (multInput) multInput.value = v.multiple;
     if (rachatInput) rachatInput.value = v.rachat || 0;
   });
+  enforceSharedMultiple();
+  SCENARIOS.forEach(s => { const mi = document.getElementById('vo-' + s.key + '-mult'); if (mi && scenarioValues[s.key]) mi.value = scenarioValues[s.key].multiple; });
   const hist = companies[nom];
   const latest = hist[hist.length - 1];
+  valoTrio = Object.assign({ useA: false, useB: true }, trioDefaults(), entry.trio || {});
+  valoTrio.central = trioDefaults().central;
+  renderValoCols();
   syncFcfActuelDisplays(nom);
   SCENARIOS.forEach(s => updateScenarioCard(s, hist, latest.prixActuel));
   markScenarioEdited();
@@ -13848,7 +14179,7 @@ function renderAnalyseValoSummary(nom){
       const rendCls = rendement5A >= 0 ? 'pos' : 'neg';
       return `<div class="analyse-valo-row ${s.color}">
         <span class="analyse-valo-scen">${s.label.replace('Scénario ', '')}</span>
-        <span class="analyse-valo-pj">Prix juste ${fmtEUR(prixJusteSim)}</span>
+        <span class="analyse-valo-pj">Prix juste ${fmtPx(prixJusteSim, 2, nom)}</span>
         <span class="analyse-valo-rend ${rendCls}">${(rendement5A >= 0 ? '+' : '') + rendement5A.toLocaleString('fr-FR', { minimumFractionDigits:1, maximumFractionDigits:1 })}%</span>
       </div>`;
     }).filter(Boolean).join('');
@@ -17956,19 +18287,19 @@ function computeAnalyseScenarios(nom){
   const saved = (!live && savedList && savedList.length) ? savedList[savedList.length - 1] : null;
   return SCENARIOS.map(s => {
     const sv = live ? scenarioValues[s.key] : (saved && saved.scenarios && saved.scenarios[s.key]);
-    const cagr = sv ? sv.cagr : (cagrHist != null ? +(cagrHist + s.deltaCagr).toFixed(1) : 0);
-    const multiple = sv ? sv.multiple : (medianeHist != null ? +(medianeHist + s.deltaMultiple).toFixed(1) : 0);
+    const def = fcfDefaultScenario(s.key, cagrHist, medianeHist);
+    const cagr = sv ? sv.cagr : def.cagr;
+    const multiple = sv ? sv.multiple : def.multiple;
     const rachat = sv ? (sv.rachat || 0) : 0;
     const r = (fcfActuel != null && prixActuel != null) ? computeScenario(fcfActuel, prixActuel, cagr, multiple, rachat, evDetteArg(vIn, sv)) : null;
     return { key:s.key, label:s.label, color:s.color, cagr, multiple, result:r };
   });
 }
 function analyseScenarioResultRowsHtml(r){
-  if (!r) return [['Prix juste sim.', 'N/D'], ['Prix cible (-20%)', 'N/D'], ['Prix est. (5a)', 'N/D'], ['Rendement (5a)', 'N/D']];
+  if (!r) return [['Prix juste sim.', 'N/D'], ['Prix est. (5a)', 'N/D'], ['Rendement (5a)', 'N/D']];
   return [
-    ['Prix juste sim.', fmtEUR(r.prixJusteSim)],
-    ['Prix cible (-20%)', fmtEUR(r.prixCible)],
-    ['Prix est. (5a)', fmtEUR(r.prixEst5A)],
+    ['Prix juste sim.', fmtPx(r.prixJusteSim)],
+    ['Prix est. (5a)', fmtPx(r.prixEst5A)],
     ['Rendement (5a)', r.rendement5A != null ? (r.rendement5A >= 0 ? '+' : '') + r.rendement5A.toLocaleString('fr-FR', { minimumFractionDigits:2, maximumFractionDigits:2 }) + '%' : 'N/D']
   ];
 }
@@ -21969,7 +22300,8 @@ document.getElementById('sendToPrixBtn').addEventListener('click', async () => {
   const hist = companies[nom] || [], latest = hist[hist.length - 1] || {};
   const METHODE = { fcf: ['FCF par action', 'FCF'], ocf: ['OCF par action', 'OCF'], per: ['BPA (bénéfice par action)', 'PER'], ev: ['EBITDA par action', 'EV/EBITDA'], pb: ['Actif net par action', 'P/B'] }[valorisationMetric] || ['FCF par action', 'FCF'];
   const k = { pess: 'pessimiste', real: 'realiste', opt: 'optimiste' }, sc = {};
-  Object.keys(k).forEach(x => { const v = scenarioValues[k[x]]; if (v){ sc[x] = { cagr: +(+v.cagr).toFixed(2), mult: +(+v.multiple).toFixed(2) }; if (v.fcf != null && isFinite(v.fcf)) sc[x].base = +(+v.fcf).toFixed(4); } });
+  const retVals = retainedScenarioValues();   // colonne cochée (2 par défaut : thèse réaliste × 3 multiples)
+  Object.keys(k).forEach(x => { const v = retVals[k[x]]; if (v){ sc[x] = { cagr: +(+v.cagr).toFixed(2), mult: +(+v.multiple).toFixed(2) }; if (v.fcf != null && isFinite(v.fcf)) sc[x].base = +(+v.fcf).toFixed(4); } });
   let dette = null;
   if (valorisationMetric === 'ev'){ try { dette = multiplesValoInputs(latest, nom).detteNetteParAction || 0; } catch(e){ dette = null; } }
   if (activeFcfActuel == null || !Object.keys(sc).length){ if (msg) msg.textContent = '⚠ Rien à envoyer : base ou scénarios manquants.'; return; }

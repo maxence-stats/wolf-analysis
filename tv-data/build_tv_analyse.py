@@ -144,9 +144,9 @@ def build_company(nom, uni, raw, divs):
     dps = snap.get('dps_common_stock_prim_issue_fy')
     window = [years[t]['pFcf'] for t in range(last_fy - 9, last_fy + 1) if t in years and years[t]['pFcf'] and years[t]['pFcf'] > 0]
     med = statistics.median(window) if len(window) >= 5 else None
-    multiple = min(med, MAX_MULTIPLE) if med else None   # plafond 25x demandé par l'utilisateur (Classement/Analyse)
+    multiple = med   # 2026-12-20 : plus de plafond à 25x (demande de l'utilisateur)
     juste = (fcf_ps * multiple) if (fcf_ps and fcf_ps > 0 and multiple) else None
-    cible = juste * 0.8 if juste else None
+    cible = None   # 2026-12-20 : plus de « prix cible −20 % » automatique
     ocf_ttm = None
     if snap.get('free_cash_flow_ttm') is not None and snap.get('neg_capital_expenditures_ttm') is not None:
         ocf_ttm = snap['free_cash_flow_ttm'] + abs(snap['neg_capital_expenditures_ttm'])

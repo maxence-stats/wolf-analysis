@@ -8,7 +8,8 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  const media = f => '/api/atelier/media?f=' + encodeURIComponent(f);
+  const media = f => /^data:/.test(f) ? f : '/api/atelier/media?f=' + encodeURIComponent(f);
+  const PHONE = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const DEV = { USD: '$', EUR: '€', GBP: '£', GBX: '£', CHF: 'CHF' };
   const money = (v, d) => v == null ? '—' : Number(v).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (DEV[(d || 'EUR').toUpperCase()] || d || '€');
   const fdate = iso => { try { const [y, m, j] = String(iso).slice(0, 10).split('-'); return j + '/' + m + '/' + y; } catch(e){ return iso; } };
@@ -19,6 +20,17 @@
   function load(force){
     if (D && !force) return Promise.resolve(D);
     if (loading) return loading;
+    // Téléphone / site en ligne : copie CHIFFRÉE envoyée par le PC (js/publier.js), aperçus en images intégrées, sans le PDF.
+    if (PHONE){
+      loading = (async () => {
+        if (typeof wolfPublicCopy !== 'function' || !window.WOLF_COFFRE) throw new Error('copie des fiches indisponible');
+        const b = await wolfPublicCopy('fiches.enc.json', 'at');
+        if (!b || b.off || !b.ct) throw new Error('les fiches ne sont pas envoyées au téléphone : sur le PC, active « 📱 Perso sur le téléphone » (Mes portefeuilles)');
+        const P = await WOLF_COFFRE.unlock(b);
+        D = { version: 1, revision: 0, items: P.items || {}, trash: [], ro: true }; err = null;
+      })().catch(e => { err = e.message; D = null; }).then(() => { loading = null; return D; });
+      return loading;
+    }
     loading = fetch('/api/store/load?name=fiches', { cache: 'no-store' }).then(r => r.json()).then(j => {
       if (!j.ok) throw new Error(j.error || 'lecture impossible');
       D = j.data || { version: 1, revision: 0, items: {}, trash: [] }; D.items = D.items || {}; D.trash = D.trash || []; err = null;
@@ -119,5 +131,5 @@
     // relu au changement d'entreprise ou toutes les 15 s : une fiche faite pendant que l'appli est ouverte apparaît sans recharger
     if (change || !D || Date.now() - lastLoad > 15000){ lastLoad = Date.now(); load(true).then(draw); }
   }
-  window.FICHES_UI = { render, load, fichesDe };
+  window.FICHES_UI = { render, load, fichesDe, err: () => err };
 })();

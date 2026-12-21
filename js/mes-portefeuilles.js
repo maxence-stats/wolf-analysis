@@ -1539,7 +1539,10 @@ function recapHtml(){
    investi sur la ligne dans ce compte. */
 function sizingPrefs(acc){
   const q = (D.sizing && D.sizing.quick && D.sizing.quick[acc]) || {};
-  return { risk: q.risk != null ? q.risk : '50', cap: q.cap != null ? q.cap : '' };
+  // 2026-12-20 : 100 € par défaut (avant 50 €). Un « 50 » enregistré sans marque v:2 est l'ancien défaut -> 100 ; un 50 saisi
+  // exprès après ce changement porte v:2 et est gardé tel quel.
+  const risk = q.risk == null ? '100' : (q.v !== 2 && String(q.risk) === '50' ? '100' : q.risk);
+  return { risk, cap: q.cap != null ? q.cap : '' };
 }
 function sizingBlockHtml(){
   const f = ui.modal, pr = sizingPrefs(ui.acc);
@@ -1652,7 +1655,7 @@ async function submit(){
   }
   if (op.type === 'BUY' && f.szRisk != null){   // risque accepté et plafond retenus pour ce compte
     D.sizing = D.sizing || {}; D.sizing.quick = D.sizing.quick || {};
-    D.sizing.quick[acc] = { risk: String(f.szRisk || ''), cap: String(f.szCap || '') };
+    D.sizing.quick[acc] = { risk: String(f.szRisk || ''), cap: String(f.szCap || ''), v: 2 };
   }
   const newSym = op.symbol && !D.symbols[op.symbol];
   if (newSym) D.symbols[op.symbol] = Object.assign({ nom: f.symName || op.symbol, ccy: f.ccyQuote || f.ccy || 'EUR' }, f.logoid ? { logoid: f.logoid } : {});
@@ -1801,7 +1804,7 @@ function openSizing(){
   const today = E.isoToday();
   const fx = ccy => { const v = E.at(S['FX_IDC:EUR' + (ccy === 'GBX' ? 'GBP' : ccy)], today); return v || null; };
   const accs = ui.acc === 'wolf' ? ['wolf'] : locked ? ['wolf'] : ['pea', 'cto', 'wolf'];
-  const held = [];
+  const held = [], lines = [];
   accs.forEach(k => {
     const pos = E.replay(D.accounts[k].ops).pos;
     Object.keys(pos).forEach(sym => {
@@ -1809,21 +1812,40 @@ function openSizing(){
       if (ccy === 'GBX'){ ccy = 'GBP'; div = 100; }
       const cur = E.at(S[sym], today), r = ccy === 'EUR' ? 1 : fx(ccy);
       const q = pos[sym].qty, pruEur = q > 0 ? pos[sym].cost / q : null;
-      held.push({ nom: symName(sym) + ' · ' + D.accounts[k].label, ticker: sym, ccy, qty: q, current: cur ? +(cur / div).toFixed(4) : null,
-        pru: pruEur != null && r ? pruEur * r : null });
+      held.push({ nom: symName(sym) + ' · ' + D.accounts[k].label, ticker: sym, ccy, quoteCcy: symCcy(sym).toUpperCase(), div, logoid: (D.symbols[sym] || {}).logoid || '',
+        qty: q, current: cur ? +(cur / div).toFixed(4) : null, pru: pruEur != null && r ? pruEur * r : null });
+      // Synthèse du risque : une ligne par compte, prix de revient en €, cours en unités de cotation (pence pour GBX).
+      if (q > 0) lines.push({ acc: k, accLabel: D.accounts[k].label, sym, nom: symName(sym), logoid: (D.symbols[sym] || {}).logoid || '',
+        quoteCcy: symCcy(sym).toUpperCase(), qty: q, costEur: pos[sym].cost, cur: cur || null, fx: ccy === 'EUR' ? 1 : r });
     });
   });
+  // Stop de chaque action : celui saisi dans la synthèse (D.sizing.stops), sinon le dernier stop prévu sur un achat (op.stop).
+  const stops = {};
+  accs.forEach(k => D.accounts[k].ops.forEach(o => { if (o.type === 'BUY' && o.stop > 0 && o.symbol) stops[o.symbol] = o.stop; }));
+  Object.assign(stops, (D.sizing && D.sizing.stops) || {});
+  // Titres déjà suivis : proposés tout de suite dans la recherche du calculateur (sans attendre TradingView).
+  const known = Object.keys(D.symbols || {}).map(sym => ({ symbol: sym, name: symName(sym), currency: symCcy(sym), logoid: (D.symbols[sym] || {}).logoid || '' }));
   TAILLE_UI.open({
-    fx, held,
+    fx, held, lines, stops, known,
+    saveStops: locked || RO ? null : async (sym, v) => {
+      D.sizing = D.sizing || {}; D.sizing.stops = D.sizing.stops || {};
+      if (v > 0) D.sizing.stops[sym] = v; else D.sizing.stops[sym] = null;   // effacé = null (rien ne disparaît du fichier)
+      await save();
+    },
     store: locked || RO ? null : { get: () => D.sizing && D.sizing.calc, set: async st => { D.sizing = D.sizing || {}; D.sizing.calc = st; await save(); } },
     memoNote: locked ? '🔒 Verrouillé : rien n\'est enregistré (code Perso)' : null,
     onUse: r => {
       const target = acc === 'wolf' || !locked ? acc : 'wolf';
-      const sym = r.ticker && D.symbols[r.ticker] ? r.ticker : null;
+      // Action déjà suivie, ou choisie dans le calculateur (symbole TradingView « BOURSE:SYM ») : la fenêtre d'achat s'ouvre
+      // préremplie (action, devise, quantité, prix, stop), RIEN n'est enregistré tant que l'utilisateur ne valide pas.
+      const known = r.ticker && D.symbols[r.ticker] ? r.ticker : null, picked = !known && r.ticker && r.ticker.includes(':') ? r.ticker : null;
+      const sym = known || picked, d = r.div || 1;
+      const qc = known ? (symCcy(known) === 'GBX' ? 'GBX' : symCcy(known)) : String(r.quoteCcy || r.ccy || 'EUR').toUpperCase();
       ui.acc = target;
-      ui.modal = { type: 'BUY', date: E.isoToday(), ccy: sym ? (symCcy(sym) === 'GBX' ? 'GBX' : symCcy(sym)) : (r.ccy || 'EUR'), mirror: true, sugg: [],
-        symbol: sym, symName: sym ? symName(sym) : null, qty: String(r.qty), px: String(+r.price.toFixed(4)).replace('.', ','),
-        szStop: String(+r.stop.toFixed(4)).replace('.', ','), szType: 'price', q: sym ? '' : (r.nom && r.nom !== 'Nouvelle position' ? r.nom : '') };
+      ui.modal = { type: 'BUY', date: E.isoToday(), ccy: qc, mirror: true, sugg: [],
+        symbol: sym, symName: known ? symName(known) : picked ? r.nom : null, qty: String(r.qty), px: String(+(r.price * d).toFixed(4)).replace('.', ','),
+        szStop: String(+(r.stop * d).toFixed(4)).replace('.', ','), szType: 'price', q: sym ? '' : (r.nom && r.nom !== 'Nouvelle position' && r.nom !== 'Calcul rapide' ? r.nom : '') };
+      if (picked){ ui.modal.logoid = r.logoid || null; ui.modal.ccyQuote = qc; }
       if (ui.modal.ccy !== 'EUR') ui.modal.fx = fxDefault(ui.modal.ccy, ui.modal.date);
       ui.msg = null; render();
     }

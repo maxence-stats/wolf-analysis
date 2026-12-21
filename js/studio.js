@@ -696,11 +696,11 @@ function shell(){
   const el = $(PAGE_ID); if (!el) return;
   el.innerHTML = `<div class="sd-wrap">
     <div class="sd-head"><h2>🎬 Wolf Studio</h2>
-      <div class="sd-tabs" role="tablist"><button type="button" data-sd-tab="thumb" class="${ui.tab === 'thumb' ? 'on' : ''}">🖼 Miniatures</button><button type="button" data-sd-tab="short" class="${ui.tab === 'short' ? 'on' : ''}">📱 Shorts</button><button type="button" data-sd-tab="prog" class="${ui.tab === 'prog' ? 'on' : ''}">🗓 Sommaire hebdo</button><button type="button" data-sd-tab="parc" class="${ui.tab === 'parc' ? 'on' : ''}">🎞 Parcours vidéo</button></div>
+      <div class="sd-tabs" role="tablist"><button type="button" data-sd-tab="thumb" class="${ui.tab === 'thumb' ? 'on' : ''}">🖼 Miniatures</button><button type="button" data-sd-tab="short" class="${ui.tab === 'short' ? 'on' : ''}">📱 Shorts</button><button type="button" data-sd-tab="prog" class="${ui.tab === 'prog' ? 'on' : ''}">🗓 Sommaire hebdo</button><button type="button" data-sd-tab="hebdo" class="${ui.tab === 'hebdo' ? 'on' : ''}">🎥 Analyse hebdo</button><button type="button" data-sd-tab="parc" class="${ui.tab === 'parc' ? 'on' : ''}">🎞 Parcours vidéo</button></div>
       <span id="sdStatus" class="sd-status"></span></div>
     <div id="sdBody"></div></div>`;
   status();
-  ui.tab === 'thumb' ? thumbView() : ui.tab === 'prog' ? PROG.view() : ui.tab === 'parc' ? PARC.view() : SHORT.view();
+  ui.tab === 'thumb' ? thumbView() : ui.tab === 'prog' ? PROG.view() : ui.tab === 'hebdo' ? (window.HEBDO_UI ? HEBDO_UI.view($('sdBody')) : null) : ui.tab === 'parc' ? PARC.view() : SHORT.view();
 }
 
 /* ---------- Miniatures ---------- */
@@ -950,6 +950,13 @@ const SHORT = (() => {
         { k: 'etude', t: "J'ai épluché", d: 'Rapports annuels, free cash flow, « ? »', dur: 2.8, say: () => "J'ai épluché les rapports annuels, j'ai calculé les free cash flow. Alors, vraie opportunité ou non ?" },
         { k: 'fiche', t: 'La fiche', d: 'Les 2 pages qui bougent + flèche vers le lien', dur: 3.6, say: () => "Plutôt que de te donner mon simple avis, je t'ai préparé une fiche analyse complète de 2 pages, avec mon avis tranché. Elle est entièrement gratuite, sur le lien juste en dessous. En bonus, tu rejoins ma newsletter privée et tu reçois mes prochaines analyses." },
         { k: 'com', t: 'Commentaires', d: 'Tu l’as déjà eue en portefeuille ?', dur: 2.6, say: d => `Dis-moi en commentaire si tu as déjà eu ${d.name} en portefeuille.` }] },
+    // Pub du guide PDF « Wolf Univers » (js/univers.js) : carte de chaleur, filières, pages du guide, question en commentaire.
+    univers: { name: '📘 Guide Wolf Univers', desc: 'Ta carte de chaleur, tes filières, le guide PDF gratuit en lien', manual: true,
+      p: { accroche: 'Ma liste du loup', titre: '', badge: 'Mon guide Wolf Univers · PDF', gratuit: 'Gratuit', bonus: '+ ma newsletter', lien: 'Lien juste en dessous', com: '', url: 'https://masterclass.wolfacademy.fr/fiche-analyse' },
+      scenes: [{ k: 'hook', t: 'La carte', d: 'Ta carte de chaleur arrive', dur: 3, say: d => `J'ai rangé ${d.n} entreprises de qualité dans une seule carte.` },
+        { k: 'filieres', t: 'Les filières', d: 'La liste des filières défile', dur: 3.2, say: d => `${d.nf} filières : ${d.names.slice(0, 4).join(', ').toLowerCase()}…` },
+        { k: 'fiche', t: 'Le guide', d: 'Les pages du PDF + flèche vers le lien', dur: 3.6, say: () => "Je t'ai tout mis dans un guide PDF : chaque filière, chaque entreprise, avec son logo. Il est gratuit, sur le lien juste en dessous." },
+        { k: 'com', t: 'Commentaires', d: 'Quelle filière te tente ?', dur: 2.6, say: d => `Et toi, quelle filière te tente le plus ? ${d.top.join(', ')} ? Dis-le-moi en commentaire.` }] },
     valo: { name: '🎯 Valorisation', desc:'Tes 3 scénarios de « Prix par secteur » posés sur le cours', manual: true, p: { nom: '', sticker: '', gyrs: '2', verdictT: '', fin: '' },
       scenes: [{ k: 'intro', t: 'Le cours', d: 'Logo + cours actuel', dur: 2.4, say: d => `${d.nom} cote aujourd'hui ${money(d.cours, d.ccy)}. Quel est son prix juste ?` },
         { k: 'gcours', t: 'Le graphique', d: 'La courbe du cours se dessine', dur: 2.2, say: d => d.S ? `Voilà le cours sur ${d.gy} an${d.gy > 1 ? 's' : ''} : ${d.trend >= 0 ? '+' : '−'}${fr(Math.abs(d.trend), 0)} %.` : '', ok: d => !!(d && d.S) },
@@ -1077,7 +1084,7 @@ const SHORT = (() => {
     async ecran(p){ return { ok: true }; },
     async fiche(p){
       if (!window.FICHES_UI) throw new Error('le module des fiches thèse n’est pas chargé');
-      const FD = await FICHES_UI.load(true); if (!FD) throw new Error('fiches thèse illisibles (serveur à relancer ?)');
+      const FD = await FICHES_UI.load(true); if (!FD) throw new Error(PHONE ? (FICHES_UI.err && FICHES_UI.err() || 'fiches thèse pas encore reçues du PC') : 'fiches thèse illisibles (serveur à relancer ?)');
       const L = ficheList = Object.values(FD.items || {}).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
       if (!L.length) throw new Error('aucune fiche thèse enregistrée : fais-la avec le skill « wolf-fiche-these »');
       const fi = L.find(z => z.id === p.id) || L[0]; if (!p.id) p.id = fi.id;
@@ -1086,8 +1093,17 @@ const SHORT = (() => {
       await history(co.sym); const yrs = p.yrs === 'max' ? 99 : +p.yrs || 2, S = hs(co, yrs); if (S.length < 3) throw new Error('cours indisponibles pour ' + co.sym);
       let im = 0; S.forEach((v, i) => { if (v > S[im]) im = i; }); const max = S[im], last = S[S.length - 1];
       const sn = await snap(co.sym), ccy = (HIST[co.sym] && HIST[co.sym]._ccy) || (sn && sn.currency) || fi.devise || 'EUR';
-      const pages = (fi.pages || []).slice(0, 2).map(f => '/api/atelier/media?f=' + encodeURIComponent(f)); await Promise.all(pages.map(u => img(u)));
+      const pages = (fi.pages || []).slice(0, 2).map(f => /^data:/.test(f) ? f : '/api/atelier/media?f=' + encodeURIComponent(f)); await Promise.all(pages.map(u => img(u)));
       return { fiche: fi, co, name: fi.entreprise, S, im, max, last, drop: (last / max - 1) * 100, yrs: Math.min(yrs, availY(co)), ccy, cap: sn && isNum(sn.market_cap_basic) ? sn.market_cap_basic : null, capCcy: (sn && sn.currency) || ccy, pages };
+    },
+    async univers(){
+      if (!window.UNIVERS_EXPORT) throw new Error('le module Wolf Univers n’est pas chargé');
+      if (!(await UNIVERS_EXPORT.ready())) throw new Error('univers introuvable (data/tv-univers.json)');
+      const P = await UNIVERS_EXPORT.drawLeadPages(0.75), H = UNIVERS_EXPORT.heatData(), hc = await UNIVERS_EXPORT.drawHeat(1080, 1350, true);
+      const u = c => c.toDataURL('image/jpeg', 0.88), pages = [u(P[0]), u(P[2])], list = u(P[1]), heat = u(hc);
+      await Promise.all(pages.concat([list, heat]).map(x => img(x)));
+      const names = H.fams.map(x => x.f.court), n = H.fams.reduce((t, x) => t + x.items.length, 0);
+      return { name: 'Wolf Univers', pages, list, heat, n, nf: names.length, names: [...names].sort((a, b) => a.length - b.length), top: H.fams.slice(0, 3).map(x => x.f.court), lab: H.lab };
     },
     async verite(p){ const co = p.co; if (!co || !co.sym) return { ok: true, co: null };
       await ensureLogo(co); if (co.logoid) await img(tvLogo(co.logoid));
@@ -1405,15 +1421,12 @@ const SHORT = (() => {
     if (f === 'valo'){
       const it = d.item;
       if (d.S && ['gcours', 'pess', 'real', 'opt', 'verdict'].includes(s.k)){ drawValoChart(d, s.k, p, Rg, pp); return; }
-      if (s.k === 'graph' && d.S){   // le cours, puis chaque scénario devient une ligne horizontale, puis la zone d'achat
+      if (s.k === 'graph' && d.S){   // le cours, puis chaque scénario devient une ligne horizontale (plus de zone d'achat −20 %, retirée le 2026-12-20)
         logo2(it, 120, Yf(0.06), 52 * k); T2(up(d.nom), 190, Yf(0.06) + 20 * k, fit2(up(d.nom), 60 * k, 820), C.ink, 'left'); hl2('Sur le graphique', cx, Yf(0.155), 60 * k);
         const S = d.S, n = S.length, order = ['pess', 'real', 'opt'], lab = { pess: 'PESSIMISTE', real: 'REALISTE', opt: 'OPTIMISTE' }, cc = { pess: C.red, real: C.line3, opt: C.green };
-        const buy = isNum(d.sc.real) ? d.sc.real * 0.8 : null, vals = S.concat(order.map(z => d.sc[z]).filter(isNum)).concat(isNum(buy) ? [buy] : []);
+        const vals = S.concat(order.map(z => d.sc[z]).filter(isNum));
         const mn = Math.min(...vals) * 0.94, mx = Math.max(...vals) * 1.05, X0 = 60, W = 700, top = Yf(0.22), bot = Yf(0.9), px = i => X0 + W * i / (n - 1), py = v => bot - (bot - top) * (v - mn) / (mx - mn);
         sx.fillStyle = C.card; R2(30, top - 30, 1020, bot - top + 60, 26); sx.fill();
-        const zoneA = ease(segp(p, 0.8, 0.95));   // zone d'achat : sous 80 % du prix juste réaliste
-        if (isNum(buy) && zoneA > 0){ sx.save(); sx.globalAlpha *= 0.22 * zoneA; sx.fillStyle = C.green; sx.fillRect(X0, py(buy), W, bot - py(buy)); sx.restore();
-          sx.save(); sx.globalAlpha *= zoneA; T2('ZONE D’ACHAT < ' + money(buy, d.ccy), X0 + 16, Math.min(bot - 14, py(buy) + 40 * k), 30 * k, C.green, 'left', BF, 800); sx.restore(); }
         const a = ease(segp(p, 0, 0.3)), m = Math.max(1, Math.floor(a * (n - 1)));
         sx.strokeStyle = C.ink; sx.lineWidth = 6; sx.lineJoin = 'round'; sx.beginPath(); for (let i = 0; i <= m; i++) i ? sx.lineTo(px(i), py(S[i])) : sx.moveTo(px(i), py(S[i])); sx.stroke();
         if (a > 0.98){ sx.fillStyle = C.ink; sx.beginPath(); sx.arc(px(n - 1), py(S[n - 1]), 12, 0, 7); sx.fill(); }
@@ -1548,6 +1561,33 @@ const SHORT = (() => {
           sx.font = `800 ${44 * k}px ${BF}`; const w2 = sx.measureText(lab).width + 130 * k; R2(-w2 / 2, -50 * k, w2, 100 * k, 50 * k); sx.fillStyle = C.card; sx.fill();
           const ix = -w2 / 2 + 60 * k; sx.strokeStyle = C.gold; sx.lineWidth = 6; sx.lineJoin = 'round'; sx.beginPath(); sx.moveTo(ix - 26 * k, -22 * k); sx.lineTo(ix + 26 * k, -22 * k); sx.lineTo(ix + 26 * k, 14 * k); sx.lineTo(ix - 6 * k, 14 * k); sx.lineTo(ix - 22 * k, 28 * k); sx.lineTo(ix - 22 * k, 14 * k); sx.lineTo(ix - 26 * k, 14 * k); sx.closePath(); sx.stroke();
           T2(lab, ix + 50 * k, 15 * k, 44 * k, C.ink, 'left', BF, 800); sx.restore(); }
+        return; }
+    },
+    univers(k0, p, Rg, pp, d){
+      const k = Rg.k, Yf = q => Rg.y + Rg.h * q, cx = 540;
+      const pic = (url, X, Y, W, Hh, r, zoom, fy, fit) => { const im = imgNow(url); if (!im) return; if (fit){ const f = Math.min(W / im.width, Hh / im.height), w2 = im.width * f, h2 = im.height * f; X += (W - w2) / 2; Y += (Hh - h2) / 2; W = w2; Hh = h2; } sx.save(); R2(X, Y, W, Hh, r); sx.clip();
+        const sc = Math.max(W / im.width, Hh / im.height) * (zoom || 1), w = im.width * sc, h = im.height * sc; sx.drawImage(im, X + (W - w) / 2, Y + (Hh - h) * (fy == null ? 0.5 : fy), w, h); sx.restore();
+        sx.lineWidth = 5; sx.strokeStyle = C.gold; R2(X, Y, W, Hh, r); sx.stroke(); };
+      if (k0 === 'hook'){
+        sx.save(); sx.globalAlpha *= ease(segp(p, 0, 0.2)); hl2(pp.accroche || 'Ma liste du loup', cx, Yf(0.06), 58 * k); sx.restore();
+        sx.save(); sx.globalAlpha *= ease(segp(p, 0.05, 0.25)); const h = title(pp.titre || `${d.n} entreprises de qualite`, cx, Yf(0.17), 96 * k, 2); sx.restore();
+        const y0 = Yf(0.17) + Math.max(h, 110 * k) + 10, b = back(segp(p, 0.2, 0.55)); if (b <= 0) return;
+        const W = 960, Hh = Math.min(W * 1.25, Yf(0.98) - y0); sx.save(); sx.translate(cx, y0 + Hh / 2); sx.scale(b, b); sx.translate(-cx, -(y0 + Hh / 2));
+        pic(d.heat, cx - W / 2, y0, W, Hh, 24, 1 + 0.04 * segp(p, 0.5, 1), 0.5, true); sx.restore(); return; }
+      if (k0 === 'filieres'){
+        sx.save(); sx.globalAlpha *= ease(segp(p, 0, 0.2)); const h = title(`Rangees en ${d.nf} filieres`, cx, Yf(0.08), 100 * k, 2); sx.restore();
+        const y0 = Yf(0.08) + Math.max(h, 100 * k) + 10, b = back(segp(p, 0.1, 0.4)); if (b <= 0) return;
+        const W = 900, Hh = Yf(0.98) - y0; sx.save(); sx.translate(cx, y0 + Hh / 2); sx.scale(b, b); sx.translate(-cx, -(y0 + Hh / 2));
+        pic(d.list, cx - W / 2, y0, W, Hh, 24, 1, ease(segp(p, 0.35, 1))); sx.restore(); return; }
+      if (k0 === 'fiche') return DRAW2.fiche('fiche', p, Rg, pp, { pages: d.pages });
+      if (k0 === 'com'){
+        sx.save(); sx.globalAlpha *= ease(segp(p, 0, 0.2)); const h = title(pp.com || 'Quelle filiere te tente le plus ?', cx, Yf(0.12), 100 * k, 3); sx.restore();
+        let y = Yf(0.12) + h + 70 * k;
+        d.top.forEach((t0, i) => { const bb = back(segp(p, 0.2 + i * 0.1, 0.45 + i * 0.1)); if (bb <= 0) return; const lab = up(t0), z = fit2(lab, 62 * k, 820); sx.font = `400 ${z}px ${AF}`;
+          const w = sx.measureText(lab).width + 90 * k; sx.save(); sx.translate(cx, y); sx.scale(bb, bb); R2(-w / 2, -58 * k, w, 96 * k, 22); sx.fillStyle = i ? C.card : C.gold; sx.fill();
+          T2(lab, 0, 14 * k, z, i ? C.ink : '#111'); sx.restore(); y += 130 * k; });
+        const ca = ease(segp(p, 0.6, 0.8)); if (ca > 0){ const pul = 1 + Math.sin(tw * 4) * 0.04, lab = 'Dis-le-moi en commentaire'; sx.save(); sx.globalAlpha *= ca; sx.translate(cx, y + 40 * k); sx.scale(pul, pul);
+          sx.font = `800 ${44 * k}px ${BF}`; const w2 = sx.measureText(lab).width + 70 * k; R2(-w2 / 2, -50 * k, w2, 100 * k, 50 * k); sx.fillStyle = C.green; sx.fill(); T2(lab, 0, 15 * k, 44 * k, '#fff', 'center', BF, 800); sx.restore(); }
         return; }
     },
     annonce(k0, p, Rg, pp, d){
@@ -1818,6 +1858,9 @@ const SHORT = (() => {
       + ovIn('cap', 'Capitalisation affichée', DATA && DATA.cap ? capTxt(DATA.cap, DATA.capCcy) : '') + txtIn('rapports', 'Écran 2 : titre') + txtIn('fcf', 'Écran 2 : encadré jaune') + txtIn('question', 'Écran 2 : la question')
       + txtIn('badge', 'Écran 3 : encadré au-dessus des pages') + txtIn('gratuit', 'Écran 3 : pastille verte') + txtIn('bonus', 'Écran 3 : à côté de la pastille') + txtIn('lien', 'Écran 3 : texte de la flèche')
       + txtIn('com', 'Écran 4 : la question (vide = « Tu as déjà eu <entreprise> en portefeuille ? »)') + txtIn('url', 'Lien de la fiche (texte de publication)');
+    if (f === 'univers') return `<p class="sd-sub">Tout vient de Wolf Univers : la carte de chaleur (période choisie là-bas), la liste des filières et les pages du guide PDF. Conseil : Webcam « Écran partagé (toi en haut) ».</p>`
+      + txtIn('accroche', 'Écran 1 : encadré jaune') + txtIn('titre', 'Écran 1 : titre (vide = « 172 entreprises de qualité »)') + txtIn('badge', 'Écran 3 : encadré au-dessus des pages') + txtIn('gratuit', 'Écran 3 : pastille verte')
+      + txtIn('bonus', 'Écran 3 : à côté de la pastille') + txtIn('lien', 'Écran 3 : texte de la flèche') + txtIn('com', 'Écran 4 : la question (vide = « Quelle filière te tente le plus ? »)') + txtIn('url', 'Lien du guide (texte de publication)');
     if (f === 'valo') return `<label class="sd-f">Entreprise (fiches de « Prix par secteur »)<select data-sd-p="nom">${(valoList || []).map(x => `<option value="${esc(x.nom)}" ${p.nom === x.nom ? 'selected' : ''}>${esc(x.nom)}${isNum(x.sc.real) ? '' : ' (pas de scénario réaliste)'}</option>`).join('') || '<option>Chargement…</option>'}</select></label>
       <p class="sd-sub">Les 3 prix viennent de TA simulation dans « Prix par secteur » (rien n’est estimé ici). Annonce-les un par un avec → : chaque scénario devient une ligne sur le graphique du cours, avec le dégradé rouge → jaune → vert.</p>
       ${txtIn('verdictT', 'Titre du verdict (vide = automatique : « Trop chère ? », « En solde ? », « Au juste prix ? »)')}
@@ -2006,6 +2049,9 @@ const SHORT = (() => {
     if (f === 'fiche'){ const t0 = tag(d.name), u = pp.url || 'https://masterclass.wolfacademy.fr/fiche-analyse', dd = fr(Math.abs(d.drop), 0);
       if (k === 'yt') return `${d.name} : −${dd} % depuis ses plus hauts, le bon moment pour acheter ? #shorts\n\n${d.name} a perdu ${dd} % depuis ses plus hauts (${money(d.max, d.ccy)} → ${money(d.last, d.ccy)}). J'ai épluché les rapports annuels et calculé les free cash flow : vraie opportunité ou non ?\n\n🐺 Discord : https://masterclass.wolfacademy.fr/discord\n📄 Ma fiche analyse complète (2 pages, gratuite, avec mon avis tranché) : ${u}\n🎁 Kit Investisseur du Loup : https://share.google/9nPYZSa3sh1jdv1B5\n\nEn bonus, tu rejoins ma newsletter privée et tu reçois mes prochaines analyses de stock picking.\n💬 Dis-moi en commentaire si tu as déjà eu ${d.name} en portefeuille.\n\n${WARN}\n\n${BASE_TAGS} ${t0} #analyse #stockpicking`.trim();
       return `📉 ${d.name} : −${dd} % depuis ses plus hauts. Opportunité ou piège ?\n\nJ'ai épluché les rapports annuels et calculé les free cash flow. Ma fiche analyse complète (2 pages) est gratuite ici 👉 ${u}\n\nTu as déjà eu ${d.name} en portefeuille ? Dis-le en commentaire 👇\n\n⚠️ Pas un conseil en investissement.\n#bourse #investissement ${t0}`.trim(); }
+    if (f === 'univers'){ const FICHES = 'https://masterclass.wolfacademy.fr/fiche-analyse', u = pp.url || FICHES;
+      if (k === 'yt') return `${d.n} entreprises de qualité, rangées en ${d.nf} filières (guide gratuit) #shorts\n\nMa liste du loup : ${d.n} entreprises que je suis, filière par filière, avec leur logo, dans un guide PDF gratuit.\n\n📘 Le guide${u === FICHES ? ' (avec mes fiches d’analyse, via ma newsletter)' : ''} : ${u}\n🐺 Discord : https://masterclass.wolfacademy.fr/discord\n${u === FICHES ? '' : '📄 Mes fiches d’analyse : ' + FICHES + '\n'}\n${d.names.map(n => '• ' + n).join('\n')}\n\n${WARN}\n\n${BASE_TAGS} #wolfunivers #actions #guide`.trim();
+      return `🐺 Ma liste du loup : ${d.n} entreprises de qualité, rangées en ${d.nf} filières.\n\nLe guide PDF est gratuit ici${u === FICHES ? ' (avec mes fiches d’analyse)' : ''} 👉 ${u}\n\nQuelle filière te tente le plus ? Dis-le en commentaire 👇\n\n⚠️ Pas un conseil en investissement.\n#bourse #investissement #wolfunivers`; }
     if (f === 'valo'){ const t0 = tag(d.nom), q = pot(d, 'real'); return pack(`${d.nom} : mon prix juste${isNum(q) ? ' (' + sgn(q) + ')' : ''}`, `Cours actuel : ${money(d.cours, d.ccy)}\n\n🔴 Pessimiste : ${money(d.sc.pess, d.ccy)}\n🔵 Réaliste : ${money(d.sc.real, d.ccy)}\n🟢 Optimiste : ${money(d.sc.opt, d.ccy)}\n\nMon prix juste : ${money(d.sc.real, d.ccy)}.`,
       `🎯 ${d.nom} cote ${money(d.cours, d.ccy)}. Mon prix juste : ${money(d.sc.real, d.ccy)}${isNum(q) ? ' (' + sgn(q) + ')' : ''}.\n\nPessimiste ${money(d.sc.pess, d.ccy)} · Réaliste ${money(d.sc.real, d.ccy)} · Optimiste ${money(d.sc.opt, d.ccy)}`, t0 + ' #valorisation #prixjuste'); }
     if (f === 'trans'){ const t0 = tag(d.name), sell = d.type === 'SELL';
@@ -2189,6 +2235,8 @@ const PROG = (() => {
     box.innerHTML = (sugg[col] || []).map((r, i) => `<button type="button" data-pg-sug="${col}|${i}">${r.logoid ? `<img src="${esc(tvLogo(r.logoid))}" alt="">` : '<i></i>'}<b>${esc(r.name)}</b><span>${esc(r.symbol)}</span></button>`).join('') || '<p class="sd-sub">Aucun résultat (serveur local ?).</p>'; }
   return {
     view, render, preload, list: () => list(), get: id => all()[id] || null, TAGS,
+    // onglet Analyse hebdo (js/analyse-hebdo.js) : ajouter une entreprise au programme choisi
+    addTo(id, col, it){ const q = all()[id]; if (!q || !it || !it.sym) return 'introuvable'; q[col] = q[col] || []; if (q[col].some(z => z.sym === it.sym)) return 'déjà là'; if (q[col].length >= MAXN) return 'plein'; q[col].push(Object.assign({ tag: '' }, it)); touch(q); return 'ok'; },
     click(b){ const ds = b.dataset; if (!Object.keys(ds).some(k => k.startsWith('pg'))) return false; const p = cur();
       if (ds.pgTheme){ p.theme = ds.pgTheme; touch(p); view(); return true; }
       if (ds.pgRm){ const [c, i] = ds.pgRm.split('|'); p[c].splice(+i, 1); touch(p); view(); return true; }
@@ -2317,7 +2365,7 @@ document.addEventListener('keyup', e => { if (e.code === 'Space' && shortKeyOk(e
 /* ---------- ouverture de la page ---------- */
 let loaded = false;
 async function onShow(){
-  if (!loaded){ loaded = true; await load(); }
+  if (!loaded || (!serverOk && !PHONE)){ loaded = true; await load(); }   // serveur encore occupé au premier essai : on retente à la prochaine ouverture
   else if (PHONE && Date.now() - phoneLoadedAt > 20000) await phoneRefresh();
   shell();
 }
@@ -2344,7 +2392,7 @@ async function openShort(fmt, pp){
   if (!loaded){ loaded = true; await load(); }
   SHORT.openFormat(fmt, pp);
 }
-window.STUDIO_UI = { onShow, openShort, stickers: () => SHORT.stickers(),
+window.STUDIO_UI = { onShow, openShort, prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
   // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
   miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
 })();

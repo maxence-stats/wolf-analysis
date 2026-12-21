@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261219e">
+<link rel="stylesheet" href="css/style.css?v=20261221g">
 </head>
 <body>
 <div class="wrap">
@@ -74,19 +74,18 @@
     <div class="page-nav">
       <button class="page-nav-btn active" data-page="pageAnalyse">Analyse</button>
       <button class="page-nav-btn" data-page="pageMesPortefeuilles" data-group="portfolio">💼 Portefeuille</button>
-      <button class="page-nav-btn" data-page="pageSecteur" data-group="screener">🔍 Screener</button>
+      <button class="page-nav-btn" data-page="pageUnivers" data-group="screener">🔍 Screener</button>
       <button class="page-nav-btn" data-page="pageAtelier">🗂 Atelier d'analyses</button>
       <button class="page-nav-btn" data-page="pagePrix">🎯 Prix par secteur</button>
       <button class="page-nav-btn" data-page="pagePublications">📣 Publications</button>
       <button class="page-nav-btn" data-page="pageStudio">🎬 Studio</button>
       <button class="page-nav-btn" data-page="pageLive">🎙 Le Live</button>
-      <button class="page-nav-btn" data-page="pageCerveau">Cerveau numérique</button>
-      <button class="page-nav-btn" data-page="pageAlertes">Alertes</button>
-      <button class="page-nav-btn" data-page="pageIdees">Idées</button>
       <button class="page-nav-btn" data-page="pageRevue">Revue de la semaine</button>
       <button class="page-nav-btn" data-page="pageMacroCredit" data-group="macro">Macroéconomie</button>
       <button class="page-nav-btn" data-page="pageWolfLabo">🧪 Wolf Labo</button>
       <button class="page-nav-btn" data-page="pagePdfEditor">🖊️ Éditeur PDF</button>
+      <!-- 2026-12-21 : Cerveau numérique, Alertes et Idées rangés dans « ⋯ Autres » (demande de l'utilisateur : nav plus simple) -->
+      <button class="page-nav-btn" data-page="pageCerveau" data-group="autres">⋯ Autres</button>
     </div>
 
     <div class="page-subnav" id="portfolioSubnav" style="display:none;">
@@ -99,10 +98,9 @@
     </div>
 
     <div class="page-subnav" id="screenerSubnav" style="display:none;">
-      <button class="page-subnav-btn active" data-page="pageSecteur">Secteur</button>
+      <!-- 2026-12-21 : Secteur, Watchlist et Listes TradingView retirés de la navigation (remplacés par Mon univers) ; code gardé -->
+      <button class="page-subnav-btn active" data-page="pageUnivers">🌐 Wolf Univers</button>
       <button class="page-subnav-btn" data-page="pageClassement">Classement</button>
-      <button class="page-subnav-btn" data-page="pageWatchlist">Watchlist</button>
-      <button class="page-subnav-btn" data-page="pageTvListes">📋 Listes TradingView</button>
       <button class="page-subnav-btn" data-page="pageComparaison">Comparaison</button>
       <button class="page-subnav-btn" data-page="pageTierList">Tier List</button>
       <button class="page-subnav-btn" data-page="pageFiltres">Filtres</button>
@@ -114,6 +112,12 @@
       <button class="page-subnav-btn" data-page="pageDocuments">Documents financiers</button>
       <button class="page-subnav-btn" data-page="pageTableauBord" id="tdbSubnavBtn" style="display:none" title="Tableau de bord sur mesure de cette entreprise">📟 Tableau de bord</button>
       <button class="page-subnav-btn" data-page="pageRevenus" style="display:none" title="TradingView ne publie pas la répartition des revenus par zone ou par activité">Revenus</button>
+    </div>
+
+    <div class="page-subnav" id="autresSubnav" style="display:none;">
+      <button class="page-subnav-btn active" data-page="pageCerveau">Cerveau numérique</button>
+      <button class="page-subnav-btn" data-page="pageAlertes">Alertes</button>
+      <button class="page-subnav-btn" data-page="pageIdees">Idées</button>
     </div>
 
     <div class="page-subnav" id="macroSubnav" style="display:none;">
@@ -164,8 +168,7 @@
     <div class="section-label">Ratios clés</div>
     <div class="ratio-grid">
       <div class="ratio-card"><div class="k">Prix juste</div><div class="v" id="rPrixJuste">—</div><div class="sub">valorisation intrinsèque</div></div>
-      <div class="ratio-card"><div class="k">Prix cible</div><div class="v" id="rPrixCible">—</div><div class="sub">seuil d'achat, marge de sécurité</div></div>
-      <div class="ratio-card"><div class="k">Écart de valeur</div><div class="v" id="rEcart">—</div><div class="sub">entre prix juste et prix cible</div></div>
+      <div class="ratio-card"><div class="k">Écart de valeur</div><div class="v" id="rEcart">—</div><div class="sub">cours vs prix juste</div></div>
       <div class="ratio-card"><div class="k">Rendement du dividende</div><div class="v" id="rRendDiv">—</div><div class="sub" id="rRendDivSub">sur prix actuel</div></div>
       <div class="ratio-card"><div class="k">Rendement total estimé, 5 ans</div><div class="v" id="rRend5">—</div><div class="sub">retour à la juste valeur + dividende</div></div>
       <div class="ratio-card"><div class="k">FCF PEG</div><div class="v" id="rFcfpeg">—</div><div class="sub">prix / FCF rapporté à la croissance</div></div>
@@ -237,7 +240,7 @@
           <button data-indicator="price" class="active">Prix</button>
           <button data-indicator="sma200">SMA 200</button>
           <button data-indicator="sma30">SMA 30</button>
-          <button data-indicator="prixJusteCible">Prix juste / cible</button>
+          <button data-indicator="prixJusteCible">Prix juste</button>
         </div>
         <!-- Chandeliers FMP : menus déroulants façon Wolf Labo (1 bouton par réglage
              plutôt qu'une rangée) — demande explicite pour désencombrer le haut du
@@ -280,7 +283,7 @@
               <button data-indicator="sma80">SMA 80</button>
               <button data-indicator="sma100">SMA 100</button>
               <button data-indicator="sma200" class="active">SMA 200</button>
-              <button data-indicator="prixJusteCible">Prix juste / cible</button>
+              <button data-indicator="prixJusteCible">Prix juste</button>
             </div>
           </div>
           <!-- Superposition d'indicateurs macro (taux, liquidité Fed...) directement sur ce
@@ -390,6 +393,7 @@
         <div class="mediane-badges-row" id="cagrBadgesFcf"></div>
         <div class="mediane-badges-row" id="medianeBadgesFcfAction"></div>
         <div class="chart-holder"><canvas id="chartFCF"></canvas><button class="chart-card-cart-btn" onclick="addChartInstanceToCart(chartInstances['fcf'], 'Free Cash Flow par action', this)" title="Ajouter au panier d'export" aria-label="Ajouter au panier d'export">🧺</button></div>
+        <div id="fcfBilan" class="sh-bilan"></div>
       </div>
 
       <div class="chart-card">
@@ -431,13 +435,14 @@
 
       <div class="chart-card">
         <div class="chart-card-head">
-          <div><h3>Actions en circulation</h3><p>Dilution ou rachats d'actions au fil du temps</p></div>
+          <div><h3>Actions en circulation</h3><p>Courbe = nombre d'actions · barres = variation de chaque année (vert = rachats, rouge = émissions)</p></div>
           <div class="chart-card-actions">
             <span class="chart-badge" id="badgeActions">CAGR 20a —</span>
             <button class="zoom-btn" onclick="openZoom('actions',&quot;Actions en circulation&quot;)" aria-label="Agrandir">⤢</button>
           </div>
         </div>
         <div class="chart-holder"><canvas id="chartActions"></canvas><button class="chart-card-cart-btn" onclick="addChartInstanceToCart(chartInstances['actions'], 'Actions en circulation', this)" title="Ajouter au panier d'export" aria-label="Ajouter au panier d'export">🧺</button></div>
+        <div id="sharesBilan" class="sh-bilan"></div>
       </div>
 
       <div class="chart-card">
@@ -504,21 +509,13 @@
         <div class="ratio-card"><div class="k" id="voCagrLabel">CAGR (historique)</div><div class="v" id="voCagrHist">—</div><div class="sub">croissance sur 10 ans</div></div>
         <div class="ratio-card"><div class="k" id="voMedianeLabel">Médiane (historique)</div><div class="v" id="voMedianeHist">—</div><div class="sub">multiple médian sur 10 ans</div></div>
         <div class="ratio-card"><div class="k" id="voMediane20Label">Médiane (20 ans)</div><div class="v" id="voMediane20">—</div><div class="sub">multiple médian sur 20 ans</div></div>
+        <div class="ratio-card"><div class="k" id="voMultNowLabel">P/FCF actuel</div><div class="v" id="voMultNow">—</div><div class="sub">cours ÷ base</div></div>
+        <div class="ratio-card vb-in"><div class="k">Rendement visé</div><div class="v"><input type="number" class="scenario-number vv-tgt-r" step="0.5" id="voTgtR"> %/an</div><div class="sub">pour le prix d'achat max</div></div>
+        <div class="ratio-card vb-in"><div class="k">Marge de sécurité</div><div class="v"><input type="number" class="scenario-number vv-tgt-m" step="1" min="0" max="90" id="voTgtM"> %</div><div class="sub">sur le prix d'achat max</div></div>
       </div>
 
 
-      <!-- Historique FCF/OCF/EPS + médianes de multiple + CAGR sur 4 horizons, propre à
-           la métrique actuellement sélectionnée (Valoriser avec le FCF/OCF/PER) —
-           demande explicite : "je voudrais pouvoir voir directement... l'historique des
-           FCF sur cinq, dix, vingt et trente ans, les moyennes de Price to Free
-           Cashflow... le CAGR du Free Cashflow... exactement pareil qu'avec l'OCF... et
-           pareil pour le PER". Toujours FMP ("avec les données de FMP toujours") — pas
-           de repli Sheet, bandeau explicite si l'entreprise n'a pas encore été exportée. -->
-      <div class="section-label" style="margin-top:14px;" id="voMetricHistoryLabel">Historique FCF (TradingView)</div>
-      <div id="voMetricHistoryContent"></div>
-      <div id="voFcfNorm"></div>
-      <div id="voCyclic"></div>
-
+      <div id="valoCols"></div>
       <div class="scenario-grid" id="scenarioGrid"></div>
 
       <!-- « Où peut aller le cours dans 5 ans » : cours TradingView puis éventail des 3 scénarios (js/app.js, renderValoFan) -->
@@ -533,6 +530,20 @@
         <button type="button" class="vv-btn" id="vvShortBtn">🎬 Faire le short Valorisation</button>
         <span class="vv-sub" id="vvActionMsg"></span>
       </div>
+
+
+      <!-- Historique FCF/OCF/EPS + médianes de multiple + CAGR sur 4 horizons, propre à
+           la métrique actuellement sélectionnée (Valoriser avec le FCF/OCF/PER) —
+           demande explicite : "je voudrais pouvoir voir directement... l'historique des
+           FCF sur cinq, dix, vingt et trente ans, les moyennes de Price to Free
+           Cashflow... le CAGR du Free Cashflow... exactement pareil qu'avec l'OCF... et
+           pareil pour le PER". Toujours FMP ("avec les données de FMP toujours") — pas
+           de repli Sheet, bandeau explicite si l'entreprise n'a pas encore été exportée. -->
+      <div class="section-label" style="margin-top:14px;" id="voMetricHistoryLabel">Historique FCF (TradingView)</div>
+      <div id="voMetricHistoryContent"></div>
+      <div id="voShares"></div>
+      <div id="voFcfNorm"></div>
+      <div id="voCyclic"></div>
 
       <!-- Calculatrice de valorisation (2026-11-08) : EV/EBITDA « à la main » + calcul libre. Préremplie avec
            l'entreprise affichée (TradingView en direct), tout est modifiable ; rien n'est enregistré. -->
@@ -929,7 +940,7 @@
           <button type="button" data-topn="200">Top 200</button>
           <button type="button" data-topn="all">Tout</button>
         </div>
-        <button type="button" class="labo-toggle-btn active" id="classementCapMultipleBtn" title="Plafonne le multiple P/FCF utilisé pour le Prix Juste à 25x quand la médiane historique le dépasse — jamais appliqué à un objectif que tu as toi-même enregistré en Valorisation">🧢 Plafonner à 25x</button>
+        <button type="button" class="labo-toggle-btn" id="classementCapMultipleBtn" title="Plafonne le multiple P/FCF utilisé pour le Prix Juste à 25x quand la médiane historique le dépasse — jamais appliqué à un objectif que tu as toi-même enregistré en Valorisation">🧢 Plafonner à 25x</button>
         <div class="range-buttons" id="classementPeaButtons" title="Pays de l'entreprise selon TradingView, pas la place de cotation du ticker — approximation UE/EEE pour l'éligibilité PEA, à vérifier au cas par cas avant un ordre réel">
           <button type="button" data-pea="all" class="active">Tous les pays</button>
           <button type="button" data-pea="pea">🇪🇺 Éligible PEA</button>
@@ -988,6 +999,8 @@
 
     <!-- Listes TradingView de l'utilisateur (js/tv-listes.js, 2026-11-13) -->
     <div id="pageTvListes" class="page"></div>
+    <!-- Wolf Univers : filières × 4 cases (js/univers.js, 2026-12-21) -->
+    <div id="pageUnivers" class="page"></div>
 
     <div id="pageComparaison" class="page">
       <div class="section-label" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
@@ -1742,7 +1755,7 @@
       <button data-indicator="price">Prix</button>
       <button data-indicator="sma200">SMA 200</button>
       <button data-indicator="sma30">SMA 30</button>
-      <button data-indicator="prixJusteCible">Prix juste / cible</button>
+      <button data-indicator="prixJusteCible">Prix juste</button>
     </div>
     <div class="range-buttons" id="zoomStockScaleModeRow" style="display:none;">
       <button data-scale-mode="normal">Échelle normale</button>
@@ -1899,29 +1912,31 @@
   </div>
 </div>
 
-<script src="js/stockage-fichier.js?v=20261205a"></script>
-<script src="js/app.js?v=20261220p"></script>
+<script src="js/stockage-fichier.js?v=20261221b"></script>
+<script src="js/app.js?v=20261221c"></script>
 <script src="js/coffre.js?v=20261219c"></script>
 <script src="js/telephone.js?v=20261219a"></script>
 <script src="js/portefeuille-ia.js?v=20261113a"></script>
-<script src="js/taille-position.js?v=20261115a"></script>
-<script src="js/mes-portefeuilles.js?v=20261219c"></script>
+<script src="js/taille-position.js?v=20261220d"></script>
+<script src="js/mes-portefeuilles.js?v=20261220c"></script>
 <script src="js/valo-multiples.js?v=20261122a"></script>
 <script src="js/liste-prix.js?v=20261202a"></script>
 <script src="js/solidite.js?v=20261123c"></script>
 <script src="js/analyse-v3.js?v=20261113d"></script>
 <script src="js/tv-listes.js?v=20261113a"></script>
+<script src="js/univers.js?v=20261221j"></script>
 <script src="js/macro-tv.js?v=20261113c"></script>
 <script src="js/atelier-paquet.js?v=20261114c"></script>
-<script src="js/atelier.js?v=20261115a"></script>
-<script src="js/publier.js?v=20261220b"></script>
+<script src="js/atelier.js?v=20261220m"></script>
+<script src="js/publier.js?v=20261221b"></script>
 <script src="js/sauvegardes.js?v=20261122a"></script>
-<script src="js/fiches-these.js?v=20261115b"></script>
+<script src="js/fiches-these.js?v=20261221a"></script>
 <script src="js/tableau-de-bord.js?v=20261216c"></script>
-<script src="js/publications.js?v=20261111j"></script>
+<script src="js/publications.js?v=20261220a"></script>
 <script src="js/enregistreur-mp4.js?v=20261220a"></script>
-<script src="js/studio.js?v=20261220d"></script>
-<script src="js/live.js?v=20261205i"></script>
+<script src="js/studio.js?v=20261221e"></script>
+<script src="js/analyse-hebdo.js?v=20261221c"></script>
+<script src="js/live.js?v=20261220a"></script>
 <script src="js/stylo.js?v=20261110a"></script>
 </body>
 </html>

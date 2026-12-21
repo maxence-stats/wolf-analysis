@@ -88,7 +88,8 @@ async function autoPublish(){
     const perso = key && window.MP_UI && MP_UI.persoSnapshotQuiet ? await MP_UI.persoSnapshotQuiet() : null;
     if (key && !perso) throw new Error('copie perso illisible');
     const studio = await studioCopy();
-    const txt = JSON.stringify([wolf.D, prix && prix.items, perso && perso.D, key && key.salt, studio]);
+    const fiches = key ? await fichesCopy() : null;
+    const txt = JSON.stringify([wolf.D, prix && prix.items, perso && perso.D, key && key.salt, studio, fiches && fiches.sig]);
     let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 ^ txt.charCodeAt(i)) >>> 0;
     const sig = h + '-' + txt.length;
     let last = {}; try { last = JSON.parse(localStorage.getItem(AUTO_KEY)) || {}; } catch(e){}
@@ -99,6 +100,8 @@ async function autoPublish(){
       // perso : la copie chiffrée, ou une copie vide « arrêtée » qui remplace l'ancienne si l'envoi a été désactivé
       await send('/api/publish/file?auto=1&name=perso.enc.json', perso ? await WOLF_COFFRE.seal(perso, key) : { v: 1, off: true, at: new Date().toISOString() });
       if (studio) await send('/api/publish/file?auto=1&name=studio.json', studio);
+      // fiches thèse (short « Fiche thèse » sur le téléphone) : CHIFFRÉES avec la même clé que le perso, jamais en clair
+      await send('/api/publish/file?auto=1&name=fiches.enc.json', fiches ? await WOLF_COFFRE.seal({ items: fiches.items }, key) : { v: 1, off: true, at: new Date().toISOString() });
       await autoStickers(send);
       if (studio) await autoMinis(studio.items);
       await send('/api/publish/auto', {});
@@ -121,6 +124,29 @@ async function autoPublish(){
    Miniatures enregistrées et programmes du Sommaire hebdo (studio.json : rien de personnel) et loups des shorts partent aussi. */
 const PRICES_KEY = 'wolfAutoPrices', PRICES_MAX = 20 * 3600 * 1000;
 const SYM_RE = /^[A-Za-z0-9_.!&-]{1,24}:[A-Za-z0-9_.!&-]{1,24}$/;
+/* Fiches thèse pour le téléphone : les infos de chaque fiche + ses 2 aperçus réduits (JPEG 720 px, intégrés), sans le PDF.
+   Les aperçus montrent le verdict : la copie part CHIFFRÉE (même clé que le perso), seulement si « 📱 Perso sur le téléphone » est actif. */
+const ficheImgCache = {};
+async function fichePage(f){
+  if (ficheImgCache[f]) return ficheImgCache[f];
+  const im = new Image(); im.src = '/api/atelier/media?f=' + encodeURIComponent(f);
+  await im.decode();
+  const w = Math.min(720, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth), c = document.createElement('canvas');
+  c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+  return (ficheImgCache[f] = c.toDataURL('image/jpeg', 0.78));
+}
+async function fichesCopy(){
+  try { const j = await (await fetch('/api/store/load?name=fiches', { cache: 'no-store' })).json();
+    if (!j.ok || !j.data) return null;
+    const items = {}, sig = [];
+    for (const [id, it] of Object.entries(j.data.items || {})){
+      const o = Object.assign({}, it); delete o.pdf; o.pages = [];
+      for (const f of (it.pages || []).slice(0, 2)){ try { o.pages.push(await fichePage(f)); } catch(e){} }
+      items[id] = o; sig.push(id + ':' + (it.pages || []).join(',') + ':' + (it.date || ''));
+    }
+    return { items, sig: sig.sort().join('|') };
+  } catch(e){ return null; }
+}
 async function studioCopy(){
   try { const j = await (await fetch('/api/store/load?name=studio', { cache: 'no-store' })).json();
     if (!j.ok || !j.data) return null;

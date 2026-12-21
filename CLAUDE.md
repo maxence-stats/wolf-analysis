@@ -775,6 +775,16 @@ Les anciennes pages Sheet (Wolf Portfolio, Perso) sont conservées telles quelle
   ligne détenue », « ↗ Saisir cet achat »), positions rangées dans `D.sizing.calc` du MÊME fichier (positions supprimées gardées
   dans `D.sizing.calc.trash`). Verrouillé (code Perso absent) : seules les lignes Wolf proposées, rien d'enregistré. `save()` est
   désormais en file d'attente (`saveChain`) pour que deux enregistrements ne partent jamais de la même révision.
+  **Mode simple par défaut (2026-12-20)** : 3 champs (prix d'entrée, stop = dernier plus bas, budget de risque en €, 100 € par
+  défaut = 3 entrées × 100 € = 300 € = 1 % de 30 000 €), nombre d'actions et montant en gros ; « Réglages avancés » replié
+  (plafond 6 000 €, glissement 0,5 %, gap 10 %, marge de change 0 — le moteur l'applique aussi aux titres en € —, frais 0,1 %,
+  taille du portefeuille, devise / taux) ; « Mode complet → » = l'ancien calculateur (`settings.view`). Formules inchangées.
+  **Choix de l'action** (mode simple) : recherche `/api/tv/search?all=1`, puis cours, devise (GBX -> GBP ÷ 100), logo et change
+  EUR<CCY> lus en direct sur le scanner public TradingView depuis le navigateur ; « ↗ Saisir cet achat » ouvre la fenêtre d'achat
+  PRÉREMPLIE (action même non suivie, devise, quantité, prix, stop), rien n'est enregistré avant validation. **« 🛡 Mon risque en ce
+  moment »** : lignes détenues (PEA, CTO, Wolf ; Wolf seul si verrouillé) au cours en direct (relu chaque minute), stop par action
+  saisi dans le tableau = `D.sizing.stops[sym]` (unités de cotation, effacé = null), sinon dernier `op.stop` d'un achat ; risque =
+  valeur au cours − valeur au stop, total PEA + CTO (le Wolf, copie à 70 %, n'y est pas ajouté), lignes sans stop signalées.
   Un portefeuille TRADING (swing) a été envisagé puis ABANDONNÉ par l'utilisateur le 2026-11-15 : ne pas le recréer sans demande.
 - **Performance expliquée (2026-12-16, après « 17 %, c'est bizarre »)** : le calcul était juste (pertes comprises) mais mal lu.
   « Performance » = TWR (1 € placé au départ, comme un indice) : PEA + CTO 2026 = +17,5 % car le PEA (≈ 8 k€) a fait +18 % au 1er
@@ -1478,6 +1488,48 @@ champs déjà présents dans `companies` (aucune nouvelle colonne `COL` nécessa
   explicitement après discussion des options avec l'utilisateur, voir aussi la contrainte
   "pas de backend" du projet).
 
+### Rachats d'actions et deux colonnes de scénarios (fait, 2026-12-20)
+- **Rachats / dilution** : graphique « Actions en circulation » de l'onglet Analyse = courbe du nombre d'actions + barres de la
+  variation de chaque année en % (vert = rachats, rouge = émissions, axe de droite) ; bilan 5 / 10 / 15 / 20 ans sous le graphique
+  (`#sharesBilan`, `sharesChangeStats` / `sharesBilanHtml`). Même bilan dans Valorisation (`#voShares`, `renderValoShares`) avec la
+  phrase « à FCF total égal, les rachats font monter le FCF par action d'environ X %/an » (5 ans). Données : `actions` TradingView.
+- **FCF par action, évolution (2026-12-20)** : étiquettes vertes / rouges au-dessus de chaque barre = variation vs l'année
+  précédente (plugin Chart.js `yoyLabels`, actif via `options.plugins.yoyLabels.enabled`, base négative = valeur absolue) ; bilan
+  `#fcfBilan` (`fcfChangeStats` / `fcfBilanHtml`) : croissance moyenne par an (taux composé) et total sur 5 / 10 / 15 / 20 ans, années
+  en hausse, « n.c. » si FCF négatif à un bout. La DERNIÈRE ligne de l'historique (année en cours) = 12 derniers mois, pas un
+  exercice clos : le bilan s'arrête au dernier exercice clos (mêmes chiffres que les pastilles CAGR), les 12 mois sont montrés à part.
+  Actions en circulation : la moyenne par an passe en grand dans chaque tuile, avec le nombre d'années de rachat / d'émission.
+- **PLUS AUCUN « prix cible −20 % » NI PLAFOND 25x (2026-12-20, demande de l'utilisateur)** : il met ses marges lui-même
+  (croissance / multiple prudents, champ « Marge de sécurité » 0 % par défaut appliqué au seul prix d'achat max). Retirés : calcul
+  `computeScenario` (plus de `prixCible`), cartes, comparaison, exports PDF, carte « Prix cible » d'Analyse (« Écart de valeur » = cours
+  vs prix juste), ligne du graphique du cours, jauge (prix juste + cours), zone d'achat < 80 % du short Valorisation, post Valorisation,
+  décotes −10/−15/−20 % du Live (MSTR). Prix juste de la fiche = FCF/action × médiane P/FCF 10 ans SANS plafond (`loadTvAnalyse` recalcule
+  les fichiers préparés avant ; `build_tv_analyse.py` corrigé) ; bouton « 🧢 Plafonner à 25x » du Classement désactivé par défaut.
+  Ne réintroduire aucune décote automatique sur un prix.
+- **Deux colonnes de scénarios** (`#valoCols`, au-dessus des cartes) : 1 · « Mes 3 croissances » (les 3 cartes) ; 2 · « Ma thèse
+  réaliste × 3 multiples » (croissance, base, rachats du réaliste ; multiples bas / central / haut modifiables, ↺ = réaliste ∓ 3x,
+  2x en EV/EBITDA, 20 % en P/B). Case à cocher par colonne, la 2 cochée d'office ; la colonne retenue (`valoRetainedCol` : la 2 dès
+  qu'elle est cochée ou si aucune ne l'est) sert au graphique « Où peut aller le cours », à « Envoyer dans Prix par secteur »
+  (`retainedScenarioValues`) et à l'objectif enregistré. Gardé dans objectifs.json : `courant[nom][méthode].trio` et `objectif.trio`.
+- **Écran COMPACT (2026-12-20, maquette validée)** : en haut, ligne de réglages `.valo-summary` (prix, FCF actuel modifiable,
+  CAGR, médianes, `#voMultNow` = multiple actuel, `#voTgtR` rendement visé, `#voTgtM` marge), puis `#valoCols` = les 2 tableaux
+  MODIFIABLES (croissances `data-vc-cagr`, multiple commun `data-vc-shared`, bas / haut `data-vc-mult`) avec prix 5 ans, rendement
+  hors dividendes, achat max (÷ (1+r)^5 × (1 − marge)). UN SEUL multiple pour les 3 croissances (`enforceSharedMultiple`, réaliste
+  gardé pour un ancien objectif) = multiple central de la colonne 2 (`valoTrio.central` forcé) ; bas / haut = central ∓5x par
+  défaut (EV/EBITDA : plus basse / plus haute des moyennes historiques, sinon ∓2x ; P/B ∓20 %), ils suivent quand le central bouge.
+  Les tableaux écrivent dans les champs (cachés) des cartes et déclenchent leur `input` : chemin de calcul inchangé (vérifié
+  Hermès au centime). Cartes = sections repliées « Détails et réglages » (`vs-collapsed`) : FCF propre, rachats, dette EV, prix
+  si le multiple s'appliquait aujourd'hui, petit graphique. Blocs historiques déplacés sous le graphique et les boutons.
+- **Devise** : prix des actions dans leur devise de cotation partout dans Analyse / Valorisation (`pxSym`, `fmtPx`), jamais « € » en dur.
+- **Règles de la méthode FCF (2026-12-20, demandées par l'utilisateur après revue par un autre assistant)** : formule inchangée
+  P5 = FCF/action × (1+g)^5 × multiple, rendement = (P5 ÷ cours)^(1/5) − 1, hors dividendes (mention affichée). Défauts d'une entreprise
+  JAMAIS réglée (`fcfDefaultScenario`, aussi pour Comparaison et le résumé Analyse) : même multiple pour les 3 = médiane P/FCF 10 ans ;
+  croissance réaliste = CAGR FCF/action 10 ans × 2/3 bornée 0-15 %, optimiste +3 pts, pessimiste −4 pts (plancher 0 %). « Prix juste »
+  devient « Prix si le multiple s'appliquait aujourd'hui » quand le multiple s'écarte de plus de 0,5x du multiple actuel (cours ÷ FCF,
+  affiché dessous). Avertissement de double comptage sous « Rachat d'actions suppl. ». Une seule marge visible : marge réglable > 0
+  -> « Avec ma marge », sinon « Prix cible (−20 %) » (`applyValoMarginVisibility`). Cyclique : dette nette NON retirée par défaut ;
+  case « Retirer aussi la dette nette » gardée pour les sociétés IFRS dont le FCF est avant intérêts.
+
 ### Méthode cyclique : FCF normalisé ajusté au CA actuel (fait, 2026-11-22, méthode de l'utilisateur)
 **Durée au choix (2026-11-22)** : 7 / 10 / 15 / 20 ans / tout (boutons du bloc, 10 ans par défaut — 7 ans ne couvrait pas un cycle complet),
 gardée par entreprise dans `multiples.json` `fcf[nom].cyclicYears` ; le cache garde les chiffres TradingView BRUTS et le calcul se refait.
@@ -1570,6 +1622,40 @@ non plus. Lignes `###…` = titres de section. Chiffres EN DIRECT par le scanner
 changement du serveur) : cours, jour, depuis le 1er janvier, 1 an, PER, P/FCF, rendement, capitalisation, secteur, logo. Tri, filtre.
 Clic : fiche Analyse si suivie (ticker = symbole), sinon fiche TradingView à la volée (`selectTvCompany`). Introuvables dans le
 scanner : FRED:VIXCLS, ICEEUR:IBE1!.
+
+### Screener → « 🌐 Wolf Univers » (fait, 2026-12-21 ; d'abord appelé « Mon univers »)
+`#pageUnivers`, `js/univers.js` (`window.UNIVERS_UI`), CSS `.un-*` en fin de style.css. Maquette validée (page « Version 3 ») :
+https://claude.ai/artifact/EjqrC72kQh1njm6jDcPWdo. Univers = watchlist TradingView « Wolf Univers Moteurs Ancres » (172 valeurs,
+15 filières), relevée par Claude dans `data/tv-univers.json` (git-ignoré, `familles[{titre, court, symbols}]`) ; « mets à jour
+l'univers » = relire la watchlist (connecteur) et réécrire ce fichier. La watchlist TradingView n'est JAMAIS modifiée.
+Une ligne par filière, 4 cases dans l'ordre voulu : À acheter (sous mon prix juste −5 % ET pas en baisse) · Juste prix (−5 % à +10 %)
+· Je surveille (sous mon prix juste mais baissière) · Trop chère (> +10 %). Prix juste = celui de l'utilisateur seulement : Prix par
+secteur (`PRIX_UI.pubItems`, réaliste) puis Valorisation (`objectifsFile.courant`, base × multiple réaliste, − dette nette en EV/EBITDA) ;
+sans prix juste = bande « À valoriser » de la filière. Tendance = cours vs `SMA30|1W` et pente (`SMA30[1]|1W`) du scanner public.
+TradingView sert seulement aux cours, logos, semaine (`Perf.W`), 1 an, plus haut 52 sem. Clic sur un logo = fiche : ★ épingler, case
+forcée à la main (✎), « Ouvrir l'analyse », « Faire / Revoir ma valorisation ». Choix dans localStorage `wolfUnivers` (dans `KEYS`).
+« Seulement ce qui m'intéresse » = À acheter + Je surveille. Taille des logos selon le nombre par case (l / m / s), 2 colonnes
+sous 1 100 px, 1 sous 600 px.
+**Carte de chaleur** (bouton « 🔥 Carte de chaleur », `U.view`) : filières triées de la plus forte à la plus faible, une case par
+entreprise colorée selon Semaine / 1 mois / 1 an (`U.hp`), à parts égales, face au CAC 40 et au S&P 500. Exports dessinés sur canvas
+(`drawHeat`, treemap `squarify`, logos TradingView chargés en CORS) : « ⬇ Image vidéo » 1920×1080, « ⬇ Image short » 1080×1920 (JPEG),
+« ⬇ PDF » = carte + tableau des 4 cases (`exportSectionAsPdf`). Maquettes « Mon ETF Wolf » et « Ma semaine » jugées moches : à refaire.
+**Guide PDF à offrir (lead magnet, 2026-12-21)** : bouton « 📘 Guide PDF à offrir » (`drawLeadPages`, `exportLead`) = 18 pages A4
+dessinées sur canvas (couverture, les 15 filières, une page par filière : logo, nom, symbole, pays, capitalisation en € du scanner, page
+« Et maintenant ? » avec liens Discord / fiches cliquables), imprimées pleine page (`@page un-lead`). AUCUN prix juste ni case dedans.
+Descriptions des filières : `LEAD_DESC`. Cases mémorisées chaque semaine (`U.hist`, 8 semaines, `recordWeek`) → `UNIVERS_UI.changes()`.
+**Short « 📘 Guide Wolf Univers »** (Studio, `FMT.univers`) : carte de chaleur, liste des filières, pages du guide (dessin de la fiche
+thèse réutilisé) + « lien juste en dessous », « Quelle filière te tente ? ». Lien du guide à coller dans ses réglages (`p.url`).
+**🎥 Studio › Analyse hebdo** (`js/analyse-hebdo.js`, CSS `.hb-*`) : déroulé de la vidéo construit depuis le Sommaire hebdo choisi : sommaire
+plein écran → Taux et cycle → Rotation sectorielle (celle de l'utilisateur, inchangée) → Wolf Univers (carte de chaleur) → Wolf Portfolio →
+une séquence par entreprise (portefeuille puis watchlist) → conclusion. Durée visée (15 min par défaut), temps restant partagé entre les
+entreprises, ce qu'il y a à dire calculé (Wolf Univers, écart au prix juste), notes. « 🎬 Lancer le tournage » = barre en bas sur tous les
+onglets (◀ ▶, Alt+← →, Page préc./suiv. ; boutons Cycle / Taux / Crédit, Rotation / Classement / Flux, Vue d'ensemble / Valorisation),
+chrono par séquence. Suggestions « À mettre au programme » (changements de case, « À acheter ») → `PROG.addTo`. Réglages : localStorage
+`wolfHebdo` (dans `KEYS`). Le tournage n'écrit rien (la vue de Wolf Univers n'est pas mémorisée : `setView`).
+**Navigation simplifiée (2026-12-21)** : Screener = Wolf Univers (ouvert par défaut), Classement, Comparaison, Tier List, Filtres ;
+Secteur, Watchlist et Listes TradingView retirés de la navigation (code gardé). Cerveau numérique, Alertes et Idées rangés dans « ⋯ Autres »
+(groupe `autres`, `#autresSubnav`). La Rotation sectorielle de Macroéconomie reste telle quelle (demande de l'utilisateur).
 
 ### Tier list — logos refaits (2026-11-13)
 Logos = ronds TradingView (`s3-symbol-logo.tradingview.com/<logoid>--big.svg`, remplissent le rond, servis avec CORS : la miniature

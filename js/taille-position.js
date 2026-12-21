@@ -447,7 +447,11 @@ const SYM = { EUR: '€', USD: '$', GBP: '£', CHF: 'CHF', CAD: 'C$', JPY: '¥',
 const uid = () => Math.random().toString(36).slice(2, 10);
 const today = () => new Date().toISOString().slice(0, 10);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const DEFAULT_SETTINGS = { riskMode: 'eur', riskEur: 50, cap: '', capital: '', refCcy: 'EUR', riskPctPos: 1, riskPctPf: 6, slipPct: 0, gapPct: 10, fxStressPct: 0, feeFixed: 0, feePct: 0, sizeOn: 'inv' };
+// 2026-12-20 : valeurs par défaut de l'utilisateur — 100 € de risque par entrée, 3 entrées = 300 € = 1 % d'un portefeuille de
+// 30 000 € ; plafond 20 % du portefeuille ; glissement 0,5 % ; frais 0,1 %. Marge de change à 0 : le moteur l'applique aussi aux
+// titres en euros (fxNow = 1 × (1 + marge)), elle ne doit donc servir qu'à la main pour un titre en devise étrangère.
+// view : 'simple' (3 champs, par défaut) ou 'full' (calculateur complet). Les formules ne changent pas.
+const DEFAULT_SETTINGS = { view: 'simple', riskMode: 'eur', riskEur: 100, cap: 6000, capital: 30000, refCcy: 'EUR', riskPctPos: 1, riskPctPf: 1, slipPct: 0.5, gapPct: 10, fxStressPct: 0, feeFixed: 0, feePct: 0.1, sizeOn: 'inv', nbEntries: 3 };
 
 let state = null, store = null, root = null, saveTimer = null, saveState = '', opts = {};
 const S = () => state.settings;
@@ -522,15 +526,15 @@ function updateBudget(){
 function shellHtml(){
   return `<div class="tp-modal" role="dialog" aria-label="Calculateur de taille de position">
     <div class="tp-head"><div><h2>📐 Taille de position selon le stop</h2><p class="tp-dim">Tu fixes ce que tu acceptes de perdre ; la taille découle de la distance au stop.</p></div>
-      <div class="tp-head-r"><span id="tpSave" class="tp-save"></span><button class="tp-x" data-tp-close title="Fermer (Échap)">✕</button></div></div>
-    <div class="tp-tabs" id="tpTabs">
+      <div class="tp-head-r"><span id="tpSave" class="tp-save"></span><button data-tp="view" id="tpViewBtn"></button><button class="tp-x" data-tp-close title="Fermer (Échap)">✕</button></div></div>
+    <div class="tp-tabs tp-full-only" id="tpTabs">
       <button class="tp-tab active" data-tab="position">Position</button>
       <button class="tp-tab" data-tab="portfolio">Risque du portefeuille</button>
       <button class="tp-tab" data-tab="tests">Tests des calculs</button>
     </div>
     <section id="tp-tab-position">
-      <div class="tp-card"><h3 class="tp-h">Mes règles de risque</h3><div id="tpSettings"></div></div>
-      <div class="tp-card"><div class="tp-row">
+      <div class="tp-card tp-full-only"><h3 class="tp-h">Mes règles de risque</h3><div id="tpSettings"></div></div>
+      <div class="tp-card tp-full-only"><div class="tp-row">
         <select id="tpPosSelect" style="max-width:300px"></select>
         <button data-tp="newpos">+ Nouvelle position</button>
         ${opts.held && opts.held.length ? `<select id="tpFromHeld" style="max-width:260px"><option value="">Partir d'une ligne détenue…</option>${opts.held.map((h, i) => `<option value="${i}">${esc(h.nom)}</option>`).join('')}</select>` : ''}
@@ -548,7 +552,254 @@ function renderPosSelect(){
   sel.innerHTML = state.positions.length ? state.positions.map(p => `<option value="${p.id}" ${p.id === state.activeId ? 'selected' : ''}>${esc(p.nom)}${p.ticker ? ' (' + esc(p.ticker) + ')' : ''}</option>`).join('') : '<option>Aucune position</option>';
   $('tpDelPos').disabled = !active();
 }
+const isSimple = () => S().view !== 'full';
+let advOpen = false, simpleTab = 'calc', pickTimer = null, pickSeq = 0, riskStops = {}, riskLive = { at: 0, px: {}, fx: {} }, riskTimer = null, riskSave = '';
+const quoteDiv = c => String(c || '').toUpperCase() === 'GBX' ? 100 : 1;
+const quoteBase = c => { const u = String(c || 'EUR').toUpperCase(); return u === 'GBX' ? 'GBP' : u; };
+const logoUrl = id => id ? 'https://s3-symbol-logo.tradingview.com/' + encodeURIComponent(id) + '--big.svg' : '';
+// Cours en direct (scanner public TradingView, appelé depuis le navigateur : aucune clé, aucun serveur).
+async function tvScan(tickers){
+  const out = {}; if (!tickers.length) return out;
+  const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ symbols: { tickers }, columns: ['close', 'currency', 'logoid', 'description'] }) });
+  const j = await r.json();
+  (j.data || []).forEach(x => { out[x.s] = { close: x.d[0], ccy: x.d[1], logoid: x.d[2], name: x.d[3] }; });
+  return out;
+}
+// Unités de devise pour 1 € (FX_IDC:EUR<CCY>), en direct ; repli sur le taux fourni par Mes portefeuilles.
+async function tvFx(ccys){
+  const out = {}, need = [...new Set(ccys.filter(c => c && c !== 'EUR'))];
+  if (!need.length) return out;
+  try {
+    const r = await fetch('https://scanner.tradingview.com/forex/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ symbols: { tickers: need.map(c => 'FX_IDC:EUR' + c) }, columns: ['close'] }) });
+    const j = await r.json();
+    (j.data || []).forEach(x => { if (x.d[0] > 0) out[x.s.slice(10)] = x.d[0]; });
+  } catch (e){}
+  need.forEach(c => { if (!out[c] && opts.fx){ const v = opts.fx(c); if (v) out[c] = v; } });
+  return out;
+}
+function pickHtml(p){
+  if (p.ticker && p.ticker.includes(':')){
+    const sym = SYM[p.ccy] || p.ccy, cur = E.n(p.current);
+    return `<div class="tp-pick-chip">${p.logoid ? `<img src="${logoUrl(p.logoid)}" alt="">` : `<span class="tp-pick-l">${esc((p.nom || '?')[0])}</span>`}
+      <div class="tp-pick-t"><b>${esc(p.nom)}</b><small>${esc(p.ticker)} · ${esc(p.quoteCcy || p.ccy)}${cur ? ` · cours ${fmt(cur, 2)} ${sym}${p.curAt ? ' à ' + esc(p.curAt) : ''}` : ''}</small></div>
+      ${cur && E.n(p.ne.price) !== cur ? `<button data-tp="takeprice" title="Mettre le cours actuel comme prix d'entrée">Prendre ce cours</button>` : ''}
+      <button data-tp="unpick" title="Choisir une autre action">✕ Changer</button></div>`;
+  }
+  return `<label class="tp-f">Action<input id="tpPickQ" autocomplete="off" placeholder="Nom ou symbole (ex. Air Liquide, Microsoft, MSCI World)…"></label><div class="tp-pick-list" id="tpPickList"></div>`;
+}
+// Recherche d'une action (2026-12-20, refaite : l'ancienne passait par le serveur local, qui ne traite qu'une demande à la fois
+// et la faisait attendre jusqu'à 35 s derrière le chargement des cours). Ordre : 1) titres déjà suivis, tout de suite ;
+// 2) scanner public TradingView depuis le navigateur, cotation PRINCIPALE seulement, triée par montant échangé (~0,4 s) ;
+// 3) serveur local en secours seulement si le scanner ne répond pas ou ne trouve rien.
+function pickItemHtml(r){
+  return `<button class="tp-pick-item" data-pick="${esc(r.symbol)}" data-name="${esc(r.name)}" data-ccy="${esc(r.currency || '')}" data-logo="${esc(r.logoid || '')}">
+    ${r.logoid ? `<img src="${logoUrl(r.logoid)}" alt="">` : `<span class="tp-pick-l">${esc((r.name || '?')[0])}</span>`}<span><b>${esc(r.name)}</b><small>${esc(r.symbol)} · ${esc(r.currency || '')}${r.local ? ' · déjà suivi' : ''}</small></span></button>`;
+}
+async function scannerSearch(q){
+  const body = { filter: [{ left: 'name,description', operation: 'match', right: q }, { left: 'is_primary', operation: 'equal', right: true }], markets: [],
+    symbols: { query: { types: ['stock', 'fund', 'dr'] } }, columns: ['description', 'currency', 'logoid'], sort: { sortBy: 'Value.Traded', sortOrder: 'desc' }, range: [0, 8] };
+  const j = await (await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })).json();
+  return (j.data || []).map(x => ({ symbol: x.s, name: x.d[0], currency: x.d[1], logoid: x.d[2] }));
+}
+async function searchPick(q){
+  const seq = ++pickSeq, box = $('tpPickList'); if (!box) return;
+  const qq = q.trim(), ql = qq.toLowerCase();
+  if (qq.length < 2){ box.innerHTML = ''; return; }
+  const local = (opts.known || []).filter(k => (k.name || '').toLowerCase().includes(ql) || (k.symbol || '').toLowerCase().includes(ql)).slice(0, 5).map(k => Object.assign({ local: true }, k));
+  const paint = (remote, pending) => {
+    if (seq !== pickSeq || !$('tpPickList')) return;
+    const all = local.concat((remote || []).filter(r => !local.some(l => l.symbol === r.symbol)));
+    $('tpPickList').innerHTML = all.map(pickItemHtml).join('') + (pending ? '<div class="tp-dim" style="padding:4px 2px;font-size:12px">Recherche sur TradingView…</div>'
+      : all.length ? '' : '<div class="tp-dim" style="padding:6px 2px">Aucun résultat.</div>');
+  };
+  paint([], true);
+  let remote = [];
+  try { remote = await scannerSearch(qq); } catch (e){}
+  if (seq !== pickSeq) return;
+  if (!remote.length){
+    paint([], true);
+    try { const j = await (await fetch('/api/tv/search?all=1&q=' + encodeURIComponent(qq))).json(); remote = j.ok ? j.results || [] : []; } catch (e){}
+  }
+  paint(remote.slice(0, 8), false);
+}
+// Choisir l'action : nom, symbole, devise (déduite de la cotation), taux de change et cours du moment, tout seuls.
+async function pickSymbol(sym, name, ccyRaw, logoid){
+  let p = active();
+  if (!p || p.entries.length){ p = newPosition({ nom: name }); state.positions.push(p); state.activeId = p.id; }
+  const q = (await tvScan([sym]).catch(() => ({})))[sym] || {};
+  const raw = String(q.ccy || ccyRaw || 'EUR').toUpperCase(), ccy = quoteBase(raw), div = quoteDiv(raw);
+  const fx = ccy === S().refCcy ? 1 : (await tvFx([ccy]))[ccy];
+  Object.assign(p, { nom: name || q.name || sym, ticker: sym, logoid: logoid || q.logoid || '', quoteCcy: raw, div, ccy,
+    fx: fx ? +fx.toFixed(6) : '', fxNote: fx ? 'Taux TradingView en direct — modifiable' : 'Taux à renseigner (aucun taux inventé)' });
+  if (q.close > 0){ p.current = String(+(q.close / div).toFixed(4)); p.curAt = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); p.ne.price = p.current; }
+  persist(); renderPosSelect(); renderPosition();
+  setTimeout(() => { const i = root && root.querySelector('[data-ne="invValue"]'); if (i) i.focus(); }, 20);
+}
+async function refreshPicked(){
+  const p = active(); if (!p || !p.ticker || !p.ticker.includes(':')) return;
+  const q = (await tvScan([p.ticker]).catch(() => ({})))[p.ticker];
+  if (!q || !(q.close > 0) || active() !== p) return;
+  p.current = String(+(q.close / (p.div || quoteDiv(q.ccy))).toFixed(4)); p.curAt = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (isSimple() && simpleTab === 'calc' && !root.querySelector('#tpPickQ')){ const el = root.querySelector('.tp-pick'); if (el) el.innerHTML = pickHtml(p); }
+}
+
+/* ---------- 🛡 Synthèse : combien je risque en ce moment si mes stops sautent (lignes détenues, cours en direct) ----------
+   opts.lines = [{acc, accLabel, sym, nom, logoid, quoteCcy, qty, costEur, cur (unités de cotation), fx}] ; opts.stops = {sym: stop
+   en unités de cotation} ; opts.saveStops(sym, valeur|null). Stop = niveau saisi par l'utilisateur (aucun stop inventé).
+   Risque d'une ligne = valeur au cours − valeur au stop (jamais négatif) ; résultat au stop = valeur au stop − prix de revient. */
+async function loadRiskLive(force){
+  const lines = opts.lines || []; if (!lines.length) return;
+  if (!force && Date.now() - riskLive.at < 55000) return;
+  const syms = [...new Set(lines.map(l => l.sym))];
+  const [px, fx] = await Promise.all([tvScan(syms).catch(() => ({})), tvFx(lines.map(l => quoteBase(l.quoteCcy)))]);
+  Object.keys(px).forEach(k => { if (px[k].close > 0) riskLive.px[k] = px[k].close; });
+  Object.assign(riskLive.fx, fx); riskLive.at = Date.now();
+}
+function riskRows(){
+  return (opts.lines || []).map(l => {
+    const div = quoteDiv(l.quoteCcy), ccy = quoteBase(l.quoteCcy), fx = ccy === 'EUR' ? 1 : (riskLive.fx[ccy] || l.fx);
+    const curRaw = riskLive.px[l.sym] || l.cur, live = !!riskLive.px[l.sym];
+    const st = E.n(riskStops[l.sym]);
+    const value = curRaw > 0 && fx > 0 ? l.qty * curRaw / div / fx : null;
+    const atStop = st > 0 && fx > 0 ? l.qty * st / div / fx : null;
+    return Object.assign({}, l, { div, ccy, fx, curRaw, live, stop: st > 0 ? st : null, value, atStop,
+      risk: value !== null && atStop !== null ? Math.max(0, value - atStop) : null,
+      res: atStop !== null && l.costEur != null ? atStop - l.costEur : null,
+      dist: st > 0 && curRaw > 0 ? (curRaw - st) / curRaw : null });
+  });
+}
+function renderRisk(area){
+  const lines = opts.lines || [];
+  if (!lines.length){ area.innerHTML = `<div class="tp-card"><p class="tp-dim">Aucune ligne détenue à afficher${opts.memoNote ? ' (' + esc(opts.memoNote) + ')' : ''}.</p></div>`; return; }
+  const rows = riskRows(), accs = [...new Set(rows.map(r => r.acc))];
+  const tot = list => { const w = list.filter(r => r.risk !== null), wo = list.filter(r => r.risk === null);
+    return { value: list.reduce((a, r) => a + (r.value || 0), 0), risk: w.reduce((a, r) => a + r.risk, 0), res: w.reduce((a, r) => a + (r.res || 0), 0),
+      n: w.length, nNo: wo.length, valueNo: wo.reduce((a, r) => a + (r.value || 0), 0) }; };
+  const perso = rows.filter(r => r.acc !== 'wolf'), head = perso.length ? tot(perso) : tot(rows);
+  const headLbl = perso.length ? (accs.filter(a => a !== 'wolf').length > 1 ? 'PEA + CTO' : (perso[0].accLabel || '')) : (rows[0].accLabel || 'Wolf Portfolio');
+  const q = (v, r) => (v === null || v === undefined) ? '—' : fmt(v / r.div, 2) + ' ' + (SYM[r.ccy] || r.ccy);
+  const accTbl = k => { const list = rows.filter(r => r.acc === k), t = tot(list);
+    return `<div class="tp-card"><h3 class="tp-h">${esc(list[0].accLabel || k)} <span class="tp-faint" style="font-size:12px;font-weight:500">· risque au stop ${t.n ? `<b class="tp-neg">−${eur(t.risk, 0)}</b>` : '—'}${t.value ? ' (' + fmt(t.risk / t.value * 100, 1) + ' % de la valeur)' : ''}${t.nNo ? ` · ${t.nNo} ligne${t.nNo > 1 ? 's' : ''} sans stop` : ''}</span></h3>
+    <div class="tp-tbl"><table class="tp-risk"><thead><tr><th>Ligne</th><th class="num">Quantité</th><th class="num">Cours</th><th>Mon stop</th><th class="num">Distance</th><th class="num">Valeur</th><th class="num">Je perds si le stop saute</th><th class="num">Résultat au stop</th></tr></thead><tbody>
+    ${list.sort((a, b) => (b.value || 0) - (a.value || 0)).map(r => `<tr>
+      <td><span class="tp-rline">${r.logoid ? `<img src="${logoUrl(r.logoid)}" alt="">` : ''}<span><b>${esc(r.nom)}</b><small>${esc(r.sym)}</small></span></span></td>
+      <td class="num">${qtyFmt(r.qty, { lot: 'whole' })}</td>
+      <td class="num">${q(r.curRaw, r)}${r.live ? '' : ' <span class="tp-faint" title="dernière clôture">·</span>'}</td>
+      <td><div class="tp-unit"><input inputmode="decimal" class="w-s" data-rstop="${esc(r.sym)}" value="${r.stop ? esc(String(+(r.stop / r.div).toFixed(4)).replace('.', ',')) : ''}" placeholder="à saisir"><span>${SYM[r.ccy] || r.ccy}</span></div></td>
+      <td class="num">${r.dist === null ? '—' : r.dist < 0 ? '<span class="tp-neg">stop au-dessus</span>' : '−' + fmt(r.dist * 100, 1) + ' %'}</td>
+      <td class="num">${eur(r.value, 0)}</td>
+      <td class="num">${r.risk === null ? '<span class="tp-faint">sans stop</span>' : `<b class="tp-neg">−${eur(r.risk, 0)}</b>`}</td>
+      <td class="num ${sgn(r.res)}">${r.res === null ? '—' : (r.res > 0 ? '+' : '') + eur(r.res, 0)}</td></tr>`).join('')}
+    </tbody></table></div></div>`; };
+  area.innerHTML = `
+  <div class="tp-card tp-riskhead">
+    <div class="tp-so-l">${esc(headLbl)} · si tous mes stops sautent maintenant</div>
+    <div class="tp-so-q tp-neg">${head.n ? '−' + eur(head.risk, 0) : '—'}</div>
+    <div class="tp-dim">${head.n ? `${fmt(head.value ? head.risk / head.value * 100 : 0, 1)} % de la valeur des titres (${eur(head.value, 0)}) · ${head.n} ligne${head.n > 1 ? 's' : ''} avec stop · résultat par rapport au prix de revient : <b class="${sgn(head.res)}">${head.res > 0 ? '+' : ''}${eur(head.res, 0)}</b>` : 'Saisis un stop sur tes lignes ci-dessous.'}
+      ${head.nNo ? `<br><span class="tp-neg">${head.nNo} ligne${head.nNo > 1 ? 's' : ''} sans stop (${eur(head.valueNo, 0)}) : risque non mesuré.</span>` : ''}</div>
+    <div class="tp-faint" style="font-size:12px;margin-top:6px">Cours TradingView en direct${riskLive.at ? ' à ' + new Date(riskLive.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''} (relus chaque minute) · stops théoriques, sans glissement ni gap · <span id="tpRiskSave">${esc(riskSave)}</span></div>
+  </div>
+  ${accs.map(accTbl).join('')}
+  <div class="tp-notice">Le Wolf Portfolio est une copie à 70 % de tes achats : il n'est pas ajouté au total PEA + CTO. Un stop saisi ici vaut pour l'action dans tous tes comptes.</div>`;
+}
+function startRiskTimer(){
+  clearInterval(riskTimer);
+  riskTimer = setInterval(async () => {
+    if (!root){ clearInterval(riskTimer); return; }
+    if (isSimple() && simpleTab === 'risk'){
+      await loadRiskLive(true);
+      const a = document.activeElement;
+      if (root && !(a && a.dataset && a.dataset.rstop) && isSimple() && simpleTab === 'risk') renderRisk($('tpPosArea'));
+    } else if (isSimple()) refreshPicked();
+  }, 60000);
+}
+function applyView(){
+  const m = root && root.querySelector('.tp-modal'); if (!m) return;
+  m.classList.toggle('tp-simple', isSimple());
+  const b = $('tpViewBtn'); if (b){ b.textContent = isSimple() ? 'Mode complet →' : '← Mode simple'; b.title = isSimple() ? 'Entrées multiples, stop commun, risque du portefeuille, tests' : 'Prix, stop, budget : le nombre d’actions'; }
+  if (isSimple()){ root.querySelectorAll('.tp-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'position')); ['position', 'portfolio', 'tests'].forEach(k => { $('tp-tab-' + k).hidden = k !== 'position'; }); }
+}
+// Mode simple (2026-12-20) : prix d'entrée, stop (dernier plus bas), budget de risque en € -> nombre d'actions et montant.
+// Tous les autres réglages sont dans « Réglages avancés » (replié) et restent pris en compte par le même moteur.
+function renderSimple(){
+  const area = $('tpPosArea');
+  const tabs = `<div class="tp-seg tp-stabs"><button data-sv="calc" class="${simpleTab === 'calc' ? 'on' : ''}">📐 Combien acheter ?</button><button data-sv="risk" class="${simpleTab === 'risk' ? 'on' : ''}">🛡 Mon risque en ce moment</button></div>`;
+  if (simpleTab === 'risk'){
+    area.innerHTML = tabs + '<div id="tpRiskArea"><div class="tp-card"><p class="tp-dim">Lecture des cours…</p></div></div>';
+    const box = $('tpRiskArea'); renderRisk(box);
+    loadRiskLive(false).then(() => { const b = $('tpRiskArea'); if (b && simpleTab === 'risk') renderRisk(b); });
+    return;
+  }
+  if (!active()){ const np = newPosition({ nom: 'Calcul rapide' }); state.positions.push(np); state.activeId = np.id; renderPosSelect(); }
+  const p = active(), s = S(), sym = SYM[p.ccy] || p.ccy, ref = SYM[s.refCcy] || s.refCcy, sameCcy = p.ccy === s.refCcy;
+  if (p.ne.invType === 'pct'){ const P = E.n(p.ne.price), q = E.n(p.ne.invValue); p.ne.invType = 'price'; p.ne.invValue = P > 0 && q !== null ? String(+(P * (1 - q / 100)).toFixed(4)) : ''; }
+  const inp = (k, u, extra) => `<div class="tp-unit"><input inputmode="decimal" data-s="${k}" value="${esc(s[k])}" ${extra || ''}><span>${u}</span></div>`;
+  const f = (label, ctl, hint) => `<label class="tp-f">${label}${ctl}${hint ? `<small>${hint}</small>` : ''}</label>`;
+  area.innerHTML = tabs + `
+  <div class="tp-card tp-next tp-simplecard">
+    <div class="tp-pick">${pickHtml(p)}</div>
+    <div class="tp-simple-in">
+      <label class="tp-f">Prix d'entrée<div class="tp-unit"><input inputmode="decimal" data-ne="price" value="${esc(p.ne.price)}" placeholder="ex. 52,40"><span>${sym}</span></div></label>
+      <label class="tp-f">Stop (dernier plus bas)<div class="tp-unit"><input inputmode="decimal" data-ne="invValue" value="${esc(p.ne.invValue)}" placeholder="ex. 49,80"><span>${sym}</span></div></label>
+      <label class="tp-f">Budget de risque<div class="tp-unit"><input inputmode="decimal" data-s="riskEur" data-simple-risk="1" value="${esc(s.riskEur)}"><span>${ref}</span></div><small id="tpGlobalHint"></small></label>
+    </div>
+    ${sameCcy ? '' : `<p class="tp-faint" style="margin:8px 0 0;font-size:12px">Prix en ${esc(p.ccy)} (devise de cotation)${p.quoteCcy === 'GBX' ? ', soit les pence ÷ 100' : ''} · 1 ${esc(s.refCcy)} = ${esc(p.fx || '?')} ${esc(p.ccy)} · résultat converti en ${esc(s.refCcy)}</p>`}
+    ${p.entries.length ? `<p class="tp-faint" style="margin:6px 0 0;font-size:12px">Tient compte des ${p.entries.length} entrée(s) déjà faite(s) sur cette position (mode complet).</p>` : ''}
+    <div id="tpSimRes"></div>
+  </div>
+  <details class="tp-card tp-adv" id="tpAdv" ${advOpen ? 'open' : ''}>
+    <summary>Réglages avancés <span class="tp-faint" id="tpAdvSum"></span></summary>
+    <div class="tp-fields" style="margin-top:12px">
+      ${f('Plafond par position', inp('cap', ref, 'placeholder="sans plafond"'), 'Montant investi maximum')}
+      ${f('Glissement à la sortie', inp('slipPct', '%'), 'Marge sous le stop')}
+      ${f('Scénario gap défavorable', inp('gapPct', '%'), 'Sortie à X % sous le stop')}
+      ${f('Dimensionner sur', `<select data-s="sizeOn"><option value="inv" ${s.sizeOn !== 'gap' ? 'selected' : ''}>Stop + glissement</option><option value="gap" ${s.sizeOn === 'gap' ? 'selected' : ''}>Scénario gap (plus prudent)</option></select>`)}
+      ${f('Marge de change défavorable', inp('fxStressPct', '%'), 'S’applique au calcul même en euros : à laisser à 0 pour un titre en €')}
+      ${f('Frais fixes par ordre', inp('feeFixed', ref))}
+      ${f('Frais variables par ordre', inp('feePct', '%'))}
+      ${f('Taille du portefeuille', inp('capital', ref), 'Pour le rappel du risque global')}
+      ${f('Nombre d’entrées', inp('nbEntries', 'entrées'), 'Pour le rappel du risque global')}
+      <label class="tp-f">Devise de cotation<select data-p="ccy">${(CCY.includes(p.ccy) ? CCY : CCY.concat([p.ccy])).map(c => `<option ${p.ccy === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="tp-f">Taux de change<div class="tp-unit"><span>1 ${s.refCcy} =</span><input inputmode="decimal" data-p="fx" value="${sameCcy ? 1 : esc(p.fx)}" ${sameCcy ? 'disabled' : ''}><span>${p.ccy}</span></div><small>${sameCcy ? 'Même devise' : esc(p.fxNote || 'Saisi à la main')}</small></label>
+      <label class="tp-f">Quantités<select data-p="lot"><option value="whole" ${p.lot !== 'frac' ? 'selected' : ''}>Actions entières</option><option value="frac" ${p.lot === 'frac' ? 'selected' : ''}>Fractionnaires (0,0001)</option></select></label>
+    </div>
+  </details>
+  <div class="tp-notice">Un stop ne garantit jamais le prix : un gap d'ouverture peut faire perdre davantage que le budget. Le scénario gap (réglages avancés) mesure ce cas.</div>`;
+  $('tpAdv').addEventListener('toggle', e => { advOpen = e.target.open; });
+  renderComputed();
+}
+function renderSimpleResult(){
+  const p = active(); if (!p) return;
+  const pos = withRef(p), s = S(), es = E.settingsNums(s);
+  const c = E.positionCalc(pos, s);
+  const sz = E.sizeNewEntry(pos, s, p.ne, c.available, c.capLeft);
+  const nb = Math.max(1, Math.round(E.n(s.nbEntries) || 3)), b = E.budgetOf(es);
+  const gh = $('tpGlobalHint');
+  if (gh) gh.textContent = b ? `${nb} entrées × ${eur(b, 0)} = ${eur(nb * b, 0)} de risque global${es.capital > 0 ? ', soit ' + fmt(nb * b / es.capital * 100, 2) + ' % de ' + eur(es.capital, 0) : ''}` : 'Budget manquant';
+  const as = $('tpAdvSum');
+  if (as) as.textContent = ` · plafond ${es.cap > 0 ? eur(es.cap, 0) : 'aucun'} · glissement ${fmt(es.slip, 1)} % · frais ${fmt(es.feePct, 2)} %${es.feeFixed ? ' + ' + eur(es.feeFixed) : ''}${es.sizeOn === 'gap' ? ' · sur le gap' : ''}`;
+  const el = $('tpSimRes'); if (!el) return;
+  if (!sz.ok){ el.innerHTML = `<div class="tp-simple-out tp-empty">${E.n(p.ne.price) > 0 || E.n(p.ne.invValue) > 0 ? esc(sz.errs.join(' · ')) : 'Saisis le prix d’entrée et le stop.'}</div>`; return; }
+  if (sz.code !== 'ok'){
+    const why = sz.code === 'unlimited' ? 'Le stop est au-dessus du prix d’entrée : le risque ne limite pas la taille (mets un plafond dans les réglages avancés).'
+      : sz.code === 'consumed' ? 'Le budget de risque de cette position est déjà consommé par les entrées déjà faites.'
+      : sz.code === 'cap' ? 'Le plafond par position est déjà atteint.'
+      : sz.code === 'fees' ? 'Les frais dépassent le budget de risque.' : 'Le budget ne permet même pas une action entière.';
+    el.innerHTML = `<div class="tp-simple-out tp-zero"><div class="tp-so-q">0 action</div><div class="tp-dim">${why}</div></div>`; return;
+  }
+  el.innerHTML = `<div class="tp-simple-out">
+    <div class="tp-so-main"><div><div class="tp-so-l">Nombre d'actions</div><div class="tp-so-q">${qtyFmt(sz.qty, p)}</div></div>
+      <div><div class="tp-so-l">Montant de la position</div><div class="tp-so-a">${eur(sz.amount)}</div></div></div>
+    <div class="tp-dim" style="margin-top:8px">Stop à ${fmt(sz.distPct, 1)} % sous l'entrée · perte si le stop est touché : <b>${eur(sz.loss)}</b> (avec glissement et frais) · avec gap : ${eur(sz.lossGap)}</div>
+    ${sz.capped ? `<div class="tp-capnote">🧢 Plafond de ${eur(sz.capRoom, 0)} appliqué : le budget permettait ${qtyFmt(sz.qRisk, p)} actions. Ta perte au stop est donc plus petite que ton budget.</div>` : ''}
+    ${opts.onUse ? `<div class="tp-row" style="margin-top:10px"><button class="tp-primary" data-tp="usebuy">↗ Saisir cet achat</button></div>` : ''}
+  </div>`;
+}
 function renderPosition(){
+  applyView();
+  if (isSimple()){ renderSimple(); return; }
   const area = $('tpPosArea');
   const p = active();
   if (!p){ area.innerHTML = `<div class="tp-card"><p class="tp-dim">Crée une position (« + Nouvelle position ») : prix d'entrée, stop, et le calculateur te donne le nombre d'actions.</p></div>`; return; }
@@ -572,7 +823,7 @@ function renderPosition(){
       <label class="tp-f">Ticker<input data-p="ticker" value="${esc(p.ticker)}"></label>
       <label class="tp-f">Secteur<input data-p="secteur" value="${esc(p.secteur)}"></label>
       <label class="tp-f">Moteur économique<input data-p="moteur" value="${esc(p.moteur)}" placeholder="ex. IA / data centers"></label>
-      <label class="tp-f">Devise de cotation<select data-p="ccy">${CCY.map(c => `<option ${p.ccy === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="tp-f">Devise de cotation<select data-p="ccy">${(CCY.includes(p.ccy) ? CCY : CCY.concat([p.ccy])).map(c => `<option ${p.ccy === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
       <label class="tp-f">Taux de change<div class="tp-unit"><span>1 ${S().refCcy} =</span><input inputmode="decimal" data-p="fx" value="${sameCcy ? 1 : esc(p.fx)}" ${sameCcy ? 'disabled' : ''}><span>${p.ccy}</span></div><small>${sameCcy ? 'Même devise' : esc(p.fxNote || 'Saisi à la main')}</small></label>
       <label class="tp-f">Cours actuel (facultatif)<div class="tp-unit"><input inputmode="decimal" data-p="current" value="${esc(p.current)}"><span>${sym}</span></div></label>
       <label class="tp-f">Quantités<select data-p="lot"><option value="whole" ${p.lot !== 'frac' ? 'selected' : ''}>Actions entières</option><option value="frac" ${p.lot === 'frac' ? 'selected' : ''}>Fractionnaires (0,0001)</option></select></label>
@@ -617,6 +868,7 @@ function entryRow(p, e, i, common, sym, sameCcy){
 function kpi(label, value, sub, cl){ return `<div class="tp-kpi ${cl || ''}"><div class="l">${label}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`; }
 function renderComputed(){
   updateBudget();
+  if (isSimple()){ renderSimpleResult(); return; }
   const p = active(); if (!p) return;
   const pos = withRef(p), s = S();
   const c = E.positionCalc(pos, s);
@@ -775,7 +1027,8 @@ function logInv(p, target, from, to, riskFrom, riskTo){
 function onInput(ev){
   const t = ev.target;
   if (t.tagName === 'SELECT') return;
-  if (t.dataset.s){ S()[t.dataset.s] = t.value; persist(); renderComputed(); return; }
+  if (t.id === 'tpPickQ'){ clearTimeout(pickTimer); const v = t.value; pickTimer = setTimeout(() => searchPick(v), 150); return; }
+  if (t.dataset.s){ S()[t.dataset.s] = t.value; if (t.dataset.simpleRisk) S().riskMode = 'eur'; persist(); renderComputed(); return; }
   const p = active(); if (!p) return;
   if (t.dataset.p){ p[t.dataset.p] = t.value; if (t.dataset.p === 'fx') p.fxNote = 'Saisi à la main'; if (t.dataset.p === 'nom' || t.dataset.p === 'ticker') renderPosSelect(); }
   else if (t.dataset.e) setEntry(t.dataset.id, t.dataset.e, t.value);
@@ -787,16 +1040,28 @@ function onInput(ev){
 }
 function onChange(ev){
   const t = ev.target, p = active();
+  if (t.dataset.rstop){
+    const sym = t.dataset.rstop, line = (opts.lines || []).find(l => l.sym === sym), v = E.n(t.value);
+    const raw = v > 0 ? +(v * quoteDiv(line && line.quoteCcy)).toFixed(6) : null;
+    if (raw) riskStops[sym] = raw; else delete riskStops[sym];
+    renderRisk($('tpRiskArea'));
+    if (opts.saveStops){
+      riskSave = '… enregistrement du stop'; const el = $('tpRiskSave'); if (el) el.textContent = riskSave;
+      Promise.resolve(opts.saveStops(sym, raw)).then(() => { riskSave = '💾 stops enregistrés'; }).catch(e => { riskSave = '⚠ ' + (e && e.message || 'stop non enregistré'); })
+        .then(() => { const el2 = $('tpRiskSave'); if (el2) el2.textContent = riskSave; });
+    } else { riskSave = '⚠ non enregistré'; const el = $('tpRiskSave'); if (el) el.textContent = riskSave; }
+    return;
+  }
   if (t.id === 'tpPosSelect'){ state.activeId = t.value; persist(); renderPosition(); renderPosSelect(); return; }
   if (t.id === 'tpFromHeld'){
     const h = opts.held[+t.value]; t.value = ''; if (!h) return;
-    const np = newPosition({ nom: h.nom, ticker: h.ticker || '', ccy: h.ccy || 'EUR', current: h.current != null ? String(h.current) : '',
+    const np = newPosition({ nom: h.nom, ticker: h.ticker || '', ccy: h.ccy || 'EUR', quoteCcy: h.quoteCcy || h.ccy || 'EUR', div: h.div || 1, logoid: h.logoid || '', current: h.current != null ? String(h.current) : '',
       entries: h.qty > 0 ? [newEntry({ price: h.pru != null ? String(+h.pru.toFixed(4)) : '', inputMode: 'qty', qty: String(h.qty) })] : [] });
     if (h.current) np.ne.price = String(h.current);
     state.positions.push(np); state.activeId = np.id; persist(); renderPosSelect(); renderPosition(); return;
   }
   if (t.tagName === 'SELECT'){
-    if (t.dataset.s){ S()[t.dataset.s] = t.value; persist(); renderSettings(); renderComputed(); return; }
+    if (t.dataset.s){ S()[t.dataset.s] = t.value; persist(); renderSettings(); if (t.dataset.s === 'riskMode') renderPosition(); else renderComputed(); return; }
     if (!p) return;
     if (t.dataset.p){
       p[t.dataset.p] = t.value;
@@ -833,6 +1098,11 @@ function onClick(ev){
   }
   if (t.dataset.open){ state.activeId = t.dataset.open; persist(); root.querySelector('[data-tab="position"]').click(); renderPosSelect(); renderPosition(); return; }
   const a = t.dataset.tp;
+  if (t.dataset.sv){ simpleTab = t.dataset.sv; renderPosition(); return; }
+  if (t.dataset.pick){ t.disabled = true; pickSymbol(t.dataset.pick, t.dataset.name, t.dataset.ccy, t.dataset.logo); return; }
+  if (a === 'unpick' && p){ if (p.entries.length){ const np = newPosition({ nom: 'Calcul rapide' }); state.positions.push(np); state.activeId = np.id; } else Object.assign(p, { nom: 'Calcul rapide', ticker: '', logoid: '', current: '', curAt: '' }); persist(); renderPosSelect(); renderPosition(); setTimeout(() => { const i = root && root.querySelector('#tpPickQ'); if (i) i.focus(); }, 20); return; }
+  if (a === 'takeprice' && p){ p.ne.price = p.current; persist(); renderPosition(); return; }
+  if (a === 'view'){ S().view = isSimple() ? 'full' : 'simple'; persist(); renderSettings(); renderPosSelect(); renderPosition(); return; }
   if (a === 'newpos'){ const np = newPosition(); state.positions.push(np); state.activeId = np.id; persist(); renderPosSelect(); renderPosition(); setTimeout(() => { const i = root.querySelector('[data-ne="price"]'); if (i) i.focus(); }, 20); return; }
   if (a === 'delpos' && p){
     if (t.dataset.confirm !== '1'){ t.dataset.confirm = '1'; t.textContent = 'Confirmer la suppression ?'; setTimeout(() => { if (t.isConnected){ t.dataset.confirm = ''; t.textContent = 'Supprimer la position'; } }, 4000); return; }
@@ -862,7 +1132,7 @@ function onClick(ev){
   if ((a === 'usesize' || a === 'usebuy') && p){
     const c = E.positionCalc(withRef(p), S()); const sz = E.sizeNewEntry(withRef(p), S(), p.ne, c.available, c.capLeft);
     if (sz.code !== 'ok') return;
-    if (a === 'usebuy'){ const r = { qty: sz.qty, price: sz.P, stop: sz.inv, ccy: p.ccy, nom: p.nom, ticker: p.ticker }; close(); opts.onUse(r); return; }
+    if (a === 'usebuy'){ const r = { qty: sz.qty, price: sz.P, stop: sz.inv, ccy: p.ccy, nom: p.nom, ticker: p.ticker, logoid: p.logoid || '', quoteCcy: p.quoteCcy || p.ccy, div: p.div || 1 }; close(); opts.onUse(r); return; }
     const e = newEntry({ price: p.ne.price, inputMode: 'qty', qty: String(sz.qty) });
     if (p.mode !== 'common'){ e.invType = p.ne.invType; e.invValue = p.ne.invValue; }
     p.entries.push(e); persist(); renderPosition(); return;
@@ -874,6 +1144,7 @@ function close(){
   if (!root) return;
   if (saveState === 'pending'){ clearTimeout(saveTimer); if (store && store.set) store.set(JSON.parse(JSON.stringify(state))).catch(() => {}); }
   document.removeEventListener('keydown', onKey);
+  clearInterval(riskTimer);
   root.remove(); root = null;
   document.body.classList.remove('tp-noscroll');
 }
@@ -899,10 +1170,13 @@ function open(o){
   document.body.appendChild(root);
   document.body.classList.add('tp-noscroll');
   saveState = store && store.set ? '' : 'mem';
+  riskStops = Object.assign({}, opts.stops || {}); riskSave = ''; riskLive = { at: 0, px: {}, fx: {} };
+  if (opts.tab === 'risk') simpleTab = 'risk';
+  startRiskTimer(); refreshPicked();
   renderSettings(); renderPosSelect(); renderPosition(); paintSave();
   const res = RiskTests.run();
   root.querySelector('[data-tab="tests"]').textContent = `Tests des calculs (${res.filter(r => r.ok).length}/${res.length})`;
-  if (opts.prefill) setTimeout(() => { const i = root.querySelector('[data-ne="invValue"]'); if (i) i.focus(); }, 30);
+  setTimeout(() => { const i = root && root.querySelector(opts.prefill ? '[data-ne="invValue"]' : '[data-ne="price"]'); if (i) i.focus(); }, 30);
 }
 
 window.RISK_ENGINE = RiskEngine;

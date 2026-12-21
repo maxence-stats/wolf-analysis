@@ -1062,7 +1062,6 @@ function btcValoHtml(it, tv, B){
 function btcMatrixHtml(it, tv, B){
   const L = it.live, def = valoDefaults(it), V = Object.assign({ type: def.type, mp: def.mp, mr: def.mr }, L.valo || {}), c = B.c, px = B.prixMstr;
   const pnav = c.nav > 0 && isNum(px) ? px / c.navPS : null;
-  const dec = [0.1, 0.15, 0.2].map(x => `<div class="lv-btc-li"><span>−${fr(x * 100, 0)} % sous l’actif net</span><b>${usdC(c.navPS * (1 - x), 2)}</b></div>`).join('');
   const BT = [30000, 60000, 100000, 150000, 200000], MU = [0.7, 0.8, 1, 1.3, 2];
   const cell = v => { const r = isNum(px) && px > 0 ? v / px : null; const bg = !isNum(r) ? '#1B2128' : r < 1 ? 'rgba(229,99,107,.22)' : r >= 2 ? 'rgba(79,209,165,.22)' : 'rgba(242,196,61,.13)';
     return `<div style="background:${bg}"><b>${usdC(v, 0)}</b><span>${isNum(r) ? '× ' + fr(r, 1) + ' vs cours' : ''}</span></div>`; };
@@ -1073,8 +1072,7 @@ function btcMatrixHtml(it, tv, B){
   return `<div class="lv-sober lv-btc"><div class="lv-row">${title('COMBIEN ELLE VAUT ?', 'Prix de l’action = actif net par action × le multiple que la Bourse voudra bien payer.')}<span class="lv-grow"></span><button class="lv-btn sm" data-lv="btcmx">← Graphique</button></div>${types}
     <div class="lv-btc-body">
       <div class="lv-btc-col"><div class="lv-btc-t"><div class="lv-btc-k">ACTIF NET PAR ACTION, MAINTENANT</div><div class="lv-btc-v gold">${usdC(c.navPS)}</div>
-          <p class="lv-btc-p">${fr(c.btc)} BTC × ${usdC(B.P, 0)} + trésorerie − dette − préférentielles, ÷ ${fr(B.data.bilan.basic / 1e6, 1)} M d’actions.</p><p class="lv-btc-p">Cours : <b>${usdC(px)}</b>${isNum(pnav) ? ' soit ' + fr(pnav, 2) + '× l’actif net' : ''}.</p></div>
-        <div class="lv-btc-t"><div class="lv-btc-k">PRIX D’ENTRÉE AVEC UNE DÉCOTE</div>${dec}<p class="lv-btc-p dim">Actif net × (1 − décote), au bitcoin du moment.</p></div></div>
+          <p class="lv-btc-p">${fr(c.btc)} BTC × ${usdC(B.P, 0)} + trésorerie − dette − préférentielles, ÷ ${fr(B.data.bilan.basic / 1e6, 1)} M d’actions.</p><p class="lv-btc-p">Cours : <b>${usdC(px)}</b>${isNum(pnav) ? ' soit ' + fr(pnav, 2) + '× l’actif net' : ''}.</p></div></div>
       <div class="lv-btc-t grow"><div class="lv-btc-k">DANS 2 À 3 ANS : PRIX DE L’ACTION SELON LE BITCOIN ET LE MULTIPLE</div>${mx}
         <p class="lv-btc-p dim">Bilan d’aujourd’hui, sans nouvelles émissions ni ventes de bitcoin : ce ne sont pas des prévisions. Vert = plus du double du cours, rouge = sous le cours.</p></div>
       <div class="lv-btc-col"><div class="lv-btc-t"><div class="lv-btc-k">AUJOURD’HUI, DEUX SCÉNARIOS</div>${row('mp', 'Pessimiste', '#E5636B', V.mp)}${row('mr', 'Réaliste', '#4FD1A5', V.mr)}<p class="lv-btc-p dim">Actif net du moment × multiple. Repris dans le verdict.</p></div>
