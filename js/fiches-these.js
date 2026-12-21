@@ -24,8 +24,8 @@
     if (PHONE){
       loading = (async () => {
         if (typeof wolfPublicCopy !== 'function' || !window.WOLF_COFFRE) throw new Error('copie des fiches indisponible');
-        const b = await wolfPublicCopy('fiches.enc.json', 'at');
-        if (!b || b.off || !b.ct) throw new Error('les fiches ne sont pas envoyées au téléphone : sur le PC, active « 📱 Perso sur le téléphone » (Mes portefeuilles)');
+        const b = await wolfPublicCopy('fiches.enc.json', 'at').catch(() => null);
+        if (!b || b.off || !b.ct) throw new Error('fiches pas encore reçues : sur le PC, active « 📱 Perso sur le téléphone »');
         const P = await WOLF_COFFRE.unlock(b);
         D = { version: 1, revision: 0, items: P.items || {}, trash: [], ro: true }; err = null;
       })().catch(e => { err = e.message; D = null; }).then(() => { loading = null; return D; });
