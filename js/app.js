@@ -6653,6 +6653,7 @@ function switchPage(pageId){
   runDeferredRenders(pageId);
   if (pageId === 'pageValorisation' && typeof scheduleValoFan === 'function') scheduleValoFan();   // éventail : dessiné à la taille réelle
   if (pageId === 'pageTableauBord' && window.TDB) window.TDB.onShow();
+  if (pageId === 'pageClassement' && window.CLASSEMENT_UNIVERS) window.CLASSEMENT_UNIVERS.refresh(false);   // Classement du Wolf Univers
   if (pageId === 'pageUnivers' && window.UNIVERS_UI) window.UNIVERS_UI.refresh(false);   // Mon univers (js/univers.js)   // tableau de bord sur mesure (js/tableau-de-bord.js)
   document.querySelectorAll('.page-nav-btn').forEach(b => b.classList.toggle('active',
     b.dataset.page === pageId ||

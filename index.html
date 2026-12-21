@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261221g">
+<link rel="stylesheet" href="css/style.css?v=20261221z">
 </head>
 <body>
 <div class="wrap">
@@ -925,7 +925,10 @@
 
     <div id="pageClassement" class="page">
       <div class="section-label">Classement</div>
-      <div class="classement-filter">
+      <!-- Classement du Wolf Univers (js/classement-univers.js, 2026-12-21) : dividendes + cours face à mes objectifs de prix.
+           L'ancien classement (~2 600 entreprises du scanner) est gardé ci-dessous, masqué. -->
+      <div id="cluRoot"></div>
+      <div class="classement-filter" hidden>
         <label for="classementSecteurFilter">Secteur</label>
         <select id="classementSecteurFilter">
           <option value="">Tous les secteurs</option>
@@ -948,8 +951,8 @@
         </div>
         <button class="zoom-btn objectifs-export" id="classementExportPdfBtn">🖨 Exporter PDF</button>
       </div>
-      <p class="chart-hint" id="classementCoverageNote"></p>
-      <div class="classement-grid">
+      <p class="chart-hint" id="classementCoverageNote" hidden></p>
+      <div class="classement-grid" hidden>
         <div class="classement-card">
           <h3>Meilleur rendement du dividende</h3>
           <div class="classement-subgrid">
@@ -1913,7 +1916,7 @@
 </div>
 
 <script src="js/stockage-fichier.js?v=20261221c"></script>
-<script src="js/app.js?v=20261221c"></script>
+<script src="js/app.js?v=20261221d"></script>
 <script src="js/coffre.js?v=20261221a"></script>
 <script src="js/telephone.js?v=20261219a"></script>
 <script src="js/portefeuille-ia.js?v=20261113a"></script>
@@ -1925,6 +1928,7 @@
 <script src="js/analyse-v3.js?v=20261113d"></script>
 <script src="js/tv-listes.js?v=20261113a"></script>
 <script src="js/univers.js?v=20261221j"></script>
+<script src="js/classement-univers.js?v=20261221d"></script>
 <script src="js/macro-tv.js?v=20261113c"></script>
 <script src="js/atelier-paquet.js?v=20261114c"></script>
 <script src="js/atelier.js?v=20261220m"></script>

@@ -1658,6 +1658,19 @@ chrono par séquence. Suggestions « À mettre au programme » (changements de c
 Secteur, Watchlist et Listes TradingView retirés de la navigation (code gardé). Cerveau numérique, Alertes et Idées rangés dans « ⋯ Autres »
 (groupe `autres`, `#autresSubnav`). La Rotation sectorielle de Macroéconomie reste telle quelle (demande de l'utilisateur).
 
+### Screener → Classement du Wolf Univers (fait, 2026-12-21)
+`js/classement-univers.js` (`window.CLASSEMENT_UNIVERS`, CSS `.clu-*`, racine `#cluRoot`, relu par `switchPage`). Limité aux entreprises de
+`data/tv-univers.json` ; l'ancien Classement (~2 600 du scanner) est MASQUÉ (`hidden`), code gardé. Deux cartes :
+- **Dividendes** (scanner public TradingView) : rendement, croissance du dividende 5 ans (`dps_common_stock_prim_issue_fy_h`), hausses
+  d'affilée (`continuous_dividend_growth`), part du bénéfice versée (12 mois, sinon exercice, sinon rendement × PER ; « perte » si PER ≤ 0),
+  verdict Solide (≤ 70 % versé, ≥ +3 %/an sur 5 ans, ≥ 5 hausses) / Fragile (> 90 % versé ou dividende en baisse) / À surveiller. Foncières
+  (`industry` REIT) : part versée non jugée. Tri Rendement / Croissance / Hausses, filtre Tous / ≥ 2 % / Solides, filière.
+- **Valorisation** = cours face aux OBJECTIFS DE PRIX de l'onglet Valorisation (choix de l'utilisateur, PAS les fiches thèse) : réglages
+  en cours (`objectifsFile.courant`, méthode la plus récente), sinon dernier objectif enregistré ; scénario réaliste, prix juste = base ×
+  multiple ; base corrigée par l'utilisateur (`r.fcf`, `valorisationFcfOverrides`), sinon déduite du ratio du jour (FCF/action = cours ÷ P/FCF,
+  vérifié LVMH 30,43 € → 548 €) ; EV/EBITDA en rapports (sans souci de devise). Sous le prix juste en ROUGE, au-dessus en VERT (convention
+  de l'ancien Classement). Sans objectif = liste « à valoriser » (clic = onglet Valorisation).
+
 ### Tier list — logos refaits (2026-11-13)
 Logos = ronds TradingView (`s3-symbol-logo.tradingview.com/<logoid>--big.svg`, remplissent le rond, servis avec CORS : la miniature
 PNG/JPEG reste exportable) : `tierLogoUrl(nom)` lit `tierListLogos` (localStorage `wolfTierListLogos`, {nom:{sym,logoid}}) ;

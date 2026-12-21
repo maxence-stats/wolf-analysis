@@ -5330,3 +5330,60 @@ body.sd-shooting .sd-shootbar .sd-cd{position:fixed;top:calc(12px + env(safe-are
 .hb-st-sub{margin:0;font:700 3vh var(--font-body);color:#111;background:linear-gradient(135deg,#D9A441,#F0C877);padding:.6vh 2vh;border-radius:1vh;}
 .hb-st-f{margin:0;font:600 2.4vh var(--font-body);color:var(--text-dim);}
 .hb-st-hint{text-align:center;font-size:1.4vh;color:var(--text-faint);}
+
+/* ===== Classement du Wolf Univers (js/classement-univers.js, 2026-12-21) ===== */
+#pageClassement .classement-filter[hidden], #pageClassement .classement-grid[hidden], #pageClassement #classementCoverageNote[hidden]{display:none !important;}
+.clu-wait{color:var(--text-dim);padding:30px 0;}
+.clu-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.clu-sel{background:var(--panel);border:1px solid var(--hair);border-radius:8px;padding:7px 12px;color:var(--text);font-family:var(--font-body);font-size:13px;}
+.clu-note{color:var(--text-dim);font-size:12px;flex:1;}
+.clu-btn{background:var(--panel-2);border:1px solid var(--hair);color:var(--text);border-radius:8px;padding:6px 11px;font-size:12.5px;cursor:pointer;}
+.clu-btn:hover{border-color:var(--gold);}
+.clu-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start;}
+@media (max-width:1250px){.clu-grid{grid-template-columns:1fr;}}
+.clu-card{background:var(--card-bg);border:var(--card-border);border-radius:16px;padding:16px 16px 10px;}
+.clu-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;}
+.clu-head h3{margin:0;font-family:var(--font-display);font-size:16px;flex:1;min-width:200px;}
+.clu-seg{display:flex;border:1px solid var(--hair);border-radius:8px;overflow:hidden;}
+.clu-seg button{background:transparent;border:0;color:var(--text-dim);padding:5px 10px;font-size:12px;cursor:pointer;font-family:var(--font-body);}
+.clu-seg button.on{background:linear-gradient(135deg,var(--gold),var(--gold-2));color:#111;font-weight:700;}
+.clu-hint{color:var(--text-dim);font-size:11.5px;line-height:1.5;margin:4px 0 10px;}
+.clu-scroll{max-height:72vh;overflow:auto;}
+.clu-tab{width:100%;border-collapse:collapse;font-size:13px;}
+.clu-tab th{position:sticky;top:0;background:var(--panel-2);color:var(--text-dim);font-weight:600;font-size:11px;text-align:right;padding:7px 8px;cursor:help;}
+.clu-tab th:nth-child(2){text-align:left;}
+.clu-tab td{padding:6px 8px;border-top:1px solid rgba(255,255,255,0.04);}
+.clu-tab tbody tr{cursor:pointer;}
+.clu-tab tbody tr:hover{background:rgba(255,255,255,0.03);}
+.clu-rk{color:var(--text-faint);font-size:11px;width:22px;text-align:right;}
+.clu-co{display:flex;align-items:center;gap:9px;min-width:0;}
+.clu-co b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px;}
+.clu-co small,.clu-vname small,.clu-vpx small{display:block;color:var(--text-faint);font-size:10.5px;}
+.clu-logo{width:28px;height:28px;border-radius:50%;flex:none;object-fit:cover;background:#fff;}
+.clu-ini{display:inline-flex;align-items:center;justify-content:center;background:var(--panel-2);color:var(--gold);font-weight:700;}
+.clu-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.clu-y{color:var(--gold);font-weight:700;}
+.clu-num.g{color:var(--green);} .clu-num.o{color:var(--gold);} .clu-num.r{color:var(--red);}
+.clu-v{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;}
+.clu-v-good{background:rgba(79,209,165,0.15);color:var(--green);}
+.clu-v-mid{background:rgba(217,164,65,0.14);color:var(--gold);}
+.clu-v-bad{background:rgba(229,99,107,0.15);color:var(--red);}
+.clu-tab td:last-child{text-align:right;}
+.clu-vcols{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media (max-width:700px){.clu-vcols{grid-template-columns:1fr;}}
+.clu-sub{font-size:12px;color:var(--text-dim);font-weight:700;margin:2px 0 6px;}
+.clu-sub span{color:var(--text-faint);font-weight:600;margin-left:4px;}
+.clu-vrow{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:10px;cursor:pointer;}
+.clu-vrow:hover{background:rgba(255,255,255,0.04);}
+.clu-vname{flex:1;min-width:0;}
+.clu-vname b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.clu-vpx{text-align:right;font-size:12px;white-space:nowrap;}
+.clu-ec{min-width:52px;text-align:right;font-size:14px;}
+.clu-ec.neg{color:var(--red);} .clu-ec.pos{color:var(--green);}
+.clu-empty{color:var(--text-faint);font-size:12px;padding:8px 4px;}
+.clu-sans{margin:12px 0 6px;}
+.clu-sans summary{cursor:pointer;color:var(--text-dim);font-size:12.5px;}
+.clu-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.clu-chip{display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--hair);border-radius:20px;padding:3px 10px 3px 3px;color:var(--text);font-size:11.5px;cursor:pointer;}
+.clu-chip .clu-logo{width:22px;height:22px;}
+.clu-chip:hover{border-color:var(--gold);}
