@@ -1017,7 +1017,7 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   Studio en ligne (`PHONE`) : réglages des shorts dans localStorage `wolfStudioTel`, caméra avant, bouton « 📱 Plein écran pour filmer »
   (`enterShoot` : aperçu plein écran, ◀ ⏺ ▶ ✕ et prompteur en surimpression NON filmés ; TRÉPIED : écran gardé allumé (Wake Lock), compte à rebours 3 / 5 / 10 s (`⏱`, localStorage `wolfStudioCd`), télécommande Bluetooth = volume +/−, Entrée, lecture/pause : 1er appui = enregistrer, puis étape suivante ; toucher l'image = étape suivante), à la fin « 📤 Enregistrer / partager »
   (`navigator.share`). Testé le 2026-12-19 (simulation téléphone) : 13 modèles sur 15 OK ; « Fiche thèse » reste PC seulement (aperçus
-  non publiés : ils montrent le verdict). Un titre hors univers n'a pas de cours sur le téléphone (message explicite).
+  non publiés : ils montrent le verdict) — CORRIGÉ le 2026-12-21 (serveur v=29) : `fiches.enc.json` = fiches + 2 aperçus JPEG 720 px, CHIFFRÉS avec la clé du perso (`fichesCopy` dans publier.js, lu par `FICHES_UI.load` hors PC) ; rien ne part sans « 📱 Perso sur le téléphone ». Un titre hors univers n'a pas de cours sur le téléphone (message explicite).
 
 ### Logo, paniers, publications (2026-11-11)
 - **Logo unique = tête de loup `data/wolf-tete.png`** (fournie par l'utilisateur, « garde celui-ci pour tout le site ») : barre de
