@@ -140,3 +140,4 @@ Code : `js/portefeuille-ia.js` (chargé après `app.js`, expose `window.IA_ENGIN
   l'ex-date sans dividende ; vente partielle PRU inchangé ; vente totale après split ; cash
   insuffisant ; annulation refusée si une vente en dépend). À rejouer si le moteur change
   (`window.IA_ENGINE.replay/valueNow/buildSeries`, sans DOM).
+- **Logos des entreprises détenues (2026-12-22)** : ligne `.ia-held` sous chaque IA du Comparatif, de la plus grosse position à la plus petite.

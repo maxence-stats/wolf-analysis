@@ -848,7 +848,8 @@ function Handle-TvHistory($req, $res){
   $cache = Join-Path $storeDirPath "cache-prix"
   $ttl = "1800"; if ($req.QueryString["fresh"] -eq "1"){ $ttl = "0" }
   $adj = "none"; if ($req.QueryString["adj"] -eq "1"){ $adj = "splits" }
-  $extra = @(); if ($req.QueryString["ohlc"] -eq "1"){ $extra = @("--ohlc") }
+  $extra = @(); if ($req.QueryString["ohlc"] -eq "1"){ $extra += "--ohlc" }
+  if ($req.QueryString["stale"] -eq "1"){ $extra += "--stale" }   # derniere copie gardee, tout de suite (l'appli affiche sa date)
   try {
     $out = & $python $script --symbols ($list -join ',') --from $from --cache $cache --ttl $ttl --adjust $adj @extra 2>$null | Out-String
     $out = $out.Trim()
@@ -935,16 +936,51 @@ function Test-Denied($rel){
   return $false
 }
 
+# ---------------- Demandes lentes a part (2026-12-22) ----------------
+# Le serveur traite les demandes l'une apres l'autre. Celles qui attendent Internet (TradingView, images) bloquaient toutes les
+# autres pendant 2 a 3 s chacune : elles partent maintenant dans des fils separes. Les lectures et ENREGISTREMENTS de donnees
+# restent dans la boucle principale, un par un (controle de revision). L'historique garde UN seul fil : TradingView refuse
+# plusieurs connexions en meme temps (erreur 429).
+[System.Net.ServicePointManager]::DefaultConnectionLimit = 16
+$slowFns = @("Send-Json", "Send-RawJsonString", "Get-TvText", "Test-WriteGuards", "Read-BodyBytes", "Handle-TvSnapshot", "Handle-TvSearch", "Handle-TvHistory", "Handle-AtelierFetch")
+$slowVars = @("root", "port", "utf8NoBom", "mime", "maxBody", "maxMedia", "storeDirPath", "storeExt", "tvCacheDir", "atelierMedia")
+function New-SlowPool($n){
+  $iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
+  foreach ($f in $slowFns){ $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry $f, (Get-Item ("function:" + $f)).Definition)) }
+  foreach ($v in $slowVars){ $iss.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry $v, (Get-Variable $v -ValueOnly), "")) }
+  $iss.Variables.Add((New-Object System.Management.Automation.Runspaces.SessionStateVariableEntry "ProgressPreference", "SilentlyContinue", ""))
+  $pool = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspacePool($iss)
+  $null = $pool.SetMaxRunspaces($n)
+  $pool.Open()
+  return $pool
+}
+$slowPools = $null
+try { $slowPools = @{ net = (New-SlowPool 6); hist = (New-SlowPool 1) } } catch { $slowPools = $null; Write-Host "Fils separes indisponibles, une demande a la fois : $_" }
+$slowRoutes = @{ "/api/tv/snapshot" = @("net", "Handle-TvSnapshot"); "/api/tv/search" = @("net", "Handle-TvSearch"); "/api/atelier/fetch" = @("net", "Handle-AtelierFetch"); "/api/tv/history" = @("hist", "Handle-TvHistory") }
+$slowJobs = New-Object System.Collections.ArrayList
+$slowScript = 'param($fn, $req, $res) try { & $fn $req $res } catch { try { $res.StatusCode = 500 } catch { } } finally { try { $res.OutputStream.Close() } catch { } }'
+function Start-Slow($route, $req, $res){
+  foreach ($j in @($slowJobs | Where-Object { $_.h.IsCompleted })){ try { $null = $j.ps.EndInvoke($j.h) } catch { }; $j.ps.Dispose(); $slowJobs.Remove($j) }
+  $ps = [System.Management.Automation.PowerShell]::Create()
+  $ps.RunspacePool = $slowPools[$route[0]]
+  $null = $ps.AddScript($slowScript).AddArgument($route[1]).AddArgument($req).AddArgument($res)
+  $null = $slowJobs.Add(@{ ps = $ps; h = $ps.BeginInvoke() })
+}
+
 try { Ensure-AllMonthlySnapshots } catch { }
 while ($listener.IsListening) {
   $context = $listener.GetContext()
+  $handed = $false
   $req = $context.Request
   $res = $context.Response
   try {
     $path = [System.Uri]::UnescapeDataString($req.Url.AbsolutePath)
-    if ($path -eq "/api/ia/ping") {
+    if ($slowPools -and $slowRoutes.ContainsKey($path)) {
+      Start-Slow $slowRoutes[$path] $req $res
+      $handed = $true
+    } elseif ($path -eq "/api/ia/ping") {
       New-Item -ItemType Directory -Force -Path $iaDirPath | Out-Null
-      Send-Json $res 200 @{ ok = $true; writable = $true; v = 29; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
+      Send-Json $res 200 @{ ok = $true; writable = $true; v = 30; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
     } elseif ($path -eq "/api/ia/save") {
       Handle-IaSave $req $res
     } elseif ($path -eq "/api/ia/refresh") {
@@ -1013,10 +1049,19 @@ while ($listener.IsListening) {
         $ct = $mime[$ext]
         if (-not $ct) { $ct = "application/octet-stream" }
         $res.ContentType = $ct
-        $res.Headers.Add("Cache-Control", "no-cache, no-store, must-revalidate")
-        $bytes = [System.IO.File]::ReadAllBytes($filePath)
-        $res.ContentLength64 = $bytes.Length
-        $res.OutputStream.Write($bytes, 0, $bytes.Length)
+        # « no-cache » = le navigateur redemande a chaque fois, mais un fichier inchange n'est pas renvoye (304) : jamais de
+        # vieille version, et les gros fichiers (js/app.js, cerveau.json) ne sont plus relus ni reanalyses pour rien.
+        $fi = New-Object System.IO.FileInfo $filePath
+        $etag = '"' + $fi.LastWriteTimeUtc.Ticks.ToString("x") + "-" + $fi.Length.ToString("x") + '"'
+        $res.Headers.Add("Cache-Control", "no-cache")
+        $res.Headers.Add("ETag", $etag)
+        if ($req.Headers["If-None-Match"] -eq $etag) {
+          $res.StatusCode = 304
+        } else {
+          $bytes = [System.IO.File]::ReadAllBytes($filePath)
+          $res.ContentLength64 = $bytes.Length
+          $res.OutputStream.Write($bytes, 0, $bytes.Length)
+        }
       } else {
         $res.StatusCode = 404
         $msg = [System.Text.Encoding]::UTF8.GetBytes("404 Not Found")
@@ -1026,6 +1071,6 @@ while ($listener.IsListening) {
   } catch {
     try { $res.StatusCode = 500 } catch { }
   } finally {
-    try { $res.OutputStream.Close() } catch { }
+    if (-not $handed) { try { $res.OutputStream.Close() } catch { } }
   }
 }

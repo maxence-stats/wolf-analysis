@@ -74,6 +74,7 @@ fiche du sujet AVANT de toucher au code, et seulement celle-là** (index plus ba
 
 | Sujet | Fiche |
 |---|---|
+| Menu de gauche, Accueil, refonte « Blocs » | `docs/cockpit.md` |
 | Analyse, graphiques du cours, fiches thèse | `docs/analyse.md` |
 | Valorisation, scénarios, FCF, cyclique, rachats | `docs/valorisation.md` |
 | Tableau de bord MSTR / Strategy, méthode Bitcoin, mise à jour du mardi | `docs/bitcoin-mstr.md` |

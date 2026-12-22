@@ -18,7 +18,7 @@ const KEYS = ['wolfAnalysisWatchlist', 'wolfAnalysisWatchlistCustom', 'wolfAnaly
   'wolfAnalysisIdeesLastMonth', 'wolfAnalysisRevue', 'wolfAnalysisDividendPortfolio', 'wolfAnalysisTierList', 'wolfAnalysisTierListHistory',
   'wolfTierListLogos', 'wolfAnalysisConstruction', 'wolfAnalysisCompetiteurs', 'wolfAnalysisAnalyseScores', 'wolfAnalysisLaboDrawings',
   'wolfAnalysisLaboExperiments', 'wolfAnalysisLaboLists', 'wolfAnalysisLaboSketches', 'wolfAnalysisLaboStylePresets', 'wolfAnalysisLaboChartStyle',
-  'wolfAnalysisValoFcfOverrides', 'wolfAnalysisValoMetric', 'wolfMultiplesHisto', 'wolfIaAchatsEnAttente', 'wolfPubPrefs', 'wolfAnalyseV3', 'wolfValoCible', 'wolfTdbMstr', 'wolfUnivers', 'wolfHebdo',
+  'wolfAnalysisValoFcfOverrides', 'wolfAnalysisValoMetric', 'wolfMultiplesHisto', 'wolfIaAchatsEnAttente', 'wolfPubPrefs', 'wolfAnalyseV3', 'wolfValoCible', 'wolfTdbMstr', 'wolfUnivers', 'wolfHebdo', 'wolfConcurrentes', 'wolfPlanning', 'wolfAvancement',
   // clé du coffre (perso + fiches thèse vers le téléphone, 2026-12-21) : partagée entre navigateurs et profils du PC, sinon un
   // autre navigateur ne peut plus rien envoyer. Le fichier est git-ignoré et contient déjà les mêmes données en clair.
   'wolfCoffrePc'];

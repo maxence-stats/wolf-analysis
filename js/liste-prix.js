@@ -20,7 +20,7 @@ const SC = [['pess', 'Pessimiste', 'var(--red)'], ['real', 'Réaliste', 'var(--b
 const METRICS = ['FCF par action', 'OCF par action', 'BPA (bénéfice par action)', 'EBITDA par action', 'Actif net par action', 'Dividende par action', 'Autre'];
 let D = null, serverOk = false, RO = false, loadErr = null, publishedAt = null;
 let dirty = false, saving = false, timer = null, lastSaved = null, saveErr = null, conflict = false;
-const ui = { q: '', modal: null, open: {}, focus: null };
+const ui = { q: '', modal: null, open: {}, focus: null, det: {}, sec: null };   // det : lignes ouvertes ; sec : secteur affiché (null = tous)
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,37 +118,42 @@ function logo(it, size){
   const c = company(it.nom), u = it.logo || (c && c.logo) || '', st = 'width:' + size + 'px;height:' + size + 'px;';
   return u ? '<img class="at-logo" style="' + st + '" src="' + esc(u) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : '<span class="at-logo at-logo-txt" style="' + st + '">' + esc((it.nom || '?').charAt(0).toUpperCase()) + '</span>';
 }
-function cell(it, k, color, d){
-  const r = calc(it, k);
-  if (!r) return '<td class="lp-sc"><span class="at-faint">—</span></td>';
-  const ec = r.ecart == null ? '' : '<small class="' + (r.ecart <= 0 ? 'pos' : 'neg') + '" title="Cours par rapport au prix juste">' + (r.ecart <= 0 ? 'décote ' : 'surcote ') + fmt(Math.abs(r.ecart) * 100, 0) + ' %</small>';
-  return '<td class="lp-sc" style="--c:' + color + '"><div class="lp-juste"><b>' + fmt(r.juste, 2) + ' ' + d + '</b>' + ec + '</div>' +
-    '<div class="lp-5a">5 ans : <b>' + fmt(r.p5, 2) + ' ' + d + '</b>' + (r.rdt != null ? ' · <span class="' + (r.rdt >= 0 ? 'pos' : 'neg') + '">' + (r.rdt >= 0 ? '+' : '') + fmt(r.rdt * 100, 1) + ' %/an</span>' : '') + '</div>' +
-    '<div class="lp-hyp">multiple ' + fmt(r.mult, 1) + 'x' + (r.cagr != null ? ' · croissance ' + fmt(r.cagr, 1) + ' %/an' : '') + '</div></td>';
-}
+// 2026-12-22 (« c'est moche, des prix partout, des lignes trop longues ») : une ligne = cours, prix juste RÉALISTE, écart et
+// rendement. Les 3 scénarios, la base, le dividende, la note et les actions s'ouvrent au clic sur la ligne.
+const COL = { pess: '#EC9483', real: '#E0AE4A', opt: '#7FC6A4' };
+const pct = (v, d) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v), d) + ' %';
+const ecartTxt = (r, court) => !r || r.ecart == null ? '<span class="dim">—</span>' : Math.abs(r.ecart) < 0.005 ? 'À mon prix' : '<b class="' + (r.ecart < 0 ? 'pos">' + fmt(-r.ecart * 100, 0) + ' % sous' + (court ? '' : ' mon prix') : 'neg">' + fmt(r.ecart * 100, 0) + ' % au-dessus') + '</b>';
 function rowHtml(it){
-  const c = coursOf(it), d = devSym(it.devise), known = !!company(it.nom), hasDoc = window.ATELIER_UI && window.ATELIER_UI.hasDoc(it.nom), rt = ratiosOf(it);
-  if (!known && !rt.at) setTimeout(() => fetchTvRatios(it), 0);
-  return '<tr data-id="' + it.id + '"' + (ui.focus === it.id ? ' class="focus"' : '') + '><td class="lp-name">' + logo(it, 30) + '<div><b>' + esc(it.nom) + '</b><small>Mis à jour le ' + frDate(it.updatedAt) + '</small></div></td>' +
-    '<td class="lp-num"><b>' + fmt(c.v, 2) + ' ' + d + '</b><small>' + (c.v == null ? 'à saisir' : c.auto ? 'cours de l\'appli' : 'saisi') + '</small></td>' +
-    '<td class="lp-num lp-r"><b>' + (rt.div == null ? '—' : fmt(rt.div, 2) + ' %') + '</b><small>rendement</small></td>' +
-    '<td class="lp-num lp-r"><b>' + (rt.pfcf == null ? '—' : fmt(rt.pfcf, 1) + 'x') + '</b><small>P/FCF actuel</small></td>' +
-    '<td class="lp-num"><b>' + fmt(num(it.base), 2) + ' ' + d + '</b><small>' + esc(it.metric || '') + (Object.values(it.sc || {}).some(x => x && num(x.base) != null) ? ' · base propre à un scénario' : '') + (num(it.dette) ? ' · dette ' + fmt(num(it.dette), 2) : '') + '</small></td>' +
-    SC.map(s => cell(it, s[0], s[2], d)).join('') +
-    '<td class="lp-acts">' + (known ? '<button type="button" data-a="analyse" title="Ouvrir dans l\'onglet Analyse">📊</button>' : '') +
-    (RO && !hasDoc ? '' : '<button type="button" data-a="dossier" title="' + (hasDoc ? 'Ouvrir le dossier dans l\'Atelier d\'analyses' : 'Créer le dossier dans l\'Atelier d\'analyses') + '">🗂' + (hasDoc ? '' : '＋') + '</button>') +
-    ((it.history || []).length ? '<button type="button" data-a="hist" title="Anciennes valorisations (' + it.history.length + ')"' + (ui.hist && ui.hist[it.id] ? ' class="on"' : '') + '>🕘</button>' : '') +
-    (RO ? '' : '<button type="button" data-a="edit" title="Modifier">✏</button><button type="button" data-a="del" title="Mettre à la corbeille">🗑</button>') + '</td></tr>' +
-    (it.note ? '<tr class="lp-note"' + '><td colspan="9">📝 ' + esc(it.note) + '</td></tr>' : '') +
-    (ui.hist && ui.hist[it.id] ? histHtml(it, d) : '');
+  const c = coursOf(it), d = devSym(it.devise), rt = ratiosOf(it), r = calc(it, 'real'), open = !!ui.det[it.id];
+  if (!company(it.nom) && !rt.at) setTimeout(() => fetchTvRatios(it), 0);
+  return '<div class="pl-it' + (open ? ' open' : '') + (ui.focus === it.id ? ' focus' : '') + '" data-id="' + it.id + '"><button type="button" class="pl-row" data-a="open" aria-expanded="' + open + '">' +
+    '<span class="pl-n">' + logo(it, 36) + '<span><b>' + esc(it.nom) + '</b>' + (it.sousSecteur ? '<small>' + esc(it.sousSecteur) + '</small>' : '') + '</span></span>' +
+    '<span><span class="pl-l">Cours</span>' + (c.v == null ? '<span class="neg">à saisir</span>' : fmt(c.v, 2) + ' ' + d) + '</span>' +
+    '<span class="pl-j"><span class="pl-l">Mon prix juste</span>' + (r ? fmt(r.juste, 0) + ' ' + d : '<span class="dim">—</span>') + '</span>' +
+    '<span><span class="pl-l">Face à mon prix</span>' + ecartTxt(r, true) + '</span>' +
+    '<span><span class="pl-l">Par an sur 5 ans</span>' + (r && r.rdt != null ? pct(r.rdt * 100, 0) : '<span class="dim">—</span>') + '</span><span class="pl-go" aria-hidden="true">›</span></button>' +
+    (open ? detHtml(it, c, d, rt) : '') + '</div>';
+}
+function detHtml(it, c, d, rt){
+  const known = !!company(it.nom), hasDoc = window.ATELIER_UI && window.ATELIER_UI.hasDoc(it.nom), n = (it.history || []).length, hOpen = ui.hist && ui.hist[it.id];
+  const fact = (t, v) => '<div><span>' + t + '</span>' + v + '</div>';
+  return '<div class="pl-det"><div class="pl-sc">' + SC.map(s => { const r = calc(it, s[0]);
+      return '<div><span style="color:' + COL[s[0]] + '">' + s[1] + '</span>' + (r ? '<b>' + fmt(r.juste, 2) + ' ' + d + '</b><small>' + ecartTxt(r) + '</small><small>Dans 5 ans : ' + fmt(r.p5, 2) + ' ' + d + (r.rdt != null ? ', ' + pct(r.rdt * 100, 1) + ' par an' : '') + '</small><small class="dim">Multiple ' + fmt(r.mult, 1) + 'x' + (r.cagr != null ? ', croissance ' + fmt(r.cagr, 1) + ' % par an' : '') + '</small>' : '<b class="dim">—</b><small>À remplir</small>') + '</div>'; }).join('') + '</div>' +
+    '<div class="pl-facts">' + fact(esc(it.metric || 'Base'), fmt(num(it.base), 2) + ' ' + d + (Object.values(it.sc || {}).some(x => x && num(x.base) != null) ? ' (autre base dans un scénario)' : '')) +
+      (num(it.dette) ? fact('Dette nette par action', fmt(num(it.dette), 2) + ' ' + d) : '') + fact('Rendement du dividende', rt.div == null ? '—' : fmt(rt.div, 2) + ' %') + fact('P/FCF actuel', rt.pfcf == null ? '—' : fmt(rt.pfcf, 1) + 'x') +
+      fact('Origine du cours', c.v == null ? 'à saisir' : c.auto ? 'TradingView' : 'saisi à la main') + fact('Mis à jour le', frDate(it.updatedAt) || '—') + '</div>' +
+    (it.note ? '<p>📝 ' + esc(it.note) + '</p>' : '') +
+    '<div class="pl-acts">' + (RO ? '' : '<button type="button" class="main" data-a="edit">Modifier mes prix</button>') + (known ? '<button type="button" data-a="analyse">Ouvrir la fiche</button>' : '') +
+      (RO && !hasDoc ? '' : '<button type="button" data-a="dossier">' + (hasDoc ? 'Dossier de l\'Atelier' : 'Créer le dossier dans l\'Atelier') + '</button>') +
+      (n ? '<button type="button" data-a="hist" aria-expanded="' + !!hOpen + '">Anciennes valorisations (' + n + ')</button>' : '') + (RO ? '' : '<button type="button" data-a="del">Mettre à la corbeille</button>') + '</div>' + (n && hOpen ? histHtml(it, d) : '') + '</div>';
 }
 // Anciennes valorisations d'une fiche (les plus récentes d'abord), recalculées avec le cours d'aujourd'hui
 function histHtml(it, d){
-  return '<tr class="lp-hist"><td colspan="9"><div class="lp-hist-box"><b>Anciennes valorisations</b><table><thead><tr><th>Date</th><th>Source</th><th>Base</th>' + SC.map(s => '<th style="color:' + s[2] + '">' + s[1] + '</th>').join('') + '</tr></thead><tbody>' +
+  return '<div class="pl-hist"><table><thead><tr><th>Date</th><th>Source</th><th>Base</th>' + SC.map(s => '<th>' + s[1] + '</th>').join('') + '</tr></thead><tbody>' +
     it.history.map(h => { const tmp = Object.assign({}, it, { base: h.base, dette: h.dette, sc: h.sc || {}, cours: h.cours != null ? h.cours : it.cours });
       return '<tr><td>' + (h.at ? frDate(h.at) : '—') + '</td><td>' + esc(h.source || 'saisie') + '</td><td>' + fmt(num(h.base), 2) + ' ' + d + '<small> ' + esc(h.metric || '') + '</small></td>' +
         SC.map(s => { const r = calc(tmp, s[0]); return '<td>' + (r ? '<b>' + fmt(r.juste, 2) + ' ' + d + '</b><small> · ' + fmt(r.mult, 1) + 'x' + (r.cagr != null ? ' · ' + fmt(r.cagr, 1) + ' %' : '') + '</small>' : '—') + '</td>'; }).join('') + '</tr>'; }).join('') +
-    '</tbody></table></div></td></tr>';
+    '</tbody></table></div>';
 }
 function render(){
   const pg = $(PAGE_ID); if (!pg) return;
@@ -156,30 +161,35 @@ function render(){
     pg.innerHTML = '<div class="at-off"><h2>🎯 Prix par secteur</h2><p>' + (loadErr ? 'Lecture impossible : ' + esc(loadErr) : location.protocol === 'https:' ? 'La liste n\'a pas encore été publiée en ligne.' : 'Le serveur local ne répond pas, ou c\'est une ancienne version : ferme l\'appli puis relance le raccourci Bureau « Wolf Analysis ».') + '</p><button type="button" class="at-btn gold" id="lpRetry">Réessayer</button></div>';
     $('lpRetry').onclick = () => onShow(true); return;
   }
-  const q = norm(ui.q), all = Object.values(D.items).filter(it => !q || norm(it.nom + ' ' + (it.sousSecteur || '')).includes(q));
+  const q = norm(ui.q), every = Object.values(D.items), all = every.filter(it => !q || norm(it.nom + ' ' + (it.sousSecteur || '')).includes(q));
   const groups = sectors().map(s => ({ key: s.key, label: s.label })).concat([{ key: '', label: 'Sans secteur' }]);
-  const head = '<thead><tr><th>Entreprise</th><th>Cours</th><th>Dividende</th><th>P/FCF</th><th>Base retenue</th>' + SC.map(s => '<th style="color:' + s[2] + '">' + s[1] + '</th>').join('') + '<th></th></tr></thead>';
+  const count = k => every.filter(it => (it.secteur || '') === k).length, ec = it => { const r = calc(it, 'real'); return r && r.ecart != null ? r.ecart : 99; };
+  const cols = '<div class="pl-cols" aria-hidden="true"><span>Entreprise</span><span>Cours</span><span>Mon prix juste</span><span>Face à mon prix</span><span>Par an, 5 ans</span><span></span></div>';
+  if (ui.sec !== null && ui.sec !== '_prix' && !groups.some(g => g.key === ui.sec)) ui.sec = null;
+  const chip = (k, l, n) => '<button type="button" data-sec="' + (k === null ? '_all' : k) + '" aria-pressed="' + (ui.sec === k) + '">' + esc(l) + (n == null ? '' : ' <small>' + n + '</small>') + '</button>';
+  const chips = every.length ? '<div class="pl-secs" role="group" aria-label="Secteur">' + chip(null, 'Tous', every.length) + chip('_prix', 'Les moins chères d\'abord') + groups.filter(g => count(g.key)).map(g => chip(g.key, g.label, count(g.key))).join('') + '</div>' : '';
   let body = '';
-  groups.forEach(g => {
+  if (ui.sec === '_prix' && !q){
+    body = '<section class="ck-card pl-card">' + cols + all.slice().sort((a, b) => ec(a) - ec(b) || a.nom.localeCompare(b.nom, 'fr')).map(rowHtml).join('') + '</section>';
+  } else groups.forEach(g => {
+    if (ui.sec !== null && !q && ui.sec !== g.key) return;
     const list = all.filter(it => (it.secteur || '') === g.key).sort((a, b) => String(a.sousSecteur || '~').localeCompare(String(b.sousSecteur || '~'), 'fr') || a.nom.localeCompare(b.nom, 'fr'));
-    // une ligne de titre par sous-secteur
-    const rowsHtml = () => { let last = null, h = ''; list.forEach(it => { const ss = it.sousSecteur || 'Autres'; if (ss !== last){ h += '<tr class="lp-sub"><td colspan="9">' + esc(ss) + '</td></tr>'; last = ss; } h += rowHtml(it); }); return h; };
-    if (!list.length && (q || g.key === '' || RO)) return;
-    const open = ui.open[g.key] !== false;
-    body += '<section class="lp-sec"><header><button type="button" class="lp-sec-h" data-tog="' + g.key + '">' + (open ? '▾' : '▸') + ' ' + esc(g.label) + ' <small>' + list.length + '</small></button>' +
-      (RO ? '' : '<button type="button" class="at-btn sm" data-add="' + g.key + '">＋ Ajouter une entreprise</button>' + (window.WOLF_PUB && list.length ? '<button type="button" class="at-btn sm" data-pub="' + g.key + '" title="Créer une publication avec les bonnes affaires de ce secteur">📤 Publier</button>' : '')) + '</header>' +
-      (open ? (list.length ? '<div class="lp-scroll"><table class="lp-table">' + head + '<tbody>' + rowsHtml() + '</tbody></table></div>' : '<p class="at-empty">Aucune entreprise dans ce secteur pour l\'instant.</p>') : '') + '</section>';
+    if (!list.length) return;
+    body += '<section class="ck-card pl-card"><header><h2>' + esc(g.label) + '</h2>' + (RO ? '' : '<div>' + (window.WOLF_PUB ? '<button type="button" class="ck-link" data-pub="' + g.key + '" title="Créer une publication avec les bonnes affaires de ce secteur">Publier</button>' : '') + '<button type="button" class="ck-link" data-add="' + g.key + '">Ajouter ici</button></div>') + '</header>' + cols + list.map(rowHtml).join('') + '</section>';
   });
-  pg.innerHTML = '<div class="lp"><div class="lp-top"><div><div class="section-label" style="margin:0;">🎯 Prix par secteur</div><p class="at-faint">Mes prix par scénario, avec la base, la croissance et le multiple que j\'ai retenus. Prix juste = base × multiple ; prix à 5 ans = base × (1 + croissance)⁵ × multiple.</p></div>' +
-    '<div class="lp-top-r"><span class="at-status" id="lpStatus"></span><input type="search" class="at-search" id="lpSearch" placeholder="Rechercher une entreprise…" value="' + esc(ui.q) + '">' + (RO ? '' : '<button type="button" class="at-btn gold" data-add="">＋ Ajouter une entreprise</button>') + '</div></div>' +
-    (conflict ? '<div class="at-conflict">⚠ Liste modifiée dans un autre onglet : recharge la page avant de continuer.</div>' : '') + body +
-    (!RO && D.trash.length ? '<section class="lp-sec"><header><button type="button" class="lp-sec-h" data-tog="_trash">' + (ui.open._trash ? '▾' : '▸') + ' Corbeille <small>' + D.trash.length + '</small></button></header>' +
+  if (!body) body = '<section class="ck-card"><p style="margin:0">' + (q ? 'Aucune entreprise ne correspond à « ' + esc(ui.q) + ' ».' : 'Aucune entreprise pour l\'instant. Ajoute la première avec le bouton en haut.') + '</p></section>';
+  pg.innerHTML = '<div class="ck-page"><div class="pl-head"><div><h1>Prix par secteur</h1><p class="dim">Mon prix juste réaliste pour chaque entreprise. Clique sur une ligne pour voir les trois scénarios et les modifier.</p></div>' +
+    '<div class="pl-tools"><span class="at-status" id="lpStatus"></span><input type="search" class="pl-search" id="lpSearch" placeholder="Chercher" aria-label="Chercher une entreprise" value="' + esc(ui.q) + '">' + (RO ? '' : '<button type="button" class="pl-add" data-add="">Ajouter une entreprise</button>') + '</div></div>' +
+    (conflict ? '<div class="at-conflict">⚠ Liste modifiée dans un autre onglet : recharge la page avant de continuer.</div>' : '') + chips + body +
+    (!RO && D.trash.length ? '<section class="ck-card pl-card"><button type="button" class="ck-link" data-tog="_trash" aria-expanded="' + !!ui.open._trash + '">Corbeille (' + D.trash.length + ')</button>' +
       (ui.open._trash ? D.trash.map((t, i) => '<div class="at-trash-row"><span>' + esc(t.nom) + '</span><small>' + frDate(t.deletedAt) + '</small><button type="button" class="at-btn sm" data-restore="' + i + '">↶ Restaurer</button></div>').join('') : '') + '</section>' : '') +
     '</div><div id="lpModalHost"></div>';
   status(); wire();
   if (ui.modal) renderModal();
-  if (ui.focus){ const tr = pg.querySelector('tr.focus'); if (tr) tr.scrollIntoView({ block: 'center' }); setTimeout(() => { ui.focus = null; }, 2500); }
+  if (ui.focus){ const el = pg.querySelector('.pl-it.focus'); if (el) el.scrollIntoView({ block: 'center' }); setTimeout(() => { ui.focus = null; }, 2500); }
 }
+// Montre une entreprise précise : ligne ouverte, filtre remis sur « Tous » si elle n'y serait pas visible.
+function focusOn(id){ ui.focus = id; ui.det[id] = true; ui.q = ''; if (ui.sec !== null && ui.sec !== '_prix') ui.sec = null; }
 function wire(){
   const pg = $(PAGE_ID), s = $('lpSearch');
   if (s) s.oninput = () => { ui.q = s.value; const p = s.selectionStart; render(); const n = $('lpSearch'); n.focus(); n.setSelectionRange(p, p); };
@@ -187,10 +197,12 @@ function wire(){
     const b = e.target.closest('button'); if (!b || b.closest('#lpModalHost')) return;
     const ds = b.dataset;
     if (ds.pub !== undefined && window.WOLF_PUB){ WOLF_PUB.open('deals', { sec: ds.pub, pick: null }); return; }
-    if (ds.tog !== undefined){ ui.open[ds.tog] = ds.tog === '_trash' ? !ui.open._trash : ui.open[ds.tog] === false; return render(); }
+    if (ds.sec !== undefined){ ui.sec = ds.sec === '_all' ? null : ds.sec; ui.q = ''; return render(); }
+    if (ds.tog !== undefined){ ui.open._trash = !ui.open._trash; return render(); }
     if (ds.add !== undefined){ ui.modal = { it: { id: null, nom: '', secteur: ds.add, sousSecteur: '', devise: 'EUR', metric: METRICS[0], sc: { pess: {}, real: {}, opt: {} } } }; return renderModal(); }
     if (ds.restore !== undefined){ const t = D.trash.splice(+ds.restore, 1)[0]; if (t){ delete t.deletedAt; D.items[t.id] = t; markDirty(); } return render(); }
-    const tr = b.closest('tr[data-id]'), it = tr && D.items[tr.dataset.id]; if (!it) return;
+    const tr = b.closest('[data-id]'), it = tr && D.items[tr.dataset.id]; if (!it) return;
+    if (ds.a === 'open'){ ui.det[it.id] = !ui.det[it.id]; ui.focus = null; render(); const nb = pg.querySelector('[data-id="' + it.id + '"] .pl-row'); if (nb) nb.focus({ preventScroll: true }); return; }
     if (ds.a === 'edit'){ ui.modal = { it: JSON.parse(JSON.stringify(it)) }; return renderModal(); }
     if (ds.a === 'del'){ delete D.items[it.id]; it.deletedAt = new Date().toISOString(); D.trash.unshift(it); markDirty(); return render(); }
     if (ds.a === 'hist'){ ui.hist = ui.hist || {}; ui.hist[it.id] = !ui.hist[it.id]; return render(); }
@@ -207,17 +219,19 @@ function renderModal(){
   host.innerHTML = '<div class="at-modal-bg"><div class="at-modal lp-modal"><h3>' + (it.id ? 'Modifier ' + esc(it.nom) : 'Ajouter une entreprise') + '</h3>' +
     '<div class="at-row2"><label>Entreprise<input type="text" class="at-in" id="lpNom" list="lpNames" autocomplete="off" value="' + esc(it.nom) + '"><datalist id="lpNames">' + names.map(n => '<option value="' + esc(typeof fmpDisplayName === 'function' ? fmpDisplayName(n) : n) + '">').join('') + '</datalist></label>' +
     '<label>Secteur<select class="at-sel" id="lpSec"><option value="">— Sans secteur —</option>' + sectors().map(s => '<option value="' + s.key + '"' + (it.secteur === s.key ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select></label></div>' +
-    '<div class="at-row2"><label>Sous-secteur<input type="text" class="at-in" id="lpSub" list="lpSubs" value="' + esc(it.sousSecteur || '') + '"><datalist id="lpSubs">' + subs.map(s => '<option value="' + esc(s) + '">').join('') + '</datalist></label>' +
-    '<label>Devise<select class="at-sel" id="lpDev">' + ['EUR', 'USD', 'GBP', 'GBX', 'CHF', 'JPY', 'SEK', 'DKK', 'CAD', 'HKD'].map(d => '<option' + (it.devise === d ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></label></div>' +
     '<div class="lp-fill"><button type="button" class="at-btn sm" id="lpFill">↺ Préremplir depuis l\'onglet Analyse</button><span class="at-faint" id="lpFillMsg">Cours, FCF par action, secteur et devise connus de l\'appli.</span></div>' +
     '<div class="lp-grid3"><label>Cours actuel<input type="text" inputmode="decimal" class="at-in" id="lpCours" value="' + v(it.cours) + '" placeholder="auto si l\'entreprise est connue"></label>' +
     '<label>Base utilisée<select class="at-sel" id="lpMetric">' + METRICS.map(x => '<option' + (it.metric === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
     '<label>Valeur de la base (par action)<input type="text" inputmode="decimal" class="at-in" id="lpBase" value="' + v(it.base) + '" placeholder="ex. 12,40"></label></div>' +
-    '<label>Dette nette par action à retirer (EV/EBITDA seulement, sinon vide)<input type="text" inputmode="decimal" class="at-in" id="lpDette" value="' + v(it.dette) + '" placeholder="vide = 0"></label>' +
     '<div class="lp-scs">' + SC.map(s => { const x = (it.sc || {})[s[0]] || {};
       return '<div class="lp-scf" style="--c:' + s[2] + '"><b>' + s[1] + '</b><label>Croissance par an (%)<input type="text" inputmode="decimal" class="at-in" data-sc="' + s[0] + '" data-f="cagr" value="' + v(x.cagr) + '"></label>' +
-        '<label>Multiple<input type="text" inputmode="decimal" class="at-in" data-sc="' + s[0] + '" data-f="mult" value="' + v(x.mult) + '"></label><label title="Vide = la base commune ci-dessus">Base propre à ce scénario<input type="text" inputmode="decimal" class="at-in" data-sc="' + s[0] + '" data-f="base" value="' + v(x.base) + '" placeholder="vide = base commune"></label><div class="lp-prev" data-prev="' + s[0] + '"></div></div>'; }).join('') + '</div>' +
+        '<label>Multiple<input type="text" inputmode="decimal" class="at-in" data-sc="' + s[0] + '" data-f="mult" value="' + v(x.mult) + '"></label><div class="lp-prev" data-prev="' + s[0] + '"></div></div>'; }).join('') + '</div>' +
     '<label>Note (facultatif)<input type="text" class="at-in" id="lpNote" value="' + esc(it.note || '') + '" placeholder="ex. multiple = médiane P/FCF sur 10 ans"></label>' +
+    '<details class="lp-more"' + (num(it.dette) || SC.some(s => num(((it.sc || {})[s[0]] || {}).base) != null) ? ' open' : '') + '><summary>Plus de réglages (devise, sous-secteur, dette, base différente par scénario)</summary>' +
+    '<div class="at-row2"><label>Sous-secteur<input type="text" class="at-in" id="lpSub" list="lpSubs" value="' + esc(it.sousSecteur || '') + '"><datalist id="lpSubs">' + subs.map(s => '<option value="' + esc(s) + '">').join('') + '</datalist></label>' +
+    '<label>Devise<select class="at-sel" id="lpDev">' + ['EUR', 'USD', 'GBP', 'GBX', 'CHF', 'JPY', 'SEK', 'DKK', 'CAD', 'HKD'].map(d => '<option' + (it.devise === d ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></label></div>' +
+    '<label>Dette nette par action à retirer (EV/EBITDA seulement, sinon vide)<input type="text" inputmode="decimal" class="at-in" id="lpDette" value="' + v(it.dette) + '" placeholder="vide = 0"></label>' +
+    '<div class="lp-grid3">' + SC.map(s => '<label>Base, scénario ' + s[1].toLowerCase() + '<input type="text" inputmode="decimal" class="at-in" data-sc="' + s[0] + '" data-f="base" value="' + v(((it.sc || {})[s[0]] || {}).base) + '" placeholder="vide = base commune"></label>').join('') + '</div></details>' +
     '<div class="at-mbtns"><span class="at-warn" id="lpErr"></span><span style="flex:1"></span><button type="button" class="at-btn" id="lpCancel">Annuler</button><button type="button" class="at-btn gold" id="lpOk">Enregistrer</button></div></div></div>';
   const bg = host.firstElementChild, close = () => { ui.modal = null; host.innerHTML = ''; };
   const read = () => { const o = Object.assign({}, it, { nom: $('lpNom').value.trim(), secteur: $('lpSec').value, sousSecteur: $('lpSub').value.trim(), devise: $('lpDev').value, cours: num($('lpCours').value), metric: $('lpMetric').value, base: num($('lpBase').value), dette: num($('lpDette').value), note: $('lpNote').value.trim(), sc: {} });
@@ -241,7 +255,7 @@ function renderModal(){
     if (o.base == null){ $('lpErr').textContent = 'Indique la valeur de la base par action.'; $('lpBase').focus(); return; }
     if (!o.id && Object.values(D.items).some(x => norm(x.nom) === norm(o.nom))){ $('lpErr').textContent = 'Cette entreprise est déjà dans la liste.'; return; }
     const c = company(o.nom); if (c && !o.logo) o.logo = c.logo;
-    o.id = o.id || uid(); o.updatedAt = new Date().toISOString(); D.items[o.id] = o; ui.focus = o.id; ui.open[o.secteur || ''] = true;
+    o.id = o.id || uid(); o.updatedAt = new Date().toISOString(); D.items[o.id] = o; focusOn(o.id);
     markDirty(); close(); render(); };
   if (!it.id) $('lpNom').focus();
 }
@@ -254,7 +268,7 @@ function chip(name){
   const d = devSym(it.devise), parts = SC.map(s => { const r = calc(it, s[0]); return r ? '<span style="color:' + s[2] + '">' + fmt(r.juste, 0) + '</span>' : null; }).filter(Boolean);
   return parts.length ? ' <button type="button" class="at-crumb lp-chip" data-goprix="' + it.id + '" title="Mes prix justes pessimiste / réaliste / optimiste — ouvrir la liste">🎯 ' + parts.join(' · ') + ' ' + d + '</button>' : '';
 }
-async function show(id){ if (typeof switchPage === 'function') switchPage(PAGE_ID); ui.focus = id || null; if (id && D && D.items[id]) ui.open[D.items[id].secteur || ''] = true; await onShow(); }
+async function show(id){ if (typeof switchPage === 'function') switchPage(PAGE_ID); await (D ? null : load()); if (id && D && D.items[id]) focusOn(id); render(); }
 async function snapshot(){ if (!D || RO) await load(); if (!D || RO) return null; return { version: 1, publishedAt: new Date().toISOString(), items: D.items }; }
 async function onShow(force){ if (!D || force === true) await load(); render(); }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-page="' + PAGE_ID + '"]'); if (b) setTimeout(onShow, 0); });
@@ -286,7 +300,7 @@ async function upsertFromValo(p){
   }
   Object.assign(it, { metric: p.metric, base: p.base, dette: p.dette != null ? p.dette : null, sc: p.sc, updatedAt: now, source: 'Valorisation · ' + p.methode });
   if (p.cours != null && !company(it.nom)) it.cours = p.cours;
-  ui.focus = it.id; ui.open[it.secteur || ''] = true;
+  focusOn(it.id);
   dirty = true; saveErr = null; await save();
   if (saveErr) throw new Error(saveErr);
   if (document.getElementById(PAGE_ID) && document.getElementById(PAGE_ID).offsetParent) render();

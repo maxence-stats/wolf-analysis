@@ -122,6 +122,7 @@ def main():
                     help="splits = cours ajustés des divisions et attributions d'actions (graphiques), none = cours réels (portefeuilles)")
     ap.add_argument('--ohlc', action='store_true', help='bougies completes [t, ouverture, plus haut, plus bas, cloture]')
     ap.add_argument('--ttl', type=int, default=1800, help='durée de validité du cache en secondes (0 = toujours relire)')
+    ap.add_argument('--stale', action='store_true', help='derniere copie du disque seulement, sans interroger TradingView (champ "at" = date de la plus ancienne)')
     a = ap.parse_args()
     syms = list(dict.fromkeys(s for s in a.symbols.split(',') if SYM_RE.match(s)))[:80]
     start = dt.date.fromisoformat(a.frm)
@@ -138,6 +139,13 @@ def main():
             except Exception:
                 return None
         return None
+
+    if a.stale:
+        got = {s: read_cache(s) for s in syms}
+        ok = {s: c for s, c in got.items() if c and c.get('data') and c.get('n', 0) >= n - 60}
+        print(json.dumps({"ok": True, "stale": True, "at": min([c.get('ts', 0) for c in ok.values()] or [0]), "data": {s: c['data'] for s, c in ok.items()},
+                          "errors": {s: 'pas de copie' for s in syms if s not in ok}}, separators=(',', ':')))
+        return
 
     out, errs, todo = {}, {}, []
     fred = [s for s in syms if s.startswith('FRED:')]

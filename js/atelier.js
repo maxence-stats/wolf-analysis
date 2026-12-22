@@ -683,7 +683,7 @@ function renderShell(){
     $('atRetry').onclick = () => onShow(true); return;
   }
   const d = doc();
-  pg.className = 'page active at-page' + (ui.video ? ' at-video' : '') + (ui.side ? '' : ' at-noside') + (RO ? ' at-ro' : '');
+  pg.className = 'page' + (pg.classList.contains('active') ? ' active' : '') + ' at-page' + (ui.video ? ' at-video' : '') + (ui.side ? '' : ' at-noside') + (RO ? ' at-ro' : '');
   pg.innerHTML = (conflict ? '<div class="at-conflict">⚠ Ce fichier a été modifié depuis un autre onglet : tes dernières modifications ici ne sont pas enregistrées. <button type="button" class="at-btn" id="atReload">Recharger la dernière version</button></div>' : '') +
     '<div class="at-layout aw-layout"><aside class="at-side" id="atSide">' + sideHtml() + '</aside><section class="at-main aw-main" id="atMain">' + (d ? docHtml(d) : homeHtml()) + '</section></div>' +
     '<div id="atModalHost"></div><div id="awEditHost"></div>';
@@ -2132,7 +2132,7 @@ document.addEventListener('fullscreenchange', () => setTimeout(() => fitScreens(
 // ---------- Vue « Écrans » : un écran à la fois, comme dans la vidéo ----------
 function renderEcrans(host){
   const v = ver(), list = ecranList(v), d = doc();
-  if (!list.length){ host.innerHTML = '<p class="at-empty big">Cette version n\'a pas d\'écrans (import au contrat wolf-atelier/3 seulement).</p>'; return; }
+  if (!list.length){ host.innerHTML = '<p class="at-empty big">Pas encore de diaporama pour cette entreprise. Il se remplit avec le dossier préparé par ChatGPT : bouton d\'import en haut de l\'Atelier, puis reviens ici.</p>'; return; }
   ui.scr = ui.scr && ui.scr.doc === d.id && ui.scr.ver === v.id ? ui.scr : { doc: d.id, ver: v.id, i: 0 };
   loadLive();   // cours du jour du tournage (écran de valorisation)
   const i = Math.max(0, Math.min(list.length - 1, ui.scr.i)); ui.scr.i = i;
@@ -3049,6 +3049,7 @@ async function openFor(name, o){
   let d = Object.values(D.docs).find(x => x.type === 'entreprise' && norm(x.titre) === norm(name));
   if (!d){ if (RO) return; d = createDoc({ type: 'entreprise', titre: name, tpl: 'wolf-entreprise', secteur: (o && o.secteur) || '', sousSecteur: (o && o.sousSecteur) || '', logo: (o && o.logo) || '' }); }
   if (typeof switchPage === 'function') switchPage(PAGE_ID);
+  if (o && o.view) ui.view = o.view;   // « Présenter » de la fiche : ouvre directement les écrans
   openDoc(d.id);
 }
 // Copie destinée au site public : tout sauf la corbeille. Liste des images et PDF réellement utilisés.
@@ -3062,5 +3063,6 @@ async function snapshot(){
   }));
   return { data: { version: 1, publishedAt: new Date().toISOString(), docs: D.docs }, media: [...media] };
 }
-window.ATELIER_UI = { onShow, openFor, snapshot, tvRowsFor, addYearEndPrices, hasDoc: name => !!(D && Object.values(D.docs).some(x => x.type === 'entreprise' && norm(x.titre) === norm(name))), _state: () => ({ D, ui, RO }), _test: { migrateVersion, resolveBind, seriesData, keyFigure, addCard, openBig, valoRes, coursNow, importCreate, renderImport, ecranList, scrGo, fitScreens } };
+let ensureP = null;   // lecture des dossiers sans ouvrir l'onglet (fiche entreprise : « dossier ouvert ? »)
+window.ATELIER_UI = { ensure: () => D ? Promise.resolve() : (ensureP = ensureP || load().finally(() => { ensureP = null; })), onShow, openFor, snapshot, tvRowsFor, addYearEndPrices, hasDoc: name => !!(D && Object.values(D.docs).some(x => x.type === 'entreprise' && norm(x.titre) === norm(name))), hasEcrans: name => { const d = D && Object.values(D.docs).find(x => x.type === 'entreprise' && norm(x.titre) === norm(name)); return !!(d && ecranList(ver(d)).length); }, _state: () => ({ D, ui, RO }), _test: { migrateVersion, resolveBind, seriesData, keyFigure, addCard, openBig, valoRes, coursNow, importCreate, renderImport, ecranList, scrGo, fitScreens } };
 })();

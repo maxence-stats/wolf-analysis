@@ -15,11 +15,14 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <link rel="stylesheet" href="css/style.css?v=20261222b">
+<link rel="stylesheet" href="css/cockpit.css?v=20261222z">
 </head>
 <body>
+<!-- Menu à gauche (Investir / YouTube / Réserve) : rempli par js/cockpit.js -->
+<aside id="ckNav"></aside>
 <div class="wrap">
 
   <div class="brand-bar">
@@ -71,23 +74,6 @@
 
   <div id="dashboard">
 
-    <div class="page-nav">
-      <button class="page-nav-btn active" data-page="pageAnalyse">Analyse</button>
-      <button class="page-nav-btn" data-page="pageMesPortefeuilles" data-group="portfolio">💼 Portefeuille</button>
-      <button class="page-nav-btn" data-page="pageUnivers" data-group="screener">🔍 Screener</button>
-      <button class="page-nav-btn" data-page="pageAtelier">🗂 Atelier d'analyses</button>
-      <button class="page-nav-btn" data-page="pagePrix">🎯 Prix par secteur</button>
-      <button class="page-nav-btn" data-page="pagePublications">📣 Publications</button>
-      <button class="page-nav-btn" data-page="pageStudio">🎬 Studio</button>
-      <button class="page-nav-btn" data-page="pageLive">🎙 Le Live</button>
-      <button class="page-nav-btn" data-page="pageRevue">Revue de la semaine</button>
-      <button class="page-nav-btn" data-page="pageMacroCredit" data-group="macro">Macroéconomie</button>
-      <button class="page-nav-btn" data-page="pageWolfLabo">🧪 Wolf Labo</button>
-      <button class="page-nav-btn" data-page="pagePdfEditor">🖊️ Éditeur PDF</button>
-      <!-- 2026-12-21 : Cerveau numérique, Alertes et Idées rangés dans « ⋯ Autres » (demande de l'utilisateur : nav plus simple) -->
-      <button class="page-nav-btn" data-page="pageCerveau" data-group="autres">⋯ Autres</button>
-    </div>
-
     <div class="page-subnav" id="portfolioSubnav" style="display:none;">
       <!-- 2026-11-08 : les anciennes pages « Wolf Portfolio » et « Perso (PEA/CTO) » (lues dans le Google Sheet) sont retirées
            de la navigation : tout passe par « Mes portefeuilles » (fichier sur disque). Leur code reste en place, inactif. -->
@@ -99,14 +85,15 @@
 
     <div class="page-subnav" id="screenerSubnav" style="display:none;">
       <!-- 2026-12-21 : Secteur, Watchlist et Listes TradingView retirés de la navigation (remplacés par Mon univers) ; code gardé -->
+      <button class="page-subnav-btn" data-page="pageEntreprises">← Entreprises</button>
       <button class="page-subnav-btn active" data-page="pageUnivers">🌐 Wolf Univers</button>
       <button class="page-subnav-btn" data-page="pageClassement">Classement</button>
+      <button class="page-subnav-btn" data-page="pagePrix">Prix par secteur</button>
       <button class="page-subnav-btn" data-page="pageComparaison">Comparaison</button>
-      <button class="page-subnav-btn" data-page="pageTierList">Tier List</button>
-      <button class="page-subnav-btn" data-page="pageFiltres">Filtres</button>
+      <button class="page-subnav-btn" data-page="pageAtelier">Atelier d'analyses</button>
     </div>
 
-    <div class="page-subnav" id="analyseSubnav" style="display:flex;">
+    <div class="page-subnav" id="analyseSubnav" style="display:none;">
       <button class="page-subnav-btn active" data-page="pageAnalyse">Vue d'ensemble</button>
       <button class="page-subnav-btn" data-page="pageValorisation">Valorisation</button>
       <button class="page-subnav-btn" data-page="pageDocuments">Documents financiers</button>
@@ -114,20 +101,21 @@
       <button class="page-subnav-btn" data-page="pageRevenus" style="display:none" title="TradingView ne publie pas la répartition des revenus par zone ou par activité">Revenus</button>
     </div>
 
-    <div class="page-subnav" id="autresSubnav" style="display:none;">
-      <button class="page-subnav-btn active" data-page="pageCerveau">Cerveau numérique</button>
-      <button class="page-subnav-btn" data-page="pageAlertes">Alertes</button>
-      <button class="page-subnav-btn" data-page="pageIdees">Idées</button>
-    </div>
-
     <div class="page-subnav" id="macroSubnav" style="display:none;">
-      <button class="page-subnav-btn active" data-page="pageMacroCredit">Crédit</button>
-      <button class="page-subnav-btn" data-page="pageMacroSecteur">Secteur</button>
+      <button class="page-subnav-btn active" data-page="pageMacroSecteur">Secteur</button>
+      <button class="page-subnav-btn" data-page="pageMacroCredit">Crédit</button>
       <button class="page-subnav-btn" data-page="pageMacroEco">Macroéconomie</button>
       <button class="page-subnav-btn" data-page="pageMacroCycleRead">Lecture du Cycle</button>
     </div>
 
-    <div id="pageAnalyse" class="page active">
+    <!-- Accueil du cockpit Investir : js/cockpit.js -->
+    <div id="pageAccueil" class="page active"></div>
+    <!-- Entreprises (ma liste, par filière, comparer) : js/entreprises.js -->
+    <div id="pageEntreprises" class="page"></div>
+    <!-- Programme YouTube : js/blocs.js -->
+    <div id="pageYoutube" class="page"><div id="plPlan"></div><div id="plIdees"></div><div id="ytReste"></div></div>
+
+    <div id="pageAnalyse" class="page">
     <div class="header">
       <div class="logo-box"><img id="logoImg" alt="Logo entreprise"></div>
       <div class="id-block">
@@ -150,6 +138,10 @@
       </div>
     </div>
 
+    <!-- Fiche : décision en haut, chiffres détaillés au clic (js/blocs.js) -->
+    <div class="en-tabs bl-tabs" id="ficheTabs"><div role="group" aria-label="Vue"><button type="button" data-f="dec" aria-pressed="true">Décision</button><button type="button" data-f="chi" aria-pressed="false">Tous les chiffres</button></div></div>
+    <div id="ficheTop"></div>
+
     <!-- Jauge remplacée par le graphique « Valorisation » (refonte v3) : masquée, gardée pour les exports PDF / panier -->
     <div class="gauge-card" style="display:none;">
       <div class="gauge-top">
@@ -167,8 +159,8 @@
 
     <div class="section-label">Ratios clés</div>
     <div class="ratio-grid">
-      <div class="ratio-card"><div class="k">Prix juste</div><div class="v" id="rPrixJuste">—</div><div class="sub">valorisation intrinsèque</div></div>
-      <div class="ratio-card"><div class="k">Écart de valeur</div><div class="v" id="rEcart">—</div><div class="sub">cours vs prix juste</div></div>
+      <div class="ratio-card"><div class="k">Estimation automatique</div><div class="v" id="rPrixJuste">—</div><div class="sub">P/FCF médian, ce n’est pas ton prix juste</div></div>
+      <div class="ratio-card"><div class="k">Écart de valeur</div><div class="v" id="rEcart">—</div><div class="sub">cours face à cette estimation</div></div>
       <div class="ratio-card"><div class="k">Rendement du dividende</div><div class="v" id="rRendDiv">—</div><div class="sub" id="rRendDivSub">sur prix actuel</div></div>
       <div class="ratio-card"><div class="k">Rendement total estimé, 5 ans</div><div class="v" id="rRend5">—</div><div class="sub">retour à la juste valeur + dividende</div></div>
       <div class="ratio-card"><div class="k">FCF PEG</div><div class="v" id="rFcfpeg">—</div><div class="sub">prix / FCF rapporté à la croissance</div></div>
@@ -498,11 +490,9 @@
       </div>
       <div id="valoBtcRoot" class="tdb-root"></div>
       <div class="section-label" id="valorisationSectionLabel" style="display:none;">Simulations scénarisées</div>
-      <p class="valo-intro">Le FCF (ou l'OCF/l'EPS selon le mode choisi) est rempli automatiquement depuis les
-        derniers résultats, mais reste modifiable directement dans la tuile ci-dessous (↺ pour revenir à la valeur
-        automatique). Ajuste aussi la croissance et le multiple de chaque scénario — Prix Juste = Métrique × Médiane.</p>
 
 
+      <div id="voRef"></div>
       <div class="ratio-grid valo-summary">
         <div class="ratio-card"><div class="k">Prix actuel</div><div class="v" id="voPrixActuel">—</div><div class="sub">cours au dernier exercice</div></div>
         <div class="ratio-card"><div class="k" id="voFcfLabel">FCF actuel</div><div class="ratio-card-editable"><input type="number" step="0.01" class="ratio-card-input" id="voFcfActuelInput" placeholder="—"><button class="ratio-card-reset" id="voFcfActuelReset" title="Revenir à la valeur automatique" aria-label="Revenir à la valeur automatique">↺</button></div><div class="sub">dernier exercice, par action — modifiable</div></div>
@@ -516,7 +506,6 @@
 
 
       <div id="valoCols"></div>
-      <div class="scenario-grid" id="scenarioGrid"></div>
 
       <!-- « Où peut aller le cours dans 5 ans » : cours TradingView puis éventail des 3 scénarios (js/app.js, renderValoFan) -->
       <div class="vv-fan">
@@ -541,13 +530,14 @@
            de repli Sheet, bandeau explicite si l'entreprise n'a pas encore été exportée. -->
       <div class="section-label" style="margin-top:14px;" id="voMetricHistoryLabel">Historique FCF (TradingView)</div>
       <div id="voMetricHistoryContent"></div>
-      <div id="voShares"></div>
-      <div id="voFcfNorm"></div>
-      <div id="voCyclic"></div>
+
+      <details class="v3-det"><summary>Entreprise cyclique : FCF normalisé et méthode cyclique</summary><div id="voCyclic"></div><div id="voFcfNorm"></div></details>
+      <details class="v3-det"><summary>Rachats d’actions : pour information, déjà compris dans le FCF par action</summary><div id="voShares"></div></details>
+      <details class="v3-det"><summary>Réglages avancés : dette future, petits graphiques, images à exporter</summary><div class="scenario-grid" id="scenarioGrid"></div></details>
 
       <!-- Calculatrice de valorisation (2026-11-08) : EV/EBITDA « à la main » + calcul libre. Préremplie avec
            l'entreprise affichée (TradingView en direct), tout est modifiable ; rien n'est enregistré. -->
-      <div class="section-label">🧮 Calculatrice</div>
+      <details class="v3-det"><summary>Calculatrice</summary>
       <div class="valo-calc-card">
         <div class="valo-calc-col" id="valoCalcEvCol">
           <div class="valo-calc-head"><h3>EV/EBITDA — prix théorique et rendement à 5 ans</h3>
@@ -583,6 +573,7 @@
         </div>
       </div>
 
+      </details>
       <div class="section-label">Historique de vos objectifs</div>
       <div class="objectifs-card">
         <div class="objectifs-actions">
@@ -600,8 +591,6 @@
     <!-- Documents financiers (2026-11-13) : données TradingView uniquement — historique annuel publié par TradingView
          (companies[nom]) et chiffres des 12 derniers mois en direct (renderDocumentsPage() dans app.js). -->
     <div id="pageDocuments" class="page">
-      <div class="section-label">🧾 Documents financiers</div>
-      <p class="valo-intro">Les comptes de l'entreprise selon TradingView : historique annuel (jusqu'à 20 exercices) et chiffres des 12 derniers mois, relus en direct.</p>
 
       <div class="documents-header">
         <img id="documentsLogo" alt="">
@@ -611,6 +600,7 @@
         </div>
       </div>
 
+      <div id="docTop"></div>
       <div class="documents-tabbar" id="documentsSubnav">
         <button type="button" class="documents-tab-btn active" data-doc-view="annual">Historique annuel</button>
         <button type="button" class="documents-tab-btn" data-doc-view="ttm">12 derniers mois</button>
@@ -1229,6 +1219,7 @@
     </div>
 
     <div id="pageMacroSecteur" class="page">
+      <div id="marcheTop"></div>
       <div class="macro-export-all-row"><button class="macro-export-all-btn" onclick="exportMacroFullPageAsPdf()">⭳ Exporter toute la page en PDF</button></div>
       <!-- Refonte v3 (maquette « Macro A v3 » validée le 2026-11-13) : verdict du loup, données TradingView (js/macro-tv.js) -->
       <div class="mx-status" id="mxStatus" style="display:none;"></div>
@@ -1331,7 +1322,7 @@
 
         <div class="chart-card">
           <div class="chart-card-head">
-            <div><h3>Classement sectoriel</h3><p class="chart-subtitle">Score pondéré 1/2/3 mois (0,5 / 0,3 / 0,2) · flèche = places gagnées ou perdues en une semaine</p></div>
+            <div><h3>Élan des secteurs : le score</h3><p class="chart-subtitle">Autre calcul que « Où va l’argent » (écart avec le marché) : ici, une note qui mélange plusieurs durées. Score pondéré 1/2/3 mois (0,5 / 0,3 / 0,2) · flèche = places gagnées ou perdues en une semaine</p></div>
             <div class="chart-card-actions"><button class="zoom-btn" onclick="openMacroRankingZoom()" aria-label="Agrandir">⤢</button></div>
           </div>
           <div class="range-buttons" id="macroRankingRowButtons">
@@ -1915,33 +1906,37 @@
   </div>
 </div>
 
-<script src="js/stockage-fichier.js?v=20261221c"></script>
-<script src="js/app.js?v=20261222c"></script>
+<script src="js/stockage-fichier.js?v=20261222y"></script>
+<script src="js/app.js?v=20261222za"></script>
 <script src="js/coffre.js?v=20261221a"></script>
 <script src="js/telephone.js?v=20261219a"></script>
-<script src="js/portefeuille-ia.js?v=20261113a"></script>
+<script src="js/portefeuille-ia.js?v=20261222p"></script>
 <script src="js/taille-position.js?v=20261220d"></script>
-<script src="js/mes-portefeuilles.js?v=20261220c"></script>
+<script src="js/mes-portefeuilles.js?v=20261222v"></script>
 <script src="js/valo-multiples.js?v=20261122a"></script>
-<script src="js/liste-prix.js?v=20261202a"></script>
+<script src="js/liste-prix.js?v=20261222w"></script>
 <script src="js/solidite.js?v=20261123c"></script>
 <script src="js/analyse-v3.js?v=20261113d"></script>
 <script src="js/tv-listes.js?v=20261113a"></script>
-<script src="js/univers.js?v=20261222b"></script>
+<script src="js/univers.js?v=20261222c"></script>
 <script src="js/classement-univers.js?v=20261222a"></script>
 <script src="js/macro-tv.js?v=20261222a"></script>
 <script src="js/atelier-paquet.js?v=20261222a"></script>
-<script src="js/atelier.js?v=20261222b"></script>
+<script src="js/atelier.js?v=20261222u"></script>
 <script src="js/publier.js?v=20261221c"></script>
 <script src="js/sauvegardes.js?v=20261122a"></script>
 <script src="js/fiches-these.js?v=20261221b"></script>
 <script src="js/tableau-de-bord.js?v=20261216c"></script>
 <script src="js/publications.js?v=20261220a"></script>
 <script src="js/enregistreur-mp4.js?v=20261220a"></script>
-<script src="js/studio.js?v=20261221f"></script>
+<script src="js/studio.js?v=20261222za"></script>
 <script src="js/analyse-hebdo.js?v=20261221c"></script>
 <script src="js/live.js?v=20261220a"></script>
 <script src="js/stylo.js?v=20261110a"></script>
+<script src="js/cockpit.js?v=20261222za"></script>
+<script src="js/entreprises.js?v=20261222v"></script>
+<script src="js/planning.js?v=20261222z"></script>
+<script src="js/blocs.js?v=20261222za"></script>
 </body>
 </html>
 

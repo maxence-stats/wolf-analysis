@@ -365,6 +365,7 @@ let RO = false, publishedAt = null, rawHist = {};
 let persoBlob = null, persoPlain = null, roInit = false, persoErr = null;
 let S = {};
 let histErr = {}, histLoading = false, histAt = null;
+let histStaleAt = null;   // cours affichés = dernière copie gardée sur le PC (date), tant que TradingView n'a pas répondu
 let ui = { acc: 'patri', period: { k: 'all' }, modal: null, delConfirm: null, msg: null, showAllOps: false, includeOpen: false, saving: false };
 let charts = {};
 let searchTimer = null;
@@ -394,7 +395,8 @@ const newId = acc => acc + '-' + Date.now().toString(36) + '-' + Math.random().t
 const accOfOp = id => ['pea', 'cto', 'wolf'].find(k => D.accounts[k].ops.some(o => o.id === id));
 function logoUrl(sym){
   const s = D && D.symbols[sym];
-  if (s && s.logoid) return 'https://s3-symbol-logo.tradingview.com/' + s.logoid + '--big.svg';
+  const bq = window.BLOCS && BLOCS._Q[sym], lid = (s && s.logoid) || (bq && (bq.logoid || bq['base-currency-logoid']));   // logo absent du fichier : celui lu en direct
+  if (lid) return 'https://s3-symbol-logo.tradingview.com/' + lid + '--big.svg';
   if (ui.modal && ui.modal.symbol === sym && ui.modal.logoid) return 'https://s3-symbol-logo.tradingview.com/' + ui.modal.logoid + '--big.svg';
   try { if (typeof companyLogoUrl === 'function'){ const u = companyLogoUrl(symName(sym)); if (u) return u; } } catch(e){}
   return null;
@@ -496,16 +498,28 @@ function neededSymbols(){
   [...syms].forEach(s => { const c = symCcy(s).toUpperCase(); if (c !== 'EUR' && !s.startsWith('FX_IDC:')) syms.add('FX_IDC:EUR' + (c === 'GBX' ? 'GBP' : c)); });
   return [...syms];
 }
+// Première ouverture : la dernière copie des cours s'affiche tout de suite, avec sa date, pendant la lecture sur TradingView (2026-12-22).
+async function loadHistoryCopy(){
+  try {
+    const syms = neededSymbols(), first = Object.values(D.accounts).flatMap(a => a.ops.map(o => o.date)).sort()[0] || D.config.debut;
+    const j = await (await fetch('/api/tv/history?stale=1&symbols=' + encodeURIComponent(syms.join(',')) + '&from=' + E.addDays(first, -40), { cache: 'no-store' })).json();
+    if (!j.ok || !j.stale || !j.at || syms.some(s => !j.data[s])) return;   // copie incomplète : on attend le direct
+    Object.keys(j.data).forEach(k => { rawHist[k] = j.data[k]; S[k] = Object.assign(E.makeSeries(j.data[k]), { name: j.data[k].name }); });
+    histStaleAt = histAt = new Date(j.at * 1000);
+    render(); window.dispatchEvent(new Event('wolf:cours'));
+  } catch(e){ /* pas de copie : on attend le direct */ }
+}
 async function loadHistory(fresh){
   if (!D || RO) return;
   histLoading = true; render();
+  if (!histAt && !fresh) await loadHistoryCopy();
   const first = Object.values(D.accounts).flatMap(a => a.ops.map(o => o.date)).sort()[0] || D.config.debut;
   try {
     const r = await fetch('/api/tv/history?symbols=' + encodeURIComponent(neededSymbols().join(',')) + '&from=' + E.addDays(first, -40) + (fresh ? '&fresh=1' : ''), { cache: 'no-store' });
     const j = await r.json();
     if (!j.ok) throw new Error(j.error || 'historique indisponible');
     Object.keys(j.data).forEach(k => { rawHist[k] = j.data[k]; S[k] = Object.assign(E.makeSeries(j.data[k]), { name: j.data[k].name }); });
-    histErr = j.errors || {}; histAt = new Date();
+    histErr = j.errors || {}; histAt = new Date(); histStaleAt = null;
     const retry = Object.keys(histErr).filter(k => !/symbol_error|cours du/.test(histErr[k]));
     if (retry.length && !fresh && !loadHistory._retried){ loadHistory._retried = true; setTimeout(() => loadHistory(true), 15000); }
   } catch(e){ histErr = { _: e.message }; }
@@ -595,11 +609,16 @@ function render(){
     body = toolbarHtml() + `<div class="mp-card mp-empty">Aucune opération sur ce compte pour l'instant. Commence par « + Versement » ou « + Achat ».</div>`;
   } else if (!histAt){
     body = `<div class="mp-card mp-empty">⏳ Lecture des cours TradingView…</div>`;
+  } else if (!locked && window.BLOCS){   // vue simple (js/blocs.js) ; le détail complet se déplie
+    body = (c.missing.length ? `<div class="mp-banner err">⚠ Cours introuvables pour ${c.missing.map(s => esc(symName(s))).join(', ')} : les valeurs affichées sont incomplètes.</div>` : '')
+      + lockBar2 + BLOCS.portefeuille(c, positionRows(c).map(r => Object.assign(r, { nom: symName(r.sym), logo: logoUrl(r.sym) })), c.now.cash, allocationHtml(c), gains(c))
+      + toolbarHtml() + `<div class="mp-grid"><div class="mp-card mp-span2">${chartCardHtml(c)}</div><div class="mp-card">${kpiHtml(c, ui.period.k === 'all')}</div></div>`
+      + `<button type="button" class="mp-more" data-mp-more aria-expanded="${!!ui.more}">${ui.more ? 'Replier les détails' : 'Tous les détails : positions, mois par mois, bilan, journal des opérations'}</button>`
+      + (ui.more ? `<div class="mp-card">${positionsHtml(c)}</div><div class="mp-grid mp-grid-eq"><div class="mp-card">${monthsHtml(c)}</div><div class="mp-card">${statsHtml(c)}</div></div><div class="mp-card mp-bl-card">${bilanHtml(c)}</div><div class="mp-card">${analysisHtml(c)}</div><div class="mp-card">${journalHtml()}</div>` : '');
   } else {
     body = (c.missing.length ? `<div class="mp-banner err">⚠ Cours introuvables pour ${c.missing.map(s => esc(symName(s))).join(', ')} : les valeurs et performances affichées sont incomplètes. Clique sur « ↻ Cours » dans un moment.</div>` : '')
-      + lockBar2 + toolbarHtml()
-      + `<div class="mp-grid"><div class="mp-card mp-span2">${chartCardHtml(c)}</div><div class="mp-card">${kpiHtml(c)}</div></div>`
-      + `<div class="mp-grid"><div class="mp-card mp-span2">${positionsHtml(c)}</div><div class="mp-card">${allocationHtml(c)}</div></div>`
+      + lockBar2 + `<div class="mp-grid mp-grid-eq"><div class="mp-card bl-pie">${allocationHtml(c)}</div><div class="mp-card">${kpiHtml(c)}</div></div>` + toolbarHtml()
+      + `<div class="mp-card">${chartCardHtml(c)}</div><div class="mp-card">${positionsHtml(c)}</div>`
       + `<div class="mp-grid mp-grid-eq"><div class="mp-card">${monthsHtml(c)}</div><div class="mp-card">${statsHtml(c)}</div></div>`
       + `<div class="mp-grid"><div class="mp-card mp-bl-card">${bilanHtml(c)}</div></div>`
       + `<div class="mp-card">${analysisHtml(c)}</div>`
@@ -612,7 +631,7 @@ function render(){
   wireEpargne();
   wireScpi();
   const scBg = document.getElementById('mpScBg'); if (scBg){ scBg.scrollTop = scScroll; drawScpiChart(); }
-  if (!patri && c && histAt && typeof Chart !== 'undefined'){ drawPerfChart(c); drawDonut(c, locked); }
+  if (!patri && c && histAt && typeof Chart !== 'undefined'){ drawPerfChart(c); if (document.getElementById('mpDonut')) drawDonut(c, locked); }
   if (ui.modal) wireModal();
 }
 // Pastille de l'heure des cours : la DATE est écrite dès que ce n'est plus aujourd'hui (avant : « Cours de 22:53 » sans date).
@@ -624,7 +643,7 @@ function histPillHtml(){
 }
 function titleHtml(){
   const nErr = Object.keys(histErr).length;
-  return `<div class="mp-title"><div><div class="section-label" style="margin:0;">📒 Mes portefeuilles</div>
+  return `<div class="mp-title"><div><h1 class="mp-h1">Portefeuille</h1>
       <p>${RO ? 'Wolf Portfolio · opérations reçues du PC le ' + (publishedAt ? new Date(publishedAt).toLocaleDateString('fr-FR') + ' à ' + new Date(publishedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') + ' · lecture seule' : 'Fichier sur ton PC, sauvegardé à chaque saisie (copies datées + copie dans Documents) · cours TradingView'}</p></div>
     <div class="mp-title-right">${histLoading ? '<span class="mp-pill">⏳ Mise à jour des cours TradingView…</span>' : histAt ? histPillHtml() : ''}
       ${nErr ? `<span class="mp-pill warn" title="${esc(Object.keys(histErr).join(', '))}">⚠ ${nErr} cours manquant(s)</span>` : ''}
@@ -770,7 +789,14 @@ function toolbarHtml(){
     + `<button class="mp-quick" data-mp-add="RETRAIT">Autre…</button>` : `<span class="mp-hint">Pour saisir, choisis le PEA ou le CTO.</span>`;
   return `<div class="mp-toolbar"><div class="mp-seg">${ys}</div><div class="mp-quicks">${quick}</div></div>`;
 }
-function kpiHtml(c){
+// Gains sur les durées utiles et mois par mois depuis le début, hors versements (js/blocs.js les dessine). Même moteur que la performance.
+function gains(c){
+  const today = c.today, first = E.addDays(E.sortOps(c.ops)[0].date, -1), y = today.slice(0, 4);
+  const per = (l, from) => { if (from && from < first) return null; const R = E.periodRows(c.ops, S, { today, from, step: 'week' }), p = R.length ? E.periodPerf(c.ops, S, R, '0000', '9999') : null; return p ? { l, gain: p.gain, pct: p.twr * 100, mis: (p.v0 > 0 ? p.v0 : 0) + p.net, v1: p.v1 } : null; };
+  return { all: per('Depuis le début'), per: [per('7 jours', E.addDays(today, -7)), per('Ce mois-ci', E.addDays(today.slice(0, 8) + '01', -1)), per('30 jours', E.addDays(today, -30)), per('Cette année', (+y - 1) + '-12-31' < first ? undefined : (+y - 1) + '-12-31')].filter(Boolean),
+    mois: E.monthly(c.ops, S, { today }).map(r => ({ y: +r.to.slice(0, 4), m: +r.to.slice(5, 7), gain: r.v1 - r.v0 - r.flow, r: r.r, miss: (r.missing || []).length > 0 })) };
+}
+function kpiHtml(c, court){
   const p = c.perf; if (!p) return '';
   const per = c.range.label || 'depuis le ' + fmtD(E.addDays(p.rows[0].from, 1));
   // Le chiffre simple (2026-12-16) : argent mis (valeur de départ + versements − retraits) -> valeur aujourd'hui -> gagné.
@@ -778,14 +804,14 @@ function kpiHtml(c){
   const fl = E.replay(c.ops).flows;
   const idxCac = E.sameMoneyIndex(p, fl, S, D.config.cac || 'EURONEXT:PX1'), idxSpx = E.sameMoneyIndex(p, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
   const k = (label, val, sub, kl) => `<div class="mp-kpi"><span>${label}</span><b class="${kl || ''}">${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  return `<h3 class="mp-h">Performance <small>${per}</small></h3>
-  <div class="mp-simple">
+  return `<h3 class="mp-h">${court ? 'Face aux indices' : 'Performance'} <small>${per}</small></h3>
+  ${court ? '' : `<div class="mp-simple">
     <div><span>J'ai mis</span><b>${eur(mis, 0)}</b><small>${p.v0 > 0 ? 'valeur de départ + versements − retraits' : 'versements − retraits'}</small></div>
     <i>→</i>
     <div><span>J'ai aujourd'hui</span><b>${eur(p.v1, 0)}</b><small>titres + liquidités</small></div>
     <i>=</i>
     <div class="mp-simple-res ${cls(p.gain)}"><span>J'ai gagné</span><b>${sEur(p.gain, 0)}</b><em>${pct(simplePct)}</em></div>
-  </div>
+  </div>`}
   <h4 class="mp-h4">Si j'avais mis le même argent, aux mêmes dates, dans un indice</h4>
   <div class="mp-kpis">${[['CAC 40', idxCac], ['S&P 500 (en €)', idxSpx]].map(([n, x]) => x
       ? k(n, sEur(x.gain, 0) + ' <small class="mp-kpi-pct">' + pct(x.pct) + '</small>', (p.gain - x.gain >= 0 ? 'je fais mieux de ' : 'je fais moins bien de ') + eur(Math.abs(p.gain - x.gain), 0), cls(x.gain))
@@ -885,7 +911,7 @@ function buildDonutConfig(c, locked, big){
   const plugins = [];
   if (typeof portfolioSegmentLogosPlugin === 'function') plugins.push(portfolioSegmentLogosPlugin());
   if (wolf) plugins.push(wolfHeadPlugin());
-  const ds = { data: d.vals, backgroundColor: d.colors, borderColor: '#151A1F', borderWidth: big ? 3 : 2, hoverOffset: 8 };
+  const ds = { data: d.vals, backgroundColor: d.colors, borderWidth: 0, spacing: big ? 5 : 4, borderRadius: big ? 10 : 8, hoverOffset: 8 };   // parts séparées par un vide, sans contour noir
   ds._logos = d.logos;
   return { type: 'doughnut', data: { labels: d.labels, datasets: [ds] }, plugins,
     options: { responsive: true, maintainAspectRatio: false, cutout: wolf ? '56%' : '64%', layout: { padding: big ? 84 : 80 },
@@ -1394,7 +1420,7 @@ function journalHtml(){
       <span class="mp-j-date">${o.date.slice(8, 10)}</span>
       ${o.symbol ? logoHtml(o.symbol, 30) : `<span class="mp-logo mp-logo-txt mp-c-${o.type}">${TYPE_ICON[o.type]}</span>`}
       <div class="mp-j-what">${what}${o.note ? `<em>${esc(o.note)}</em>` : ''}</div>
-      <span class="mp-typepill mp-c-${o.type}">${TYPE_LABEL[o.type]}${ui.acc === 'perso' ? ' · ' + accOfOp(o.id).toUpperCase() : ''}${o.linkedTo ? ' · copie' : ''}</span>
+      <span class="mp-typepill mp-c-${o.type}">${TYPE_LABEL[o.type]}${ui.acc === 'perso' ? ' · ' + String(accOfOp(o.id) || '').toUpperCase() : ''}${o.linkedTo ? ' · copie' : ''}</span>
       <b class="mp-j-amt ${o.type === 'INIT' ? '' : cls(o.eur)}">${o.type === 'INIT' ? eur(o.eur) : o.eur ? sEur(o.eur) : '—'}</b>
       ${ui.acc !== 'perso' && !isLockedAcc(ui.acc) && !RO ? `<span class="mp-j-acts">${ui.acc === 'wolf' && ['BUY', 'SELL', 'DIV'].includes(o.type) ? `<button class="mp-pub" data-mp-pub="${esc(o.id)}" data-pub-type="${o.type}" title="Créer une publication">📤</button>` : ''}${o.linkedTo ? '' : `<button class="mp-edit" data-mp-edit="${esc(o.id)}" title="Modifier">✏</button>`}<button class="mp-del ${ui.delConfirm === o.id ? 'confirm' : ''}" data-mp-del="${esc(o.id)}" title="Supprimer">${ui.delConfirm === o.id ? 'Confirmer' : '🗑'}</button></span>` : '<span></span>'}</div>`;
   });
@@ -1892,6 +1918,7 @@ function wire(){
     if (typeof renderPersoLockUI === 'function') renderPersoLockUI();
     render();
   });
+  const mo = page.querySelector('[data-mp-more]'); if (mo) mo.addEventListener('click', () => { ui.more = !ui.more; render(); });
   const io = page.querySelector('#mpIncludeOpen'); if (io) io.addEventListener('change', () => { ui.includeOpen = io.checked; render(); });
   const all = page.querySelector('[data-mp-allops]'); if (all) all.addEventListener('click', () => { ui.showAllOps = !ui.showAllOps; render(); });
   page.querySelectorAll('[data-mp-del]').forEach(b => b.addEventListener('click', () => del(b.dataset.mpDel)));
@@ -2031,5 +2058,5 @@ function buildPublic(D){
   return { version: 1, at: new Date().toISOString(), hist,
     D: { version: 1, revision: 0, config: D.config, symbols, accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: wolf.label || 'Wolf Portfolio', ops, public: true } }, trash: [] } };
 }
-window.MP_UI = { onShow, preload, render, publicSnapshot, publicSnapshotQuiet, persoSnapshotQuiet, isRO: () => RO, reload: async () => { await load(); await loadHistory(); }, _state: () => ({ D, S, histErr, ui }) };
+window.MP_UI = { onShow, preload, render, publicSnapshot, publicSnapshotQuiet, persoSnapshotQuiet, isRO: () => RO, reload: async () => { await load(); await loadHistory(); }, ready: ensureLoaded, _state: () => ({ D, S, histErr, ui, histAt, histStaleAt, histLoading }) };
 })();

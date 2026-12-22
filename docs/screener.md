@@ -32,7 +32,7 @@ entreprises, ce qu'il y a à dire calculé (Wolf Univers, écart au prix juste),
 onglets (◀ ▶, Alt+← →, Page préc./suiv. ; boutons Cycle / Taux / Crédit, Rotation / Classement / Flux, Vue d'ensemble / Valorisation),
 chrono par séquence. Suggestions « À mettre au programme » (changements de case, « À acheter ») → `PROG.addTo`. Réglages : localStorage
 `wolfHebdo` (dans `KEYS`). Le tournage n'écrit rien (la vue de Wolf Univers n'est pas mémorisée : `setView`).
-**Navigation simplifiée (2026-12-21)** : Screener = Wolf Univers (ouvert par défaut), Classement, Comparaison, Tier List, Filtres ;
+**Navigation : remplacée le 2026-12-22 par le menu de gauche, voir `docs/cockpit.md`.** Avant : **navigation simplifiée (2026-12-21)** : Screener = Wolf Univers (ouvert par défaut), Classement, Comparaison, Tier List, Filtres ;
 Secteur, Watchlist et Listes TradingView retirés de la navigation (code gardé). Cerveau numérique, Alertes et Idées rangés dans « ⋯ Autres »
 (groupe `autres`, `#autresSubnav`). La Rotation sectorielle de Macroéconomie reste telle quelle (demande de l'utilisateur).
 

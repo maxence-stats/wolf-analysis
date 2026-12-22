@@ -1334,6 +1334,8 @@ function compareHtml(){
     const tail = isRef
       ? `<div class="ia-weeks" title="Versement de ce mois-ci"></div>`
       : `<div class="ia-weeks" title="8 dernières semaines : un achat par semaine ?">${weekPillsHtml(key, recentWeeks(8))}</div>`;
+    const pos = isRef ? [] : computed.byKey[key].now.positions.slice().sort((x, y) => (y.valueEur || 0) - (x.valueEur || 0));
+    const held = pos.length ? `<div class="ia-held" aria-label="Entreprises détenues">${pos.map(p => `<span title="${esc(p.nom)} : ${eur(p.valueEur, 0)}">${logoHtml(p.symbol, p.nom)}</span>`).join('')}</div>` : '';
     return `<div class="ia-rank${isRef ? ' ia-rank-ref' : ''}">
       <div class="ia-rank-n">${isRef ? '—' : i + 1}</div>${aiLogoHtml(key, 40)}
       <div class="ia-rank-name"><b>${esc(label)}</b><span class="ia-dim">${esc(sub)}</span></div>
@@ -1342,6 +1344,7 @@ function compareHtml(){
       <div class="ia-rank-meta"><span>${m.nPositions} position${m.nPositions > 1 ? 's' : ''} · ${eur(m.positionsValue, 0)}</span><span>cash ${eur(m.cash, 0)}</span><span>${m.nTrades} opération${m.nTrades > 1 ? 's' : ''}</span></div>
       ${tail}
       <button type="button" class="ia-btn ia-btn-small" data-ia-action="tab" data-key="${key}">Ouvrir</button>
+      ${held}
     </div>`;
   };
   const rows = AI_KEYS.slice().sort((a, b) => {

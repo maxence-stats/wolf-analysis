@@ -408,3 +408,20 @@ décalage de ligne dans ce fichier, contrairement à l'ancien code.
    manuelle des dates de publication, comme l'historique de prix ou le Cycle de
    Marché) plutôt qu'un abonnement payant pour une fonctionnalité secondaire — en
    attente que l'utilisateur crée cet onglet Sheet et communique son gid.
+
+## Valorisation à deux tableaux (remplacée le 2026-12-22)
+Raison : « c'est un peu 2 fois la même chose ». Remplacée par trois cartes complètes (`docs/valorisation.md`). Ancienne consigne :
+- **Deux colonnes de scénarios** (`#valoCols`, au-dessus des cartes) : 1 · « Mes 3 croissances » (les 3 cartes) ; 2 · « Ma thèse
+  réaliste × 3 multiples » (croissance, base, rachats du réaliste ; multiples bas / central / haut modifiables, ↺ = réaliste ∓ 3x,
+  2x en EV/EBITDA, 20 % en P/B). Case à cocher par colonne, la 2 cochée d'office ; la colonne retenue (`valoRetainedCol` : la 2 dès
+  qu'elle est cochée ou si aucune ne l'est) sert au graphique « Où peut aller le cours », à « Envoyer dans Prix par secteur »
+  (`retainedScenarioValues`) et à l'objectif enregistré. Gardé dans objectifs.json : `courant[nom][méthode].trio` et `objectif.trio`.
+- **Écran COMPACT (2026-12-20, maquette validée)** : en haut, ligne de réglages `.valo-summary` (prix, FCF actuel modifiable,
+  CAGR, médianes, `#voMultNow` = multiple actuel, `#voTgtR` rendement visé, `#voTgtM` marge), puis `#valoCols` = les 2 tableaux
+  MODIFIABLES (croissances `data-vc-cagr`, multiple commun `data-vc-shared`, bas / haut `data-vc-mult`) avec prix 5 ans, rendement
+  hors dividendes, achat max (÷ (1+r)^5 × (1 − marge)). UN SEUL multiple pour les 3 croissances (`enforceSharedMultiple`, réaliste
+  gardé pour un ancien objectif) = multiple central de la colonne 2 (`valoTrio.central` forcé) ; bas / haut = central ∓5x par
+  défaut (EV/EBITDA : plus basse / plus haute des moyennes historiques, sinon ∓2x ; P/B ∓20 %), ils suivent quand le central bouge.
+  Les tableaux écrivent dans les champs (cachés) des cartes et déclenchent leur `input` : chemin de calcul inchangé (vérifié
+  Hermès au centime). Cartes = sections repliées « Détails et réglages » (`vs-collapsed`) : FCF propre, rachats, dette EV, prix
+  si le multiple s'appliquait aujourd'hui, petit graphique. Blocs historiques déplacés sous le graphique et les boutons.

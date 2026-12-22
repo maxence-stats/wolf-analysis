@@ -569,6 +569,7 @@ const T = [
 ];
 
 // programme du « 🗓 Sommaire hebdo » choisi (vide = le plus récent) et ses entreprises
+let finOpen = false;   // réglages fins du loup : repliés par défaut, l'état survit au redessin
 const progOf = s => (typeof PROG === 'undefined' ? null : (s.prog && PROG.get(s.prog)) || PROG.list()[0] || null);
 function progItems(s, c){ const pr = c.prog; if (!pr) return []; const w = pr.watch || [], p = pr.port || [];
   return (s.src === 'watch' ? w : s.src === 'port' ? p : w.concat(p)).slice(0, Math.min(6, +s.n || 6)); }
@@ -779,10 +780,11 @@ function panel(){
     ${ui.wolfTab === 'bank' ? '<input class="sd-search" id="sdBankQ" placeholder="Filtrer (nom de fichier ou dossier : panique, emoji, vertical…)" value="' + esc(ui.bankQ) + '"><p class="sd-sub" id="sdBankN"></p>' : ''}
     ${ui.wolfTab === 'mine' ? '<label class="sd-upl">＋ Ajouter une image (fichier, ou Ctrl+V ici)<input type="file" id="sdUpload" accept="image/png,image/jpeg,image/webp" hidden></label>' : ''}
     <div class="sd-poses" id="sdPoses">${ui.wolfTab === 'fav' ? ((D && D.fav.length ? '<p class="sd-sub sd-full">★ Mes favoris</p>' + D.fav.map(r => poseBtn(r, String(r).split('/').pop())).join('') + '<p class="sd-sub sd-full">Poses de base</p>' : '') + fav.map(k => poseBtn(k, k.replace('_', ' '), false)).join('')) : ui.wolfTab === 'mine' ? (D && D.custom.length ? D.custom.map(c => poseBtn('media:' + c.f, c.name || 'image')).join('') : '<p class="sd-sub">Aucune image ajoutée.</p>') : '<p class="sd-sub">Chargement…</p>'}</div>
+    <details class="sd-fin" ${finOpen ? 'open' : ''}><summary>Réglages fins du loup : taille, position, couleur</summary>
     <label class="sd-f">Taille du loup<select data-sd-k="wz">${[['', 'Normale'], ['.92', '92 %'], ['.86', '86 %'], ['.8', '80 %']].map(([v, l]) => `<option value="${v}" ${String(s.wz) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="sd-f">Loup vers la droite<select data-sd-k="wx">${[['', 'Non (bord droit de l’image)'], ['40', 'Un peu'], ['80', 'Plus'], ['130', 'Beaucoup'], ['190', 'Au maximum']].map(([v, l]) => `<option value="${v}" ${String(s.wx || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="sd-f">Filtre de couleur (fond translucide)<select data-sd-k="flt">${[['', 'Aucun'], ['r', 'Rouge léger'], ['R', 'Rouge fort'], ['v', 'Vert léger'], ['V', 'Vert fort']].map(([v, l]) => `<option value="${v}" ${String(s.flt || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="sd-f">Position du loup (si l’image est plus haute que la miniature)<select data-sd-k="wy">${[['', 'Haut de l’image (tête entière)'], ['.25', 'Un peu plus bas'], ['.5', 'Centré'], ['1', 'Bas de l’image']].map(([v, l]) => `<option value="${v}" ${String(s.wy == null ? '' : s.wy) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <label class="sd-f">Position du loup (si l’image est plus haute que la miniature)<select data-sd-k="wy">${[['', 'Haut de l’image (tête entière)'], ['.25', 'Un peu plus bas'], ['.5', 'Centré'], ['1', 'Bas de l’image']].map(([v, l]) => `<option value="${v}" ${String(s.wy == null ? '' : s.wy) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></details>
    </div>`}`;
   if (ui.wolfTab === 'bank') bankGrid();
 }
@@ -2392,7 +2394,9 @@ async function openShort(fmt, pp){
   if (!loaded){ loaded = true; await load(); }
   SHORT.openFormat(fmt, pp);
 }
-window.STUDIO_UI = { onShow, openShort, prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('sd-fin')) finOpen = e.target.open; }, true);
+window.STUDIO_UI = { onShow, ensure: async () => { if (!loaded){ loaded = true; await load(); } },   // lecture seule des programmes (page Programme)
+   openShort, prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
   // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
   miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
 })();

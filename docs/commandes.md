@@ -15,7 +15,7 @@ tourne pas déjà — vérifié par un test de connexion TCP avant de le relance
 `http://localhost:<port>/` dans **Google Chrome** (demande de l'utilisateur, 2026-11-21 : jamais Edge ; repli sur le
 navigateur par défaut si Chrome est absent). Le bouton « 🌐 Publier en ligne » pousse sur `master` (`push origin HEAD:master`,
 serveur v=25) : c'est `master` que GitHub Pages sert au téléphone, quelle que soit la branche de travail. Le serveur envoie
-`Cache-Control: no-cache, no-store, must-revalidate` sur CHAQUE réponse : une version
+`Cache-Control: no-cache` + `ETag` sur chaque fichier (depuis v30, voir plus bas) : une version
 périmée devient structurellement impossible tant que ce raccourci est utilisé.
 **L'utilisateur doit désormais toujours utiliser ce raccourci, plus jamais `index.html`
 en direct.** Si le raccourci Bureau disparaît, le recréer avec le même script
@@ -37,3 +37,12 @@ par Claude. Seul `.claude/launch.json` (utilisé par l'outil de prévisualisatio
 navigateur de Claude, qui a besoin d'un port fixe connu à l'avance) devra être bumpé
 manuellement si son port déclaré (8189) devient exclu un jour — cas rare et sans
 impact pour l'utilisateur, qui passe toujours par le `.bat` auto-réparant.
+
+## Vitesse du serveur (v30, 2026-12-22)
+- La boucle traite une demande à la fois. Les demandes lentes (`/api/tv/snapshot`, `/api/tv/search`, `/api/atelier/fetch`,
+  `/api/tv/history`) partent dans des fils séparés (`$slowRoutes`). L'historique n'a qu'UN fil : TradingView refuse les connexions
+  multiples (429). Les lectures et enregistrements de données restent dans la boucle, un par un : ne pas les y déplacer.
+- Une fonction appelée par ces demandes doit être dans `$slowFns`, une variable dans `$slowVars`, sinon elle est inconnue du fil.
+- Fichiers du site : `Cache-Control: no-cache` + `ETag`. Un fichier inchangé répond 304, un fichier modifié est renvoyé.
+- `/api/tv/history?stale=1` : dernière copie du disque sans interroger TradingView, avec sa date (`at`) à afficher.
+- Au démarrage, la fiche d'entreprise cachée ne lit plus ni cours ni ratios (`ficheEnAttente` dans `js/app.js`) : elle le fait à l'ouverture.

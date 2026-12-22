@@ -93,20 +93,19 @@ champs déjà présents dans `companies` (aucune nouvelle colonne `COL` nécessa
   décotes −10/−15/−20 % du Live (MSTR). Prix juste de la fiche = FCF/action × médiane P/FCF 10 ans SANS plafond (`loadTvAnalyse` recalcule
   les fichiers préparés avant ; `build_tv_analyse.py` corrigé) ; bouton « 🧢 Plafonner à 25x » du Classement désactivé par défaut.
   Ne réintroduire aucune décote automatique sur un prix.
-- **Deux colonnes de scénarios** (`#valoCols`, au-dessus des cartes) : 1 · « Mes 3 croissances » (les 3 cartes) ; 2 · « Ma thèse
-  réaliste × 3 multiples » (croissance, base, rachats du réaliste ; multiples bas / central / haut modifiables, ↺ = réaliste ∓ 3x,
-  2x en EV/EBITDA, 20 % en P/B). Case à cocher par colonne, la 2 cochée d'office ; la colonne retenue (`valoRetainedCol` : la 2 dès
-  qu'elle est cochée ou si aucune ne l'est) sert au graphique « Où peut aller le cours », à « Envoyer dans Prix par secteur »
-  (`retainedScenarioValues`) et à l'objectif enregistré. Gardé dans objectifs.json : `courant[nom][méthode].trio` et `objectif.trio`.
-- **Écran COMPACT (2026-12-20, maquette validée)** : en haut, ligne de réglages `.valo-summary` (prix, FCF actuel modifiable,
-  CAGR, médianes, `#voMultNow` = multiple actuel, `#voTgtR` rendement visé, `#voTgtM` marge), puis `#valoCols` = les 2 tableaux
-  MODIFIABLES (croissances `data-vc-cagr`, multiple commun `data-vc-shared`, bas / haut `data-vc-mult`) avec prix 5 ans, rendement
-  hors dividendes, achat max (÷ (1+r)^5 × (1 − marge)). UN SEUL multiple pour les 3 croissances (`enforceSharedMultiple`, réaliste
-  gardé pour un ancien objectif) = multiple central de la colonne 2 (`valoTrio.central` forcé) ; bas / haut = central ∓5x par
-  défaut (EV/EBITDA : plus basse / plus haute des moyennes historiques, sinon ∓2x ; P/B ∓20 %), ils suivent quand le central bouge.
-  Les tableaux écrivent dans les champs (cachés) des cartes et déclenchent leur `input` : chemin de calcul inchangé (vérifié
-  Hermès au centime). Cartes = sections repliées « Détails et réglages » (`vs-collapsed`) : FCF propre, rachats, dette EV, prix
-  si le multiple s'appliquait aujourd'hui, petit graphique. Blocs historiques déplacés sous le graphique et les boutons.
+- **Trois cartes (2026-12-22, demande de l'utilisateur ; remplace les deux tableaux)** : `#valoCols` (`renderValoCols` / `fillValoCols`) =
+  Pessimiste, Réaliste, Optimiste. Chaque carte porte base par action, croissance et multiple (modifiables), puis prix dans 5 ans,
+  rendement par an hors dividendes, valeur aujourd'hui, achat max (÷ (1+r)^5 × (1 − marge)).
+- **Repères au-dessus des cartes** (`#voRef`, `renderValoRef`, FCF et PER) : croissance passée 5 / 10 / 15 / 20 ans et multiple actuel + médianes 5 / 10 / 20 ans, exercices
+  clos. Les anciennes tuiles CAGR / médianes sont cachées (`.has-ref`) mais restent remplies (PDF) ; affichées en OCF, EV/EBITDA et P/B. Cartes teintées rouge, orange, vert.
+- **Ce qui change d'une carte à l'autre** : `valoTrio.mode` = 'B' le multiple (défaut), 'A' la croissance, 'C' les deux. Absent = ancienne
+  règle `useA` / `useB` (`trioMode`), donc aucun prix enregistré ne bouge. Ce qui est commun se modifie sur n'importe quelle carte.
+  La même règle sert au graphique, à « Envoyer dans Prix par secteur », à l'objectif, au PDF et aux écrans vidéo (`valsForMode`,
+  `valoTargetsFor`). Gardé dans objectifs.json : `courant[nom][méthode].trio` et `objectif.trio`.
+- Multiples bas / haut : central ∓5x par défaut (EV/EBITDA : extrêmes des moyennes historiques, sinon ∓2x ; P/B ∓20 %) ; ils suivent le central.
+  Les cartes écrivent dans les champs de `#scenarioGrid` (repliée dans « Réglages avancés ») : chemin de calcul inchangé.
+- Repliés (`.v3-det`) : cyclique + FCF normalisé, rachats, réglages avancés, calculatrice. **Rachats** : déjà compris dans la croissance du FCF
+  PAR ACTION, donc champ masqué quand il vaut 0 ; une ancienne valeur non nulle reste comptée et signalée sous les cartes.
 - **Devise** : prix des actions dans leur devise de cotation partout dans Analyse / Valorisation (`pxSym`, `fmtPx`), jamais « € » en dur.
 - **Règles de la méthode FCF (2026-12-20, demandées par l'utilisateur après revue par un autre assistant)** : formule inchangée
   P5 = FCF/action × (1+g)^5 × multiple, rendement = (P5 ÷ cours)^(1/5) − 1, hors dividendes (mention affichée). Défauts d'une entreprise

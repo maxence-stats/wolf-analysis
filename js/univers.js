@@ -108,8 +108,8 @@ function fairOf(sym, q){
   if (q && q.currency === 'GBX' && juste * 30 < q.close) juste *= 100;   // fiche saisie en livres, cours en pence
   return Object.assign({}, f, { juste });
 }
-function info(sym){
-  const q = quotes[sym] || {}, f = fairOf(sym, q), c = q.close;
+function info(sym, q0){   // q0 : cours lus ailleurs (page Entreprises, valeurs hors univers)
+  const q = q0 || quotes[sym] || {}, f = fairOf(sym, q), c = q.close;
   const sma = q['SMA30|1W'], sma1 = q['SMA30[1]|1W'];
   const baisse = isNum(c) && isNum(sma) && isNum(sma1) ? (c < sma && sma < sma1) : null;
   const tend = baisse == null ? '—' : baisse ? 'baissière' : c >= sma && sma >= sma1 ? 'haussière' : 'reprise';
@@ -183,7 +183,7 @@ function casesPage(){
 }
 function famsAll(){
   return D.familles.map((f, i) => {
-    const items = f.symbols.map(info), by = {};
+    const items = f.symbols.map(s => info(s)), by = {};
     CASES.forEach(c => { by[c.k] = sortItems(items.filter(it => it.kase === c.k)); });
     return { i, f, items, by, none: sortItems(items.filter(it => !it.kase)), week: avg(items.map(it => it.q['Perf.W'])) };
   });
@@ -235,7 +235,7 @@ function mixHex(a, b, t){ const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, 
 function heatColor(v, lim){ if (!isNum(v)) return '#22282F'; const t = Math.pow(Math.min(1, Math.abs(v) / lim), 0.8); return mixHex('#262C33', v >= 0 ? '#2FA57E' : '#C2434C', t); }
 function heatData(){
   const per = HP.find(p => p[0] === U.hp) || HP[0], k = per[0];
-  const fams = D.familles.map(f => { const items = f.symbols.map(info).sort((a, b) => (b.q[k] ?? -999) - (a.q[k] ?? -999));
+  const fams = D.familles.map(f => { const items = f.symbols.map(s => info(s)).sort((a, b) => (b.q[k] ?? -999) - (a.q[k] ?? -999));
     return { f, items, avg: avg(items.map(it => it.q[k])) }; }).sort((a, b) => (b.avg ?? -999) - (a.avg ?? -999));
   return { k, lab: per[1], lim: per[2], fams, all: avg(fams.flatMap(x => x.items.map(it => it.q[k]))), idx: IDX.map(([s, n]) => ({ n, v: idx[s] && idx[s][k] })) };
 }
@@ -547,6 +547,7 @@ function changes(){
   return { prev, list: out };
 }
 window.UNIVERS_UI = { refresh, _info: info, _state: () => ({ D, quotes, fair, U }), CASES, weekKey, changes, casesNow, short,
+  setEtat(sym, k){ U.etats = U.etats || {}; if (k) U.etats[sym] = k; else delete U.etats[sym]; saveU(); },   // page Entreprises : « analyse » ou « ecartee »
   setView(v){ U.view = v; if ($(PAGE_ID)) render(); },   // pendant le tournage : ne change pas la vue mémorisée
   famOf(sym){ const f = D && D.familles.find(x => x.symbols.includes(sym)); return f ? f.court : null; } };
 })();
