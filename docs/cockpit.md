@@ -6,7 +6,7 @@ Créé le 2026-12-22 d'après les maquettes validées (style 2 « Blocs »). Fic
 
 ## Menu
 - **Investir** : Accueil, Entreprises (page du même nom, plus Wolf Univers, Classement, Prix par secteur, Comparaison, Atelier), l'entreprise ouverte avec son
-  logo (Vue d'ensemble, Valorisation, Documents), Portefeuille, Marché. **YouTube** : Planning, Studio, Publications, Tier List.
+  logo (Vue d'ensemble, Valorisation, Documents), Portefeuille (dessous : Mes thèses, `docs/theses.md`), Marché. **YouTube** : Planning, Studio, Publications, Tier List.
   **Réserve** : Le Live (rangé ici à sa demande le 2026-12-22), Filtres, Revue de la semaine, Wolf Labo, Éditeur PDF, Idées, Alertes, Cerveau numérique. Rien n'est supprimé.
 - Le cockpit YouTube s'ouvre sur « Planning » (`js/planning.js`).
 - Listes `COCKPITS`, `FICHE`, `RESERVE` (js/cockpit.js). **Le menu ☰ du téléphone a sa propre liste** : `MOBILE_NAV_MANIFEST` (js/app.js),

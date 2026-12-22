@@ -79,6 +79,7 @@ fiche du sujet AVANT de toucher au code, et seulement celle-là** (index plus ba
 | Valorisation, scénarios, FCF, cyclique, rachats | `docs/valorisation.md` |
 | Tableau de bord MSTR / Strategy, méthode Bitcoin, mise à jour du mardi | `docs/bitcoin-mstr.md` |
 | Mes portefeuilles, PEA, CTO, épargne, SCPI, taille de position | `docs/portefeuille.md` |
+| Mes thèses (suivi des positions) | `docs/theses.md` |
 | Portefeuille IA (ChatGPT, Claude, Gemini, Grok) | `docs/portefeuille-ia.md` |
 | Atelier d'analyses, import ChatGPT, écrans vidéo | `docs/atelier.md` |
 | Contrat d'échange de l'Atelier (`wolf-atelier/3`) | `docs/contrat-atelier-v3.md` |

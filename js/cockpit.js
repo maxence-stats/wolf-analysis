@@ -27,7 +27,7 @@ const IC = {
   accueil: 'M4 11.5 12 5l8 6.5V20H4zM10 20v-5h4v5', entreprises: 'M4 20V9h6v11M10 20V4h10v16M13.5 8h3M13.5 12h3M13.5 16h3M4 20h16',
   portefeuille: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16', marche: 'M4 18l5-6 4 3 7-9M15 6h5v5', studio: 'M4 7h11v10H4zM15 11l5-3v8l-5-3',
   live: 'M9 5h6v9H9zM6 12a6 6 0 0 0 12 0M12 18v3', publications: 'M5 5h14v14H5zM8 15l3-4 2 2 3-4', tier: 'M5 6h14M5 12h10M5 18h6', reserve: 'M4 6h16v4H4zM5.5 10v9h13v-9M10 13.5h4',
-  prix: 'M4 12V4h8l8 8-8 8zM8 8h.01', univers: 'M4 4h9v9H4zM15 4h5v5h-5zM15 11h5v9h-5zM4 15h9v5H4z', classement: 'M4 20v-7h5v7M9.5 20V5h5v15M15 20v-9h5v9' };
+  prix: 'M4 12V4h8l8 8-8 8zM8 8h.01', univers: 'M4 4h9v9H4zM15 4h5v5h-5zM15 11h5v9h-5zM4 15h9v5H4z', theses: 'M6 4h9l4 4v12H6zM9 12h7M9 16h5', classement: 'M4 20v-7h5v7M9.5 20V5h5v15M15 20v-9h5v9' };
 const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 const COCKPITS = {
   investir: [
@@ -37,6 +37,7 @@ const COCKPITS = {
     { page: 'pageUnivers', label: 'Wolf Univers', ic: 'univers', sub: true, pages: ['pageUnivers'] },
     { page: 'pageClassement', label: 'Classement', ic: 'classement', sub: true, pages: ['pageClassement'] },
     { page: 'pageMesPortefeuilles', label: 'Portefeuille', ic: 'portefeuille', pages: ['pageMesPortefeuilles', 'pageDividende', 'pagePortefeuilleIA', 'pageConstruction', 'pagePortfolio', 'pagePerso'] },
+    { page: 'pageTheses', label: 'Mes thèses', ic: 'theses', sub: true, pages: ['pageTheses'] },
     { page: 'pageMacroSecteur', label: 'Marché', ic: 'marche', pages: ['pageMacroSecteur', 'pageMacroCredit', 'pageMacroEco', 'pageMacroCycleRead'] } ],
   youtube: [
     { page: 'pageYoutube', label: 'Planning', ic: 'accueil', pages: ['pageYoutube'] },
@@ -75,6 +76,7 @@ function onPage(p){
   renderMenu();
   if (p === PAGE) onShow();
   if (p === 'pageEntreprises' && window.ENTREPRISES_UI) ENTREPRISES_UI.onShow();
+  if (p === 'pageTheses' && window.THESES_UI) THESES_UI.onShow();
   if (window.BLOCS) BLOCS.onPage(p);
 }
 function onCompany(nom){ company = nom; renderMenu(); if (window.BLOCS) BLOCS.fiche(nom); }

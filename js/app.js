@@ -6659,6 +6659,7 @@ const MOBILE_NAV_MANIFEST = [   // même ordre que le menu de gauche (js/cockpit
     { page:'pageDocuments', label:'Documents financiers', indent:true },
     { page:'pageTableauBord', label:'Tableau de bord (MSTR…)', indent:true },
     { page:'pageMesPortefeuilles', label:'Portefeuille' },
+    { page:'pageTheses', label:'Mes thèses', indent:true },
     { page:'pageDividende', label:'Dividende', indent:true },
     { page:'pagePortefeuilleIA', label:'Portefeuille IA', indent:true },
     { page:'pageConstruction', label:'Construction de portefeuille', indent:true },
