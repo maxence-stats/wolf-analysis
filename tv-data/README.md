@@ -38,8 +38,9 @@ Sources des morceaux qui ne viennent pas du connecteur TradingView :
 `raw/<nom>.json` : `annual` = clôtures de fin d'année ajustées des splits (remplace l'archive FMP, qui donnait par ex. pour SAP le
 cours en dollars de l'ADR) et `extra` = CA, EBITDA, marge brute, résultat net, dette totale, dividende (20 exercices). D'où les
 séries `margeBrute`, `margeEbitda`, `margeNette`, `ebitda`, `resultatNet`, `detteTotale`, `detteEbitda`.
-TradingView ne publie PAS en accès public l'historique de la marge opérationnelle, du ROIC, de la trésorerie ni de l'OCF (champs
-`*_fy_h` vides, vérifié) : seules leurs valeurs ACTUELLES existent. L'onglet Analyse montre donc à la place : marges brute / EBITDA /
+TradingView ne publie PAS en accès public l'historique de la marge opérationnelle, du ROIC ni de la trésorerie (champs
+`*_fy_h` vides, vérifié) : seules leurs valeurs ACTUELLES existent. OCF, FCF, actif net et EBITDA PAR ACTION se lisent depuis le 2026-12-22 par le
+websocket (`tv_fundamentals.py`, voir `docs/donnees-tradingview.md`). L'onglet Analyse montre donc à la place : marges brute / EBITDA /
 nette, BPA, P/FCF vs PER, dette / EBITDA, EBITDA & résultat net.
 
 ## Mise à jour hebdomadaire (à demander à Claude : « mets à jour TradingView »)

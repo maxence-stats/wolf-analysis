@@ -51,3 +51,10 @@ ajoute 2 lignes horizontales constantes (`latest.prixJuste`/`latest.prixCible`, 
 couleurs sémantiques que la jauge de valorisation : or/vert) — les 3 indicateurs
 existants (régression, SMA200, SMA30) restent activés par défaut, comportement inchangé
 tant qu'on ne touche pas aux boutons.
+
+## Mon graphique en bougies (`js/bougies.js`, 2026-12-22)
+- Dans la fiche (`#bgSlot`, monté par `drawFiche` de blocs.js). Dessin : Lightweight Charts, bibliothèque gratuite de TradingView. Le widget gratuit
+  ne sait ni afficher ses propres prix ni ouvrir toutes les actions européennes. Cours : `/api/tv/history?…&ohlc=1`, regroupés en semaine ou mois.
+- Lignes : trois prix de Prix par secteur, prix payé (cotation en euros et position visible seulement, via `heldAll`), niveaux posés à la main.
+- Niveaux : `wolfNiveaux` (dans `KEYS`), par symbole. Réglages d'affichage : `wolfBougies`. Un niveau hors de 1/3 à 3 fois le cours n'étire pas l'échelle.
+- Chargé seulement quand la carte approche de l'écran. PC seulement.

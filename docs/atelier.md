@@ -167,3 +167,10 @@ reste intact, décision de l'utilisateur). Répertoire visuel de toutes les anal
   calculatrice EV/EBITDA n'apparaît que pour la méthode EV/EBITDA (le calcul libre reste) ; garde-fou responsive global
   (`:where(#dashboard …) :where(*){min-width:0}` en fin de `style.css`, spécificité nulle) qui supprime les débordements
   horizontaux des grilles (Analyse à ~900 px, scénarios à ~620 px).
+
+## Diaporama sans l'Atelier (2026-12-22)
+L'utilisateur n'aime pas l'Atelier mais veut le diaporama animé pour chaque entreprise. `ATELIER_UI.presenter(nom)` ouvre les écrans par-dessus la page
+(flèches, plein écran, notes à dire, Échap) sans créer de dossier ni changer celui ouvert. Appelé par la fiche et Prix par secteur ; « Ouvrir le dossier » a
+disparu. Fabrication : skill `wolf-diapo-entreprise` (`~/.claude/skills`).
+Images : le serveur (v32, `Find-SameMedia`) rend le nom d'un fichier identique déjà rangé au lieu d'en écrire un autre. Avant, chaque nouveau navigateur
+renvoyait toutes les images du Cerveau (277 Mo de fichiers en trop, non supprimés).

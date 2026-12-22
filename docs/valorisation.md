@@ -11,7 +11,7 @@
   chaque scénario, dégradé, redessiné à chaque curseur via `scheduleValoFan` et à l'ouverture de l'onglet dans `switchPage`) ; boutons
   « 🎯 Envoyer dans Prix par secteur » / « 💾 Enregistrer cet objectif » (relais des boutons existants) / « 🎬 Faire le short
   Valorisation » (`STUDIO_UI.openShort('valo', {nom})`). **Plus de FMP** : tuiles DCF retirées, historique de la métrique et médianes
-  depuis l'historique TradingView (`renderValoMetricHistory`), OCF = valeur actuelle seulement (pas d'historique public).
+  depuis l'historique TradingView (`renderValoMetricHistory`), OCF compris depuis le 2026-12-22 (`/api/tv/fundamentals`).
 Simulations scénarisées pour estimer un prix cible à 5 ans, sur le modèle
 « Prix Juste = FCF × Médiane P/FCF ». Aucun nouvel appel réseau : tout se base sur des
 champs déjà présents dans `companies` (aucune nouvelle colonne `COL` nécessaire).
@@ -97,7 +97,7 @@ champs déjà présents dans `companies` (aucune nouvelle colonne `COL` nécessa
   Pessimiste, Réaliste, Optimiste. Chaque carte porte base par action, croissance et multiple (modifiables), puis prix dans 5 ans,
   rendement par an hors dividendes, valeur aujourd'hui, achat max (÷ (1+r)^5 × (1 − marge)).
 - **Repères au-dessus des cartes** (`#voRef`, `renderValoRef`, FCF et PER) : croissance passée 5 / 10 / 15 / 20 ans et multiple actuel + médianes 5 / 10 / 20 ans, exercices
-  clos. Les anciennes tuiles CAGR / médianes sont cachées (`.has-ref`) mais restent remplies (PDF) ; affichées en OCF, EV/EBITDA et P/B. Cartes teintées rouge, orange, vert.
+  clos. Les anciennes tuiles CAGR / médianes sont cachées (`.has-ref`) mais restent remplies (PDF) ; en EV/EBITDA et P/B, seule la tuile « multiple historique » reste (`.ref-mult`). Cartes teintées rouge, orange, vert.
 - **Ce qui change d'une carte à l'autre** : `valoTrio.mode` = 'B' le multiple (défaut), 'A' la croissance, 'C' les deux. Absent = ancienne
   règle `useA` / `useB` (`trioMode`), donc aucun prix enregistré ne bouge. Ce qui est commun se modifie sur n'importe quelle carte.
   La même règle sert au graphique, à « Envoyer dans Prix par secteur », à l'objectif, au PDF et aux écrans vidéo (`valsForMode`,
@@ -129,3 +129,11 @@ déduite (`multiples.json` fcf[nom].cyclic.active, lue par `cyclicDetteFor` -> `
 « Utiliser » l'abandonne. Dette nette par action corrigeable (`fcf[nom].cyclicDettePS`) : TradingView compte les crédits clients des
 groupes à banque intégrée (Renault : 176 €/action) -> avertissement quand la dette dépasse la valeur d'entreprise. Même calcul dans
 🎙 Le Live, étape 5, type « Cyclique » (`TYPES_VALO.cyclique.auto`, dette corrigeable en préparation).
+
+## Repères du passé pour les cinq méthodes (2026-12-22)
+- `renderValoRef` affiche « Croissance passée » et « multiple passé » pour FCF, OCF, PER, EV/EBITDA et P/B (table `VALO_REF`).
+- OCF, EV/EBITDA et P/B viennent de `valoComptesFor(nom)` (20 exercices). FCF et PER gardent l'historique habituel, sauf si cette série est
+  plus complète ; jamais deux séries mélangées. 20 exercices = 19 ans de croissance, d'où « 19 ans ».
+- Un taux impossible affiche sa raison, visible : « négatif en 2015 » (TotalEnergies, FCF 2015 et 2016 négatifs), « pas de chiffre avant … ».
+- EV/EBITDA absent chez TradingView pour les banques et les assureurs (AXA) : c'est dit, rien n'est estimé.
+- En OCF, la médiane et la croissance lues remplissent les valeurs de départ des cartes seulement si elles étaient vides.

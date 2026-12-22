@@ -63,3 +63,10 @@ entreprises). Détails, sources, formules et procédure de mise à jour hebdomad
 - Entreprise hors liste : suggestions et ratios actuels via le serveur local (`/api/tv/search`, `/api/tv/snapshot`, ping v=7),
   fiche mise en cache (`localStorage wolfTvOnDemand`). **Après modif de `static-server.ps1` l'utilisateur relance le raccourci.**
 - Données TradingView git-ignorées (`data/tv-*.json`, `tv-data/raw*/`) : licence personnelle, dépôt public.
+
+## Comptes annuels sur 20 ans (2026-12-22, serveur v32)
+`GET /api/tv/fundamentals?symbol=EURONEXT:TTE` → `tv-data/tv_fundamentals.py`, même websocket public que `tv_history.py`, cache 24 h dans
+`cache-prix/<SYM>-comptes.json` (dernière copie rendue avec `stale: true` si TradingView ne répond pas). Il donne ce que l'adresse
+« scanner » renvoie vide : OCF, FCF, actif net, EBITDA et bénéfice par action, P/OCF, P/B, EV/EBITDA, PER, cours de fin d'exercice, ventes par
+métier et par région. Index 0 = dernier exercice, années dans `fiscal_period_fy_h`. Montants dans la devise du titre principal (Unilever :
+livres, alors que l'appli affiche des pence) : n'utiliser que des croissances et des multiples, ou afficher la devise.

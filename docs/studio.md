@@ -107,3 +107,8 @@ https://claude.ai/artifact/B4bfYADeVQL6G83Q4kJ6WX (17 modèles, 45 mises en page
   JPEG, corbeille `D.progTrash`). « En faire un short » ouvre le modèle de short `programme` (une entreprise de plus à chaque →).
   Maquettes de la suite (à coder) : Macro A v3 (graphiques actuels gardés en grand + rotation des flux 1m/3m/6m/1a), Analyse v3 (8 ratios,
   graphique cours + régression ±1σ ±2σ, graphique valorisation à zones, 8 historiques 3 par ligne), Valorisation (validée).
+
+## Date de publication (2026-12-22)
+À l'enregistrement d'une miniature, « Date de publication » (facultatif) la place au planning : `PLANNING.lierMini(id, titre, date)`. Elle prend
+l'emplacement libre de ce jour, sinon crée une vidéo. Vider la date délie la miniature sans retirer la vidéo. `STUDIO_UI.minis()` et `openMini(id)`
+servent au calendrier.

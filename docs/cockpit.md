@@ -52,7 +52,8 @@ Fichier : `js/entreprises.js`, page `#pageEntreprises`, styles `.en-*` dans `css
 - **« Je l'analyse »** (ligne à découvrir) : passe l'entreprise « En analyse » et ouvre sa fiche.
 
 ## Prix par secteur (`js/liste-prix.js`, refait le 2026-12-22)
-- Une ligne = cours, prix juste RÉALISTE, écart, rendement par an. Les 3 scénarios, la base, la note, les anciennes valorisations et les
+- Une CARTE par entreprise (2026-12-22, à la place des lignes) : écart en grand, barre des trois prix avec le cours (`jauge`), cours, prix RÉALISTE,
+  rendement par an. Ouverte, elle prend toute la largeur. Les 3 scénarios, la base, la note, les anciennes valorisations et les
   actions s'ouvrent au clic (`detHtml`). Filtres par secteur et « Les moins chères d'abord » (`ui.sec`). Styles `.pl-*`.
 - Formulaire : devise, sous-secteur, dette et base par scénario sont repliés dans « Plus de réglages ». Données inchangées.
 
@@ -61,6 +62,8 @@ Fichier : `js/entreprises.js`, page `#pageEntreprises`, styles `.en-*` dans `css
   1er lundi du mois « Analyse du portefeuille », deux semaines après « Portefeuille IA » (ces deux-là remplacent la vidéo du lundi), shorts
   de temps en temps. Masterclass : à ajouter plus tard dans `TYPES`, à sa demande. Créneaux calculés, enregistrés seulement s'il y touche.
 - Page « Planning » (`#pageYoutube` : `#plPlan`, `#plIdees`, `#ytReste` rempli par `js/blocs.js`). Données `wolfPlanning` (corbeille `trash`).
+- **Calendrier** (2026-12-22) : une ligne par semaine, lundi à dimanche, 4 semaines, flèches pour avancer. Case = miniature du Studio (`mini` = identifiant),
+  sinon logo. Clic sur un jour = ajouter, glisser = changer la date (`deplacer`, annulable). Sur téléphone : seulement les jours remplis.
 - **Idées de vidéo** : analyse prête sans vidéo, opération récente du Wolf Portfolio (jamais PEA ni CTO), résultats proches, forte variation, zone d'achat.
 - **Avancement en 6 étapes** (Accueil et fiche) : Présélection (vague 1 avec Muse), Analyse détaillée (vague 2 avec Muse), Mes prix, Décision,
   Diaporama (fabriqué par Claude, son choix ; bouton « Copier la demande »), Vidéo. Données `wolfAvancement`. Une entreprise déjà valorisée
@@ -71,13 +74,14 @@ Fichier : `js/entreprises.js`, page `#pageEntreprises`, styles `.en-*` dans `css
 ## Hauts de page simples (`js/blocs.js`, 2026-12-22)
 Règle : le simple en haut, le détail existant au clic. Rien n'a été supprimé. Le script lit seulement, sauf l'état d'analyse.
 - **Fiche** (`#ficheTop`, onglets `#ficheTabs`) : « Décision » / « Tous les chiffres » (classe `f-dec` sur `#pageAnalyse`). Quatre étapes :
-  Comprendre (dossier dans l'Atelier), Valoriser (mon prix juste), Décider (fiche thèse), Présenter. Une étape se coche quand la donnée existe.
+  Comprendre, Valoriser (mon prix juste), Décider (fiche thèse), Présenter. Une étape se coche quand la donnée existe.
   Les prix affichés sont ceux de l'utilisateur ; l'ancien « Prix juste » calculé s'appelle « Estimation automatique ».
   L'export PDF bascule d'abord sur « Tous les chiffres » : un graphique caché sortirait vide.
 - **Face à ses concurrentes** (`rivales`), dans l'ordre : corrections de l'utilisateur (« Corriger la liste », localStorage `wolfConcurrentes`, dans `KEYS`),
   puis groupes de rivales écrits dans le code (`RIVAUX` : luxe, sport, gaz, câbles…), puis même industrie TradingView et taille proche. L'industrie seule
   mélangeait Nike et le luxe ; la filière Wolf Univers seule mettait TotalEnergies face à des assureurs.
-- **Étape 4 « Présenter »** : diaporama = vue « Écrans » de l'Atelier (`ATELIER_UI.openFor(…, { view: 'ecrans' })`, `hasEcrans`), PDF = dernière fiche thèse.
+- **Étape 4 « Présenter »** : diaporama ouvert par-dessus la page (`ATELIER_UI.presenter`), sinon « Copier la demande pour Claude ». PDF = dernière fiche thèse, à l'étape Décision.
+- **Mon graphique** en bougies : `docs/analyse.md`.
 - **Documents financiers** (`#docTop`, `BLOCS.comptes`) : six questions (grandit, gagne, argent, solide, dividende, cher face à son passé), dernier exercice clos et 12 derniers mois
   (barre or), puis passage à la Valorisation. Alerte si le FCF par action des 12 mois s'écarte de plus de 30 à 40 % du dernier exercice. Tableaux complets dessous.
 - **Portefeuille** : camembert à logos TOUT EN HAUT, Wolf comme perso (il sert à la Wolf Academy), un seul `#mpDonut` par page. `BLOCS.portefeuille()` appelé par `render()` de `mes-portefeuilles.js`. Compte verrouillé : ancien affichage flouté,

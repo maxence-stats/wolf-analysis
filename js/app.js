@@ -12827,17 +12827,62 @@ function renderValoShares(nom){
 }
 // Repères en haut de la Valorisation (2026-12-22) : croissance passée et multiples passés au même endroit, au-dessus des 3 cartes à remplir.
 // Exercices clos seulement ; croissance = taux composé entre deux exercices exacts ; « n.c. » si une des deux années est négative ou absente.
+/* Comptes annuels sur 20 ans (2026-12-22) : OCF, actif net, EV/EBITDA et P/B viennent de /api/tv/fundamentals (serveur v32), que
+   l'adresse « scanner » de TradingView ne donne pas. Lus une fois par entreprise. Croissances et multiples seulement : sans unité, donc
+   justes même si la fiche est cotée en pence. */
+const valoComptes = {};   // nom -> { rows } | { err } | { wait:true }
+function valoComptesFor(nom){
+  if (valoComptes[nom] && !(valoComptes[nom].err && Date.now() - valoComptes[nom].at > 60000)) return valoComptes[nom];
+  const h = companies[nom], l = h && h[h.length - 1], sym = l && (l.tvSymbol || (String(l.ticker || '').includes(':') ? l.ticker : null));
+  if (TV_ONLINE) return valoComptes[nom] = { err: 'disponible sur le PC seulement', at: Date.now() };
+  if (!sym) return { err: 'symbole TradingView pas encore connu', at: 0 };
+  valoComptes[nom] = { wait: true };
+  fetch('/api/tv/fundamentals?symbol=' + encodeURIComponent(sym), { cache: 'no-store' }).then(async res => {
+    if (!(res.headers.get('content-type') || '').includes('json')) throw new Error('relance le raccourci « Wolf Analysis » pour mettre le serveur à jour');
+    const j = await res.json(); if (!j.ok) throw new Error(j.error || 'réponse ' + res.status);
+    const d = j.data, A = k => Array.isArray(d[k]) ? d[k] : [], n = v => typeof v === 'number' && isFinite(v) ? v : null, pos = v => n(v) > 0 ? v : null;
+    const F = A('free_cash_flow_per_share_fy_h'), C = A('price_close_fy_h');
+    const rows = A('fiscal_period_fy_h').map((y, i) => ({ annee: parseInt(y, 10), ocfParAction: n(A('operating_cash_flow_per_share_fy_h')[i]), pOcf: pos(A('price_cash_flow_fy_h')[i]), fcfParAction: n(F[i]), pFcf: F[i] > 0 && C[i] > 0 ? C[i] / F[i] : null,
+      eps: n(A('earnings_per_share_diluted_fy_h')[i]), per: pos(A('price_earnings_fy_h')[i]), ebitdaPS: n(A('ebitda_per_share_fy_h')[i]), ev: pos(A('enterprise_value_ebitda_fy_h')[i]), bvps: n(A('book_value_per_share_fy_h')[i]), pb: pos(A('price_book_fy_h')[i]) })).filter(r => r.annee).reverse();
+    valoComptes[nom] = { rows, stale: j.stale ? j.ts : null };
+    const c = (key, y) => { const L = rows[rows.length - 1], a = rows.find(r => r.annee === L.annee - y); return a && a[key] > 0 && L[key] > 0 ? (Math.pow(L[key] / a[key], 1 / y) - 1) * 100 : null; };
+    if (l.medianePOcf == null) l.medianePOcf = medianOfLastYears(rows, 'pOcf', 10);
+    if (l.medianePOcf20 == null) l.medianePOcf20 = medianOfLastYears(rows, 'pOcf', 20);
+    if (l.cagrOcf10 == null) l.cagrOcf10 = c('ocfParAction', 10);
+  }).catch(e => { valoComptes[nom] = { err: e.message, at: Date.now() }; }).then(() => {
+    if (activeCompany !== nom || !document.getElementById('pageValorisation').classList.contains('active')) return;
+    if (valorisationMetric === 'ocf' && valoComptes[nom].rows) renderValorisation(nom); else renderValoMetricHistory(nom);   // OCF : les cartes partent de sa médiane, comme le FCF
+  });
+  return valoComptes[nom];
+}
+// [clé par action, clé du multiple, nom de la croissance, nom du multiple]
+const VALO_REF = { fcf: ['fcfParAction', 'pFcf', 'FCF', 'P/FCF'], ocf: ['ocfParAction', 'pOcf', 'OCF', 'P/OCF'], per: ['eps', 'per', 'bénéfice', 'PER'], ev: ['ebitdaPS', 'ev', 'EBITDA', 'EV/EBITDA'], pb: ['bvps', 'pb', 'actif net', 'P/B'] };
 function renderValoRef(nom){
   const box = document.getElementById('voRef'), sum = document.querySelector('.valo-summary'); if (!box || !sum) return;
-  const f = VALO_METRIC_FIELDS[valorisationMetric], H = (companies[nom] || []).filter(r => r.annee && r.annee < new Date().getFullYear()), L = f && [...H].reverse().find(r => r[f.perShare] != null);
-  const ok = !!f && valorisationMetric !== 'ocf' && !!L; sum.classList.toggle('has-ref', ok);
-  if (!ok){ box.innerHTML = ''; return; }
-  const x1 = v => v == null ? '—' : v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + 'x', mult = valorisationMetric === 'per' ? 'PER' : 'P/' + f.metricName, first = H[0].annee;
-  const g = n => { if (L.annee - n < first) return ['—', 'historique trop court']; const a = H.find(r => r.annee === L.annee - n), v = a && a[f.perShare]; if (!(v > 0) || !(L[f.perShare] > 0)) return ['n.c.', 'chiffre négatif ou absent en ' + (v > 0 ? L.annee : L.annee - n)]; const c = (Math.pow(L[f.perShare] / v, 1 / n) - 1) * 100; return [(c >= 0 ? '+' : '−') + Math.abs(c).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %', 'de ' + a.annee + ' à ' + L.annee, c >= 0 ? 'pos' : 'neg']; };
-  const m = n => { if (H.filter(r => r[f.multiple] != null).length < Math.min(n, 5) || L.annee - n + 1 < first) return ['—', 'historique trop court']; return [x1(medianOfLastYears(H, f.multiple, n)), 'médiane sur ' + n + ' ans']; };
-  const cell = (k, v, id) => '<div title="' + escapeHtml(v[1]) + '"><span>' + k + '</span><b class="' + (v[2] || '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + v[0] + '</b></div>';
-  box.innerHTML = '<div class="vr"><section><h2>Croissance passée <small>' + (f.metricName === 'EPS' ? 'bénéfice' : f.metricName) + ' par action, par an</small></h2><div class="vr-l">' + [5, 10, 15, 20].map(n => cell(n + ' ans', g(n))).join('') + '</div></section>' +
-    '<section><h2>' + mult + ' passé <small>médiane</small></h2><div class="vr-l">' + cell('Actuel', [document.getElementById('voMultNow').textContent, 'cours ÷ base'], 'vrNow') + [5, 10, 20].map(n => cell(n + ' ans', m(n))).join('') + '</div></section></div>';
+  const f = VALO_REF[valorisationMetric], isM = valorisationMetric === 'ev' || valorisationMetric === 'pb'; sum.classList.toggle('has-ref', !!f); sum.classList.toggle('ref-mult', !!f && isM);
+  if (!f){ box.innerHTML = ''; return; }
+  const [k, km, gn, mn] = f, C = valoComptesFor(nom), n0 = (L, x) => L.filter(r => r[x] != null).length;
+  let H = isM || valorisationMetric === 'ocf' ? [] : (companies[nom] || []).filter(r => r.annee && r.annee < new Date().getFullYear());
+  if (C.rows && (n0(C.rows, k) > n0(H, k) || n0(C.rows, km) > n0(H, km))) H = C.rows;   // la série la plus complète, jamais deux séries mélangées
+  const L = [...H].reverse().find(r => r[k] != null), deb = H.find(r => r[k] != null);
+  const x1 = v => v == null ? '—' : v.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: valorisationMetric === 'pb' ? 2 : 1 }) + 'x';
+  const g = n => { const a = H.find(r => r.annee === L.annee - n), v = a && a[k];
+    if (v == null) return ['—', L.annee - n < deb.annee ? 'pas de chiffre avant ' + deb.annee : 'manque en ' + (L.annee - n)];
+    if (!(v > 0) || !(L[k] > 0)) return ['—', 'négatif en ' + (v > 0 ? L.annee : L.annee - n)];
+    const c = (Math.pow(L[k] / v, 1 / n) - 1) * 100; return [(c >= 0 ? '+' : '−') + Math.abs(c).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '\u00a0%', 'depuis ' + (L.annee - n), c >= 0 ? 'pos' : 'neg']; };
+  const m = n => { const V = H.filter(r => r.annee > L.annee - n && r[km] != null).length; return V < Math.min(n, 5) * 0.8 ? ['—', V ? 'seulement ' + V + ' an' + (V > 1 ? 's' : '') + ' connu' + (V > 1 ? 's' : '') : 'absent'] : [x1(medianOfLastYears(H.filter(r => r.annee > L.annee - n), km, n)), V < n ? 'sur ' + V + ' années' : 'médiane']; };
+  const cell = (t, v, id) => '<div><span>' + t + '</span><b class="' + (v[2] || '') + '"' + (id ? ' id="' + id + '"' : '') + '>' + v[0] + '</b><small>' + v[1] + '</small></div>';
+  const head = (a, b) => '<h2>' + a + ' <small>' + b + '</small></h2>';
+  if (!L){
+    const t = C.wait ? 'Lecture de 20 ans de comptes sur TradingView…' : C.err ? 'Historique indisponible : ' + C.err + '.' : 'TradingView ne publie pas ce chiffre pour cette entreprise' + (valorisationMetric === 'ev' ? ' (souvent le cas des banques et des assureurs).' : '.');
+    box.innerHTML = '<div class="vr"><section style="grid-column:1/-1">' + head('Croissance et ' + mn + ' passés', '') + '<p class="vr-n" role="status">' + escapeHtml(t) + '</p></section></div>'; return;
+  }
+  const loin = L.annee - deb.annee, last = loin < 20 && loin > 15 ? loin : 20;   // TradingView publie 20 exercices : le plus loin est donc 19 ans
+  const dn = valorisationMetric === 'ev' && activeValoDetteNetteParAction ? (activeValoDetteNetteParAction > 0 ? 'dette nette ' : 'trésorerie nette ') + fmtPx(Math.abs(activeValoDetteNetteParAction)) + ' par action' : 'médiane';
+  const now = isM ? ((companies[nom].slice(-1)[0] || {}).tvMultiples || {})[valorisationMetric === 'ev' ? 'evEbitdaActuel' : 'pbActuel'] : null;
+  box.innerHTML = '<div class="vr"><section>' + head('Croissance passée', gn + ' par action, par an') + '<div class="vr-l">' + [5, 10, 15, last].map(n => cell(n + ' ans', g(n))).join('') + '</div></section>' +
+    '<section>' + head(mn + ' passé', dn) + '<div class="vr-l">' + cell('Actuel', isM ? [x1(now), now == null ? 'absent' : 'TradingView'] : [document.getElementById('voMultNow').textContent, 'cours ÷ base'], isM ? '' : 'vrNow') + [5, 10, 20].map(n => cell(n + ' ans', m(n))).join('') + '</div></section></div>' +
+    (C.stale && H === C.rows ? '<p class="vr-n">TradingView ne répond pas : comptes lus le ' + new Date(C.stale * 1000).toLocaleDateString('fr-FR') + '.</p>' : '');
 }
 function renderValoMetricHistory(nom){
   renderValoShares(nom);
@@ -12856,10 +12901,11 @@ function renderValoMetricHistory(nom){
   const f = VALO_METRIC_FIELDS[valorisationMetric] || VALO_METRIC_FIELDS.fcf;
   const multipleLabel = valorisationMetric === 'per' ? 'PER' : 'P/' + f.metricName;
   if (voMetricChart){ voMetricChart.destroy(); voMetricChart = null; }
-  const tvRows = isTvCompany(nom) ? (companies[nom] || []).filter(r => r.annee < new Date().getFullYear()) : null;
+  const cpt = valoComptes[nom] || {};
+  const tvRows = valorisationMetric === 'ocf' && cpt.rows ? cpt.rows.filter(r => r.ocfParAction != null) : isTvCompany(nom) ? (companies[nom] || []).filter(r => r.annee < new Date().getFullYear()) : null;
   label.textContent = `Historique ${f.metricName} (TradingView)`;
-  if (tvRows && valorisationMetric === 'ocf'){
-    content.innerHTML = `<div class="documents-empty-banner">TradingView ne publie pas l'historique de l'OCF (cash-flow opérationnel) : seule la valeur actuelle est connue. Pour une médiane et un CAGR sur 5 à 20 ans, valorise avec le FCF ou le PER.</div>`;
+  if (valorisationMetric === 'ocf' && !(cpt.rows && tvRows.length)){
+    content.innerHTML = `<div class="documents-empty-banner">${cpt.wait ? 'Lecture de l\'historique de l\'OCF…' : 'Historique de l\'OCF indisponible' + (cpt.err ? ' : ' + escapeHtml(cpt.err) : ' chez TradingView') + '.'}</div>`;
     return;
   }
   const real = tvRows ? { chartsHistory: { years: tvRows.map(r => r.annee) }, _rows: tvRows } : documentsRealData[nom];
@@ -12929,7 +12975,7 @@ function renderMultiplesSummaryTiles(nom, v){
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') inp.blur(); });
   setSub('voMedianeHist', v.histSaved != null
     ? (v.histCount > 1 ? 'moyenne de ' + v.histCount + ' valeurs = ' + fmtX(v.histSaved) : 'relevé dans TradingView')
-    : 'à relever dans TradingView (un chiffre, ou le tableau année par année plus bas) — en attendant : multiple actuel');
+    : 'à choisir d\'après l\'historique ci-dessus ; en attendant : multiple actuel');
   }
   document.getElementById('voMediane20').textContent = fmtX(v.actuel);
   if (valorisationMetric === 'ev'){
@@ -12973,7 +13019,7 @@ function renderMultiplesHistory(nom, content, label){
       <div class="ratio-card"><div class="k">Actif net par action</div><div class="v">${m.bvps != null ? fmtPx(m.bvps) : 'N/D'}</div><div class="sub">TradingView en direct</div></div>
       <div class="ratio-card"><div class="k">P/B actuel</div><div class="v">${m.pbActuel != null ? m.pbActuel.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + 'x' : 'N/D'}</div><div class="sub">${m.pbActuel != null && m.pbActuel < 1 ? 'sous l\'actif net comptable' : 'cours ÷ actif net'}</div></div>
     </div>
-    <p class="valo-intro" style="margin-top:8px;">Méthode faite pour les banques, assurances et foncières. TradingView ne fournit pas l'historique de l'actif net : le P/B moyen historique se relève dans l'appli TradingView et se colle dans la tuile du haut.</p>`;
+    <p class="valo-intro" style="margin-top:8px;">Méthode faite pour les banques, assurances et foncières. L'historique de l'actif net et du P/B est en haut de la page (TradingView).</p>`;
     return;
   }
   label.textContent = 'Historique EBITDA (TradingView)';

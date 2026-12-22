@@ -66,7 +66,7 @@ function steps(r, nom){
   const fs = window.FICHES_UI ? FICHES_UI.fichesDe(disp(nom)).concat(FICHES_UI.fichesDe(nom)) : [], doc = !!(window.ATELIER_UI && (ATELIER_UI.hasDoc(nom) || ATELIER_UI.hasDoc(disp(nom))));
   const ec = window.ATELIER_UI && ATELIER_UI.hasEcrans && (ATELIER_UI.hasEcrans(nom) || ATELIER_UI.hasEcrans(disp(nom))), pdf = fs[0] && fs[0].pdf;
   if (r.etat !== 'En analyse' && !r.held && !r.f && !doc && !fs.length) return `<section class="ck-card bl-go"><div><h2>Pas encore analysée</h2><p class="dim">Six étapes : présélection, analyse détaillée, mes prix, décision, diaporama, vidéo.</p></div><button type="button" class="bl-main" data-b="go">C’est parti, je l’analyse</button></section>`;
-  const liens = { v2: [['dossier', doc ? 'Revoir le dossier' : 'Ouvrir le dossier'], ['comptes', 'Lire les comptes']], prix: [['valo', r.f ? 'Revoir mes prix' : 'Faire mes prix']], dec: [['these', fs.length ? 'Voir ma fiche' : 'Voir mes fiches']], diapo: [['diapo', ec ? 'Lancer le diaporama' : 'Ouvrir l’Atelier']].concat(pdf ? [['pdf', 'Ouvrir le PDF']] : []) };
+  const liens = { v2: [['comptes', 'Lire les comptes']], prix: [['valo', r.f ? 'Revoir mes prix' : 'Faire mes prix']], dec: [['these', fs.length ? 'Voir ma fiche' : 'Voir mes fiches']].concat(pdf ? [['pdf', 'Ouvrir le PDF']] : []), diapo: ec ? [['diapo', 'Lancer le diaporama']] : [] };
   return `<section class="ck-card"><div class="ck-top"><h2>Mon analyse</h2>${r.held ? '<span class="dim">En portefeuille</span>' : r.etat === 'En analyse' ? `<div class="bl-acts"><button type="button" class="ck-link" data-b="fini">Analyse terminée</button><button type="button" class="ck-link" data-b="ecarter">Écarter</button></div>` : r.etat === 'Écartée' ? '<button type="button" class="ck-link" data-b="go">Reprendre l’analyse</button>' : '<button type="button" class="ck-link" data-b="go">Marquer « En analyse »</button>'}</div>
     ${PLANNING.bloc(r.sym, r.nom, r.logo, liens)}</section>`;
 }
@@ -117,8 +117,9 @@ function drawFiche(el, nom, sym, fam, riv){
   const bar = (v, k, n) => `<div class="bl-hb"><span>${n}</span><i><u class="${k}" style="left:${v < 0 ? 50 - Math.abs(v) / mx * 50 : 50}%;width:${isNum(v) ? Math.abs(v) / mx * 50 : 0}%"></u></i><b>${pc(v)}</b></div>`;
   const y = vals[2], ph = isNum(y.a) && isNum(y.b) ? (y.a - y.b > 5 ? 'Elle fait mieux que son métier sur un an.' : y.a - y.b < -5 ? 'Elle fait moins bien que son métier sur un an. À comprendre avant d’acheter.' : 'Elle suit son métier sur un an.') : '';
   el.innerHTML = `<div class="ck-page"><div class="bl-fh"><span class="ck-tag ${tag[0]}">${tag[1]}</span>${r.w ? `<span class="en-w ${r.w}">${K.WIND[r.w]}</span>` : ''}<span class="dim">${esc(fam ? fam.court : 'Hors Wolf Univers')}, ${r.etat.toLowerCase()}</span></div>
-    ${steps(r, nom)}<div class="ck-row">${dec}<section class="ck-card bl-p2"><h2>Face à ses concurrentes</h2>${peers}${rivEdit(sym, riv)}</section></div>
+    ${steps(r, nom)}<div class="ck-row">${dec}<section class="ck-card bl-p2"><h2>Face à ses concurrentes</h2>${peers}${rivEdit(sym, riv)}</section></div><div id="bgSlot"></div>
     <section class="ck-card"><h2>Face à son métier${secL ? ' : ' + esc(secL) : ''}</h2><div class="bl-sec">${vals.map(v => `<div><h3>${v.l}</h3>${bar(v.a, 'g', esc(r.nom))}${bar(v.b, 's', 'Fonds du métier')}</div>`).join('')}</div><p class="dim small">${ph} Fonds américain spécialisé, en dollars.</p></section></div>`;
+  if (window.BOUGIES) BOUGIES.monter($('bgSlot'), { sym, dev: q.currency, pess: r.pess, juste: r.juste, opt: r.opt });
 }
 function ficheClick(b){
   const sym = symOf(fNom), k = b.dataset.b;
@@ -130,7 +131,7 @@ function ficheClick(b){
   if (k === 'comptes'){ switchPage('pageDocuments'); window.scrollTo(0, 0); return; }
   if (k === 'pdf'){ const f = FICHES_UI.fichesDe(disp(fNom)).concat(FICHES_UI.fichesDe(fNom))[0]; if (f && f.pdf) window.open('/api/atelier/media?f=' + encodeURIComponent(f.pdf), '_blank', 'noopener'); return; }
   if (k === 'these'){ const t = $('fichesThese'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  if ((k === 'dossier' || k === 'diapo') && window.ATELIER_UI){ const h = companies[fNom], l = h && h[h.length - 1] || {}; b.disabled = true; b.textContent = 'Ouverture…'; ATELIER_UI.openFor(disp(fNom), { secteur: l.secteur || '', sousSecteur: l.sousSecteur || '', logo: companyLogoUrl(fNom) || '', view: k === 'diapo' ? 'ecrans' : null }).finally(() => { b.disabled = false; window.scrollTo(0, 0); }); }
+  if (k === 'diapo') ATELIER_UI.presenter([fNom, disp(fNom)]);
 }
 
 /* ======================= PORTEFEUILLE ======================= */

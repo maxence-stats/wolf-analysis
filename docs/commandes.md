@@ -46,3 +46,7 @@ impact pour l'utilisateur, qui passe toujours par le `.bat` auto-réparant.
 - Fichiers du site : `Cache-Control: no-cache` + `ETag`. Un fichier inchangé répond 304, un fichier modifié est renvoyé.
 - `/api/tv/history?stale=1` : dernière copie du disque sans interroger TradingView, avec sa date (`at`) à afficher.
 - Au démarrage, la fiche d'entreprise cachée ne lit plus ni cours ni ratios (`ficheEnAttente` dans `js/app.js`) : elle le fait à l'ouverture.
+
+## v32 (2026-12-22)
+`/api/tv/fundamentals` (fil « hist ») et images identiques non réécrites. Une fonction appelée par une route lente doit être dans `$slowFns`, sinon
+elle est introuvable dans le fil séparé.

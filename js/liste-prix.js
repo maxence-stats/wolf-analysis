@@ -123,19 +123,26 @@ function logo(it, size){
 const COL = { pess: '#EC9483', real: '#E0AE4A', opt: '#7FC6A4' };
 const pct = (v, d) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v), d) + ' %';
 const ecartTxt = (r, court) => !r || r.ecart == null ? '<span class="dim">—</span>' : Math.abs(r.ecart) < 0.005 ? 'À mon prix' : '<b class="' + (r.ecart < 0 ? 'pos">' + fmt(-r.ecart * 100, 0) + ' % sous' + (court ? '' : ' mon prix') : 'neg">' + fmt(r.ecart * 100, 0) + ' % au-dessus') + '</b>';
+// Barre de mes trois prix, avec le cours dessus : d'un coup d'œil, où en est l'action.
+function jauge(it, cours){
+  const P = SC.map(s => { const r = calc(it, s[0]); return r && r.juste > 0 ? { k: s[0], n: s[1], v: r.juste } : null; }).filter(Boolean); if (!P.length || !(cours > 0)) return '<span class="pl-g vide"></span>';
+  const V = P.map(p => p.v).concat(cours), a = Math.min(...V) * 0.94, b = Math.max(...V) * 1.06, x = v => ((v - a) / (b - a) * 100).toFixed(1), lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v));
+  return '<span class="pl-g" role="img" aria-label="' + P.map(p => p.n + ' ' + fmt(p.v, 0)).join(', ') + ', cours ' + fmt(cours, 0) + '"><i class="z" style="left:' + x(lo) + '%;width:' + (x(hi) - x(lo)).toFixed(1) + '%"></i>' + P.map(p => '<i class="t" style="left:' + x(p.v) + '%;background:' + COL[p.k] + '"></i>').join('') + '<i class="c" style="left:' + x(cours) + '%"></i></span>';
+}
 function rowHtml(it){
   const c = coursOf(it), d = devSym(it.devise), rt = ratiosOf(it), r = calc(it, 'real'), open = !!ui.det[it.id];
   if (!company(it.nom) && !rt.at) setTimeout(() => fetchTvRatios(it), 0);
-  return '<div class="pl-it' + (open ? ' open' : '') + (ui.focus === it.id ? ' focus' : '') + '" data-id="' + it.id + '"><button type="button" class="pl-row" data-a="open" aria-expanded="' + open + '">' +
+  const e = r && r.ecart, t = !r || e == null ? ['', 'Prix à faire', ''] : e < -0.05 ? ['pos', fmt(-e * 100, 0) + ' %', 'sous mon prix'] : e > 0.05 ? ['neg', fmt(e * 100, 0) + ' %', 'au-dessus de mon prix'] : ['', 'À mon prix', ''];
+  return '<div class="ck-card pl-it' + (open ? ' open' : '') + (ui.focus === it.id ? ' focus' : '') + '" data-id="' + it.id + '"><button type="button" class="pl-row" data-a="open" aria-expanded="' + open + '">' +
     '<span class="pl-n">' + logo(it, 36) + '<span><b>' + esc(it.nom) + '</b>' + (it.sousSecteur ? '<small>' + esc(it.sousSecteur) + '</small>' : '') + '</span></span>' +
-    '<span><span class="pl-l">Cours</span>' + (c.v == null ? '<span class="neg">à saisir</span>' : fmt(c.v, 2) + ' ' + d) + '</span>' +
-    '<span class="pl-j"><span class="pl-l">Mon prix juste</span>' + (r ? fmt(r.juste, 0) + ' ' + d : '<span class="dim">—</span>') + '</span>' +
-    '<span><span class="pl-l">Face à mon prix</span>' + ecartTxt(r, true) + '</span>' +
-    '<span><span class="pl-l">Par an sur 5 ans</span>' + (r && r.rdt != null ? pct(r.rdt * 100, 0) : '<span class="dim">—</span>') + '</span><span class="pl-go" aria-hidden="true">›</span></button>' +
+    '<span class="pl-e ' + t[0] + '"><b>' + t[1] + '</b> ' + t[2] + '</span>' + jauge(it, c.v) +
+    '<span class="pl-3"><span><span class="pl-l">Cours</span>' + (c.v == null ? '<span class="neg">à saisir</span>' : fmt(c.v, 2) + ' ' + d) + '</span>' +
+    '<span class="pl-j"><span class="pl-l">Mon prix</span>' + (r ? fmt(r.juste, 0) + ' ' + d : '<span class="dim">—</span>') + '</span>' +
+    '<span><span class="pl-l">Par an, 5 ans</span>' + (r && r.rdt != null ? pct(r.rdt * 100, 0) : '<span class="dim">—</span>') + '</span></span></button>' +
     (open ? detHtml(it, c, d, rt) : '') + '</div>';
 }
 function detHtml(it, c, d, rt){
-  const known = !!company(it.nom), hasDoc = window.ATELIER_UI && window.ATELIER_UI.hasDoc(it.nom), n = (it.history || []).length, hOpen = ui.hist && ui.hist[it.id];
+  const known = !!company(it.nom), hasDoc = window.ATELIER_UI && window.ATELIER_UI.hasEcrans(it.nom), n = (it.history || []).length, hOpen = ui.hist && ui.hist[it.id];
   const fact = (t, v) => '<div><span>' + t + '</span>' + v + '</div>';
   return '<div class="pl-det"><div class="pl-sc">' + SC.map(s => { const r = calc(it, s[0]);
       return '<div><span style="color:' + COL[s[0]] + '">' + s[1] + '</span>' + (r ? '<b>' + fmt(r.juste, 2) + ' ' + d + '</b><small>' + ecartTxt(r) + '</small><small>Dans 5 ans : ' + fmt(r.p5, 2) + ' ' + d + (r.rdt != null ? ', ' + pct(r.rdt * 100, 1) + ' par an' : '') + '</small><small class="dim">Multiple ' + fmt(r.mult, 1) + 'x' + (r.cagr != null ? ', croissance ' + fmt(r.cagr, 1) + ' % par an' : '') + '</small>' : '<b class="dim">—</b><small>À remplir</small>') + '</div>'; }).join('') + '</div>' +
@@ -144,7 +151,7 @@ function detHtml(it, c, d, rt){
       fact('Origine du cours', c.v == null ? 'à saisir' : c.auto ? 'TradingView' : 'saisi à la main') + fact('Mis à jour le', frDate(it.updatedAt) || '—') + '</div>' +
     (it.note ? '<p>📝 ' + esc(it.note) + '</p>' : '') +
     '<div class="pl-acts">' + (RO ? '' : '<button type="button" class="main" data-a="edit">Modifier mes prix</button>') + (known ? '<button type="button" data-a="analyse">Ouvrir la fiche</button>' : '') +
-      (RO && !hasDoc ? '' : '<button type="button" data-a="dossier">' + (hasDoc ? 'Dossier de l\'Atelier' : 'Créer le dossier dans l\'Atelier') + '</button>') +
+      (hasDoc ? '<button type="button" data-a="dossier">Lancer le diaporama</button>' : '') +
       (n ? '<button type="button" data-a="hist" aria-expanded="' + !!hOpen + '">Anciennes valorisations (' + n + ')</button>' : '') + (RO ? '' : '<button type="button" data-a="del">Mettre à la corbeille</button>') + '</div>' + (n && hOpen ? histHtml(it, d) : '') + '</div>';
 }
 // Anciennes valorisations d'une fiche (les plus récentes d'abord), recalculées avec le cours d'aujourd'hui
@@ -164,21 +171,20 @@ function render(){
   const q = norm(ui.q), every = Object.values(D.items), all = every.filter(it => !q || norm(it.nom + ' ' + (it.sousSecteur || '')).includes(q));
   const groups = sectors().map(s => ({ key: s.key, label: s.label })).concat([{ key: '', label: 'Sans secteur' }]);
   const count = k => every.filter(it => (it.secteur || '') === k).length, ec = it => { const r = calc(it, 'real'); return r && r.ecart != null ? r.ecart : 99; };
-  const cols = '<div class="pl-cols" aria-hidden="true"><span>Entreprise</span><span>Cours</span><span>Mon prix juste</span><span>Face à mon prix</span><span>Par an, 5 ans</span><span></span></div>';
   if (ui.sec !== null && ui.sec !== '_prix' && !groups.some(g => g.key === ui.sec)) ui.sec = null;
   const chip = (k, l, n) => '<button type="button" data-sec="' + (k === null ? '_all' : k) + '" aria-pressed="' + (ui.sec === k) + '">' + esc(l) + (n == null ? '' : ' <small>' + n + '</small>') + '</button>';
   const chips = every.length ? '<div class="pl-secs" role="group" aria-label="Secteur">' + chip(null, 'Tous', every.length) + chip('_prix', 'Les moins chères d\'abord') + groups.filter(g => count(g.key)).map(g => chip(g.key, g.label, count(g.key))).join('') + '</div>' : '';
   let body = '';
   if (ui.sec === '_prix' && !q){
-    body = '<section class="ck-card pl-card">' + cols + all.slice().sort((a, b) => ec(a) - ec(b) || a.nom.localeCompare(b.nom, 'fr')).map(rowHtml).join('') + '</section>';
+    body = '<section class="pl-sec"><div class="pl-grid">' + all.slice().sort((a, b) => ec(a) - ec(b) || a.nom.localeCompare(b.nom, 'fr')).map(rowHtml).join('') + '</div></section>';
   } else groups.forEach(g => {
     if (ui.sec !== null && !q && ui.sec !== g.key) return;
     const list = all.filter(it => (it.secteur || '') === g.key).sort((a, b) => String(a.sousSecteur || '~').localeCompare(String(b.sousSecteur || '~'), 'fr') || a.nom.localeCompare(b.nom, 'fr'));
     if (!list.length) return;
-    body += '<section class="ck-card pl-card"><header><h2>' + esc(g.label) + '</h2>' + (RO ? '' : '<div>' + (window.WOLF_PUB ? '<button type="button" class="ck-link" data-pub="' + g.key + '" title="Créer une publication avec les bonnes affaires de ce secteur">Publier</button>' : '') + '<button type="button" class="ck-link" data-add="' + g.key + '">Ajouter ici</button></div>') + '</header>' + cols + list.map(rowHtml).join('') + '</section>';
+    body += '<section class="pl-sec"><header><h2>' + esc(g.label) + '</h2>' + (RO ? '' : '<div>' + (window.WOLF_PUB ? '<button type="button" class="ck-link" data-pub="' + g.key + '" title="Créer une publication avec les bonnes affaires de ce secteur">Publier</button>' : '') + '<button type="button" class="ck-link" data-add="' + g.key + '">Ajouter ici</button></div>') + '</header><div class="pl-grid">' + list.map(rowHtml).join('') + '</div></section>';
   });
   if (!body) body = '<section class="ck-card"><p style="margin:0">' + (q ? 'Aucune entreprise ne correspond à « ' + esc(ui.q) + ' ».' : 'Aucune entreprise pour l\'instant. Ajoute la première avec le bouton en haut.') + '</p></section>';
-  pg.innerHTML = '<div class="ck-page"><div class="pl-head"><div><h1>Prix par secteur</h1><p class="dim">Mon prix juste réaliste pour chaque entreprise. Clique sur une ligne pour voir les trois scénarios et les modifier.</p></div>' +
+  pg.innerHTML = '<div class="ck-page"><div class="pl-head"><div><h1>Prix par secteur</h1><p class="dim">Mon prix juste réaliste pour chaque entreprise. Clique sur une carte pour voir les trois scénarios et les modifier.</p></div>' +
     '<div class="pl-tools"><span class="at-status" id="lpStatus"></span><input type="search" class="pl-search" id="lpSearch" placeholder="Chercher" aria-label="Chercher une entreprise" value="' + esc(ui.q) + '">' + (RO ? '' : '<button type="button" class="pl-add" data-add="">Ajouter une entreprise</button>') + '</div></div>' +
     (conflict ? '<div class="at-conflict">⚠ Liste modifiée dans un autre onglet : recharge la page avant de continuer.</div>' : '') + chips + body +
     (!RO && D.trash.length ? '<section class="ck-card pl-card"><button type="button" class="ck-link" data-tog="_trash" aria-expanded="' + !!ui.open._trash + '">Corbeille (' + D.trash.length + ')</button>' +
@@ -207,7 +213,7 @@ function wire(){
     if (ds.a === 'del'){ delete D.items[it.id]; it.deletedAt = new Date().toISOString(); D.trash.unshift(it); markDirty(); return render(); }
     if (ds.a === 'hist'){ ui.hist = ui.hist || {}; ui.hist[it.id] = !ui.hist[it.id]; return render(); }
     if (ds.a === 'analyse'){ const c = company(it.nom); if (c && typeof goToAnalyse === 'function') goToAnalyse(c.key); return; }
-    if (ds.a === 'dossier' && window.ATELIER_UI) return window.ATELIER_UI.openFor(it.nom, { secteur: it.secteur, sousSecteur: it.sousSecteur, logo: it.logo || '' });
+    if (ds.a === 'dossier' && window.ATELIER_UI) return window.ATELIER_UI.presenter(it.nom);
   };
 }
 function renderModal(){

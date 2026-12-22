@@ -718,6 +718,7 @@ function thumbView(){
         <div class="sd-actions">
           <label class="sd-tog"><input type="checkbox" id="sdZone"> Zone de la durée</label>
           <label class="sd-f sd-title">Nom dans ta bibliothèque<input id="sdItemTitle" value="${esc(ui.itemId && D && D.items[ui.itemId] ? D.items[ui.itemId].title : '')}" placeholder="Ex. Analyse hebdo 46"></label>
+          ${window.PLANNING && !PHONE ? `<label class="sd-f">Date de publication (facultatif)<input type="date" id="sdItemDate" value="${esc(ui.itemId ? PLANNING.dateMini(ui.itemId) : '')}"></label><p id="sdPlan" class="sd-sub" role="status">${esc(ui.plan || '')}</p>` : ''}
           <div class="sd-btns"><button type="button" class="sd-main" data-sd-act="save">💾 ${ui.itemId ? 'Mettre à jour' : 'Enregistrer'}</button>${ui.itemId ? '<button type="button" data-sd-act="saveas">＋ Enregistrer une copie</button>' : ''}<button type="button" data-sd-act="png">⬇ Télécharger le PNG</button>${ui.itemId ? '<button type="button" data-sd-act="parc">🎞 Parcours vidéo</button>' : ''}</div>
         </div>
       </div>
@@ -811,7 +812,8 @@ function saveItem(asNew){
   const id = (!asNew && ui.itemId) || ('m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const prev = D.items[id] || {};
   D.items[id] = { tpl: T[ui.cur].id, state: JSON.parse(JSON.stringify(ui.st)), title: ($('sdItemTitle') && $('sdItemTitle').value.trim()) || prev.title || T[ui.cur].name, preview: previewJpeg(), createdAt: prev.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
-  ui.itemId = id; markDirty(); thumbView();
+  const dt = $('sdItemDate'); ui.plan = dt && window.PLANNING ? PLANNING.lierMini(id, D.items[id].title, dt.value) : '';
+  ui.itemId = id; markDirty(); thumbView(); ui.plan = '';
 }
 function alertMsg(m){ const w = $('sdWarn'); if (w) w.textContent = '⚠ ' + m; }
 function downloadPng(){
@@ -2396,7 +2398,8 @@ async function openShort(fmt, pp){
 }
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('sd-fin')) finOpen = e.target.open; }, true);
 window.STUDIO_UI = { onShow, ensure: async () => { if (!loaded){ loaded = true; await load(); } },   // lecture seule des programmes (page Programme)
-   openShort, prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
+   openShort, minis: () => D ? D.items : null, openMini(id){ const it = D && D.items[id], i = it ? T.findIndex(t => t.id === it.tpl) : -1; if (i < 0) return; if (typeof switchPage === 'function') switchPage(PAGE_ID); ui.tab = 'thumb'; ui.cur = i; ui.st = Object.assign(newState(i), JSON.parse(JSON.stringify(it.state))); ui.itemId = id; shell(); window.scrollTo(0, 0); },
+   prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
   // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
   miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
 })();

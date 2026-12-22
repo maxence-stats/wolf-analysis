@@ -85,7 +85,7 @@ function enCours(){
     return { sym, nom, logo: c.logo || tvLogo(i.logo || q.logoid || q['base-currency-logoid']), E, n: n < 0 ? 6 : n, maj: c.majLe || '' };
   }).sort((a, b) => b.maj.localeCompare(a.maj) || b.n - a.n);
 }
-const demande = (nom, v) => 'Fais le diaporama de ' + nom + (v ? ' pour la vidéo du ' + fr(v.date) : '') + ', dans l’Atelier de Wolf Analysis, avec mes prix et mon analyse.';
+const demande = (nom, v) => 'Diapo entreprise : fais le diaporama animé de ' + nom + (v ? ' pour la vidéo du ' + fr(v.date) : '') + ', dans Wolf Analysis, avec mes prix et mon analyse (skill wolf-diapo-entreprise).';
 // Boutons de l'étape en cours. sym et nom sont portés par le bloc parent ([data-plco]).
 function gestes(x, k, court){
   const b = (a, t, c) => `<button type="button" class="${c || (court ? 'pn-b' : 'ck-link')}" data-pl="${a}" data-k="${k}">${t}</button>`;
@@ -104,7 +104,7 @@ const msg = () => (err ? `<p class="ck-note err" role="alert">${esc(err)}.</p>` 
 
 /* ======================= ACCUEIL : analyses en cours ======================= */
 const an = document.createElement('section'); an.className = 'ck-card ck-w2'; an.id = 'plAnalyses';
-const ui = { tout: false, add: false, q: '', hits: null, hErr: null, busy: false, open: null, sem: 4, neuf: false };
+const ui = { tout: false, add: false, q: '', hits: null, hErr: null, busy: false, open: null, sem: 4, dec: 0, neuf: false };
 function drawAn(){
   const pret = !!UNIVERS_UI._state().D, L = pret ? enCours() : [], V = ui.tout ? L : L.slice(0, 4);
   an.innerHTML = `<div class="ck-top"><h2>Mes analyses en cours${L.length ? ' (' + L.length + ')' : ''}</h2><button type="button" class="ck-link" data-pl="add">${ui.add ? 'Fermer' : 'Ajouter une entreprise'}</button></div>
@@ -145,28 +145,56 @@ function form(x){
   return `<form class="pn-form" data-plform="item" data-id="${esc(x.id)}"><label>Sujet<input name="titre" value="${esc(x.titre || '')}" placeholder="${esc(x.type === 'video' ? 'Ex. Pourquoi cette chute est une chance' : TYPES[x.type])}"></label>
     <label>Entreprise (facultatif)<input name="nom" list="pnNoms" value="${esc(x.nom || '')}" autocomplete="off"><datalist id="pnNoms">${noms.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
     <label>Date de publication<input type="date" name="date" required value="${x.date}"></label><label>Type<select name="type">${Object.keys(TYPES).map(k => `<option value="${k}"${x.type === k ? ' selected' : ''}>${TYPES[k]}</option>`).join('')}</select></label>
+    ${Object.keys(minis()).length ? `<fieldset class="pn-w pc-pick"><legend>Miniature</legend><label><input type="radio" name="mini" value=""${x.mini && minis()[x.mini] ? '' : ' checked'}><span>Aucune</span></label>${Object.entries(minis()).sort((a, b) => (b[0] === x.mini) - (a[0] === x.mini) || (b[1].updatedAt || '').localeCompare(a[1].updatedAt || '')).slice(0, 12).map(([id, m]) => `<label title="${esc(m.title || '')}"><input type="radio" name="mini" value="${esc(id)}"${id === x.mini ? ' checked' : ''}><img src="${esc(m.preview || '')}" alt="${esc(m.title || 'Miniature')}"></label>`).join('')}</fieldset>` : ''}
     <label class="pn-w">Notes<textarea name="note" rows="2">${esc(x.note || '')}</textarea></label>
     <div class="pn-w pn-et" role="group" aria-label="Avancement">${Object.keys(ETATS).map(k => `<button type="button" data-pl="etat" data-k="${k}" aria-pressed="${x.etat === k}">${ETATS[k]}</button>`).join('')}</div>
-    <div class="pn-w pn-act"><button type="submit" class="pn-b main">Enregistrer</button><button type="button" class="pn-b" data-pl="ferme">Fermer</button>${x.sym ? `<button type="button" class="pn-b" data-open="${esc(x.sym)}">Ouvrir la fiche</button><button type="button" class="pn-b" data-pl="copieV">Copier la demande pour Claude</button>` : ''}${x.vide || x.neuf ? '' : '<button type="button" class="pn-b" data-pl="retire">Retirer</button>'}</div></form>`;
+    <div class="pn-w pn-act"><button type="submit" class="pn-b main">Enregistrer</button><button type="button" class="pn-b" data-pl="ferme">Fermer</button>${x.sym ? `<button type="button" class="pn-b" data-open="${esc(x.sym)}">Ouvrir la fiche</button><button type="button" class="pn-b" data-pl="copieV">Copier la demande pour Claude</button>` : ''}${x.mini && minis()[x.mini] ? '<button type="button" class="pn-b" data-pl="mini">Ouvrir la miniature</button>' : ''}${x.vide || x.neuf ? '' : '<button type="button" class="pn-b" data-pl="retire">Retirer</button>'}</div></form>`;
 }
 function nomSym(s){ const c = avance().co[s]; if (c && c.nom) return c.nom; const i = UNIVERS_UI._info(s); return i.q && i.q.description ? UNIVERS_UI.short(i.q.description) : null; }
 function symNom(n){ const t = String(n || '').trim().toLowerCase(); if (!t) return null; const D = UNIVERS_UI._state().D; return (D ? D.familles.flatMap(f => f.symbols) : []).concat(Object.keys(avance().co)).find(s => (nomSym(s) || '').toLowerCase() === t) || null; }
-function ligne(x){
-  const o = ui.open === x.id, E = x.sym && !finie(x) ? etapes(x.sym, x.nom) : null, f = E ? E.filter(e => e.ok).length : 0, sub = x.type === 'video' || x.titre || x.nom ? TYPES[x.type] + (x.titre && x.nom ? ', ' + x.nom : '') : '';
-  return `<div class="pn-l${o ? ' open' : ''}${finie(x) ? ' fini' : ''}"><button type="button" class="pn-r" data-pl="open" data-id="${esc(x.id)}" aria-expanded="${o}"><span class="pn-d"><b>${cap(fr(x.date, { weekday: 'short' }).replace('.', ''))}</b>${fr(x.date, { day: 'numeric', month: 'short' })}</span>
-    <span class="pn-t">${x.sym || x.nom ? logo(x.logo, x.nom, 34) : ''}<span><b class="${x.vide && x.type === 'video' ? 'dim' : ''}">${esc(titre(x))}</b><small>${esc(sub)}${E ? (sub ? ', ' : '') + 'analyse ' + f + ' sur 6' : ''}</small></span></span>${etatTag(x)}<span class="pl-go" aria-hidden="true">›</span></button>${o ? form(x) : ''}</div>`;
+/* CALENDRIER (2026-12-22, « ça ressemble pas à un calendrier ») : une ligne par semaine, lundi à dimanche. Une vidéo = une case avec sa
+   miniature (Studio), sinon le logo. Clic = ouvrir, clic sur un jour vide = ajouter, glisser = changer la date. */
+const minis = () => (window.STUDIO_UI && STUDIO_UI.minis && STUDIO_UI.minis()) || {};
+const vign = x => { const m = x.mini && minis()[x.mini]; return m && m.preview ? `<img class="pc-m" src="${esc(m.preview)}" alt="Miniature">` : ''; };
+function puce(x){
+  const E = x.sym && !finie(x) ? etapes(x.sym, x.nom).filter(e => e.ok).length : null, v = vign(x), t = titre(x);
+  return `<button type="button" class="pc-e ${x.vide ? 'vide' : x.etat}${ui.open === x.id ? ' open' : ''}" data-pl="open" data-id="${esc(x.id)}" aria-expanded="${ui.open === x.id}"${finie(x) ? '' : ' draggable="true"'}>${v || (x.sym || x.nom ? logo(x.logo, x.nom, 30) : '')}<b>${esc(t)}</b><small>${esc(t === TYPES[x.type] ? '' : TYPES[x.type])}${E != null ? (t === TYPES[x.type] ? '' : ', ') + 'analyse ' + E + ' sur 6' : ''}</small>${x.vide ? '' : etatTag(x)}</button>`;
 }
+function semaine(a, R, w){
+  const t = today(), o = R.find(x => x.id === ui.open), neuf = ui.neuf && ui.neuf >= a && ui.neuf < plus(a, 7);
+  return `<section class="pc-w"><h2>${w === 0 ? 'Cette semaine' : w === 1 ? 'Semaine prochaine' : 'Semaine du ' + fr(a, { day: 'numeric', month: 'long' })}</h2><div class="pc-g">${[0, 1, 2, 3, 4, 5, 6].map(n => { const d = plus(a, n), L = R.filter(x => x.date === d);
+    return `<div class="pc-d${d === t ? ' now' : ''}${d < t ? ' past' : ''}${L.length ? '' : ' rien'}" data-jour="${d}"><h3><span>${cap(fr(d, { weekday: 'short' }).replace('.', ''))}</span> ${fr(d, { day: 'numeric', month: 'short' })}</h3>${L.map(puce).join('')}${d >= t ? `<button type="button" class="pc-add" data-pl="neuf" data-jour="${d}" aria-label="Ajouter le ${fr(d)}">+</button>` : ''}</div>`; }).join('')}</div>
+    ${o ? `<div class="ck-card pc-f"><h3>${esc(titre(o))}, ${fr(o.date)}</h3>${form(o)}</div>` : ''}${neuf ? `<div class="ck-card pc-f"><h3>Ajouter le ${fr(ui.neuf)}</h3>${form({ id: '_neuf', neuf: true, type: 'video', etat: 'idee', date: ui.neuf })}</div>` : ''}</section>`;
+}
+let mBusy = false;
 function drawPlan(){
   const el = $('plPlan'); if (!el) return;
-  const t = today(), l0 = monday(t), L = lignes(l0, ui.sem), retard = Object.values(plan().items).filter(i => i.date < t && i.date >= plus(t, -45) && !finie(i)).sort((a, b) => a.date.localeCompare(b.date)), nx = L.find(x => x.date >= t && !finie(x));
+  if (!mBusy && window.STUDIO_UI && STUDIO_UI.minis && !STUDIO_UI.minis()){ mBusy = true; STUDIO_UI.ensure().catch(() => {}).then(() => { if (STUDIO_UI.minis() && actif('pageYoutube') && !document.querySelector('.pn-form')) drawPlan(); }); }
+  const t = today(), l0 = plus(monday(t), ui.dec * 7), L = lignes(l0, ui.sem), retard = Object.values(plan().items).filter(i => i.date < t && i.date >= plus(t, -45) && !finie(i)).sort((a, b) => a.date.localeCompare(b.date)), nx = lignes(monday(t), 4).find(x => x.date >= t && !finie(x));
   const quand = x => { const n = Math.round((day(x.date) - day(t)) / DAY); return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : 'dans ' + n + ' jours'; };
-  const S = []; for (let w = 0; w < ui.sem; w++){ const a = plus(l0, w * 7), b = plus(a, 7), R = L.filter(x => x.date >= a && x.date < b && !retard.includes(x)); if (R.length) S.push([w === 0 ? 'Cette semaine' : w === 1 ? 'Semaine prochaine' : 'Semaine du ' + fr(a, { day: 'numeric', month: 'long' }), R]); }
-  el.innerHTML = `<div class="ck-page"><header class="pl-head"><div><h1>Mon planning</h1><p class="dim">Lundi et mercredi une vidéo, samedi l’analyse hebdo. Premier lundi du mois le portefeuille, deux semaines plus tard le portefeuille IA.</p></div><button type="button" class="pl-add" data-pl="neuf">Ajouter un short ou une vidéo</button></header>${msg()}
-    ${nx ? `<section class="ck-card gold bl-go"><div><h2>Prochaine : ${esc(titre(nx))}</h2><p>${cap(fr(nx.date))}, ${quand(nx)}.${nx.type === 'hebdo' ? ' À tourner vendredi soir ou samedi matin.' : ''}</p></div><button type="button" class="bl-main" data-pl="open" data-id="${esc(nx.id)}">${nx.vide && nx.type === 'video' ? 'Choisir le sujet' : 'Ouvrir'}</button></section>` : ''}
-    ${ui.neuf ? `<section class="ck-card pl-card"><h2>Nouvelle ligne</h2>${form({ id: '_neuf', neuf: true, type: 'short', etat: 'idee', date: t })}</section>` : ''}
-    ${retard.length ? `<section class="ck-card pl-card"><h2>Date passée : où en es-tu ?</h2>${retard.map(ligne).join('')}</section>` : ''}
-    ${S.map(([h, R]) => `<section class="ck-card pl-card"><h2>${h}</h2>${R.map(ligne).join('')}</section>`).join('')}
-    <button type="button" class="ck-link" data-pl="plus">Voir quatre semaines de plus</button></div>`;
+  const m0 = cap(fr(l0, { month: 'long', year: 'numeric' })), m1 = cap(fr(plus(l0, ui.sem * 7 - 1), { month: 'long', year: 'numeric' }));
+  const hors = ui.open && !L.some(x => x.id === ui.open) ? plan().items[ui.open] : null;
+  el.innerHTML = `<div class="ck-page"><header class="pl-head"><div><h1>Mon planning</h1><p class="dim">Clique sur un jour pour ajouter une vidéo. Glisse une case pour changer sa date.</p></div><div class="pc-nav"><button type="button" class="pn-b" data-pl="dec" data-k="-4" aria-label="Quatre semaines avant">‹</button><b>${m0 === m1 ? m0 : m0.replace(/ \d{4}$/, m0.slice(-4) === m1.slice(-4) ? '' : '$&') + ' à ' + m1.toLowerCase()}</b><button type="button" class="pn-b" data-pl="dec" data-k="4" aria-label="Quatre semaines après">›</button>${ui.dec ? '<button type="button" class="pn-b" data-pl="dec" data-k="0">Aujourd’hui</button>' : ''}</div></header>${msg()}
+    ${nx ? `<section class="ck-card gold bl-go"><div class="pc-nx">${vign(nx)}<div><h2>Prochaine : ${esc(titre(nx))}</h2><p>${cap(fr(nx.date))}, ${quand(nx)}.${nx.type === 'hebdo' ? ' À tourner vendredi soir ou samedi matin.' : ''}</p></div></div><button type="button" class="bl-main" data-pl="open" data-id="${esc(nx.id)}" data-va="1">${nx.vide && nx.type === 'video' ? 'Choisir le sujet' : 'Ouvrir'}</button></section>` : ''}
+    ${retard.length ? `<section class="ck-card pl-card"><h2>Date passée : où en es-tu ?</h2><div class="pc-g">${retard.map(x => `<div class="pc-d"><h3>${fr(x.date, { day: 'numeric', month: 'short' })}</h3>${puce(x)}</div>`).join('')}</div>${hors ? `<div class="pc-f">${form(hors)}</div>` : ''}</section>` : ''}
+    ${Array.from({ length: ui.sem }, (_, w) => { const a = plus(l0, w * 7), b = plus(a, 7); return semaine(a, L.filter(x => x.date >= a && x.date < b && !retard.includes(x)), w + ui.dec); }).join('')}</div>`;
+}
+document.addEventListener('dragstart', e => { const b = e.target.closest && e.target.closest('#plPlan .pc-e[draggable]'); if (b){ e.dataTransfer.setData('text/x-wolf-plan', b.dataset.id); e.dataTransfer.effectAllowed = 'move'; } });
+const jourDe = e => e.dataTransfer && [...e.dataTransfer.types].includes('text/x-wolf-plan') && e.target.closest ? e.target.closest('#plPlan [data-jour]:not(button)') : null;
+document.addEventListener('dragover', e => { const d = jourDe(e); document.querySelectorAll('.pc-d.ici').forEach(x => { if (x !== d) x.classList.remove('ici'); }); if (d){ e.preventDefault(); d.classList.add('ici'); } });
+document.addEventListener('drop', e => { const d = jourDe(e); if (!d) return; e.preventDefault(); deplacer(e.dataTransfer.getData('text/x-wolf-plan'), d.dataset.jour); redraw(); });
+function deplacer(id, date){
+  const it = plan().items[id], de = it ? it.date : id.slice(0, 10); if (!date || date === de) return;
+  const n = sauver(id, { date }); undo = { t: '« ' + titre(plan().items[n]) + ' » passe au ' + fr(date) + '.', f: () => { if (it) sauver(n, { date: de }); else { const P = plan(); delete P.items[n]; ecrire(LP, P); } } };
+}
+/* Miniature du Studio reliée à une vidéo du planning. Une date vide délie la miniature, la vidéo reste au planning. */
+const parMini = id => Object.values(plan().items).find(i => i.mini === id) || null;
+function lierMini(id, titreM, date){
+  const a = parMini(id);
+  if (!date){ if (a){ sauver(a.id, { mini: null }); return 'Miniature retirée du planning. La vidéo y reste.'; } return ''; }
+  if (a){ if (a.date !== date) sauver(a.id, { date }); return 'Au planning le ' + fr(date) + '.'; }
+  const l = lignes(monday(date), 1).filter(x => x.date === date && x.type !== 'short' && !x.mini && !finie(x)), x = l.find(y => !y.vide) || l[0], c = { mini: id }; if (!x || (!x.titre && !x.nom)) c.titre = titreM;
+  sauver(x ? x.id : null, x ? c : Object.assign(c, { date, type: 'video' })); return 'Ajoutée au planning le ' + fr(date) + '.';
 }
 
 /* ======================= PROGRAMME : idées ======================= */
@@ -199,7 +227,7 @@ function drawIdees(){
 const actif = id => { const p = $(id); return p && p.classList.contains('active'); };
 function redraw(){ if (actif('pageAccueil')) drawAn(); if (actif('pageYoutube')){ drawPlan(); drawIdees(); } if (actif('pageAnalyse') && window.BLOCS) BLOCS.fiche(typeof activeCompany !== 'undefined' ? activeCompany : null); }
 function lireForm(f){ const v = n => f.elements[n].value.trim(), nom = v('nom'), sym = symNom(nom), old = plan().items[f.dataset.id] || {}, meme = nom && nom === old.nom; const i = sym ? UNIVERS_UI._info(sym) : null, c = sym ? avance().co[sym] : null;
-  return { titre: v('titre'), nom: nom || null, sym: sym || (meme ? old.sym : null) || null, logo: (i && i.logo ? tvLogo(i.logo) : c && c.logo) || (meme ? old.logo : null) || null, date: v('date') || old.date || today(), type: v('type'), note: v('note') }; }
+  const R = f.querySelector('[name=mini]:checked'), mi = R ? R.value || null : old.mini || null; return { mini: mi, titre: v('titre'), nom: nom || null, sym: sym || (meme ? old.sym : null) || null, logo: (i && i.logo ? tvLogo(i.logo) : c && c.logo) || (meme ? old.logo : null) || null, date: v('date') || old.date || today(), type: v('type'), note: v('note') }; }
 async function copier(t){ try { await navigator.clipboard.writeText(t); undo = { t: 'Demande copiée : colle-la dans Claude.' }; } catch(e){ undo = { t: 'Copie refusée par le navigateur. Demande à recopier : ' + t }; } }
 const PLACES = ['EURONEXT', 'NYSE', 'NASDAQ', 'XETR', 'LSE', 'SIX', 'MIL', 'BME', 'OMXSTO', 'OMXCOP', 'OMXHEX', 'OSL', 'TSX', 'TSE', 'HKEX', 'VIE'];   // grandes places d'abord : pas dix fois la même action
 let tU = null;
@@ -219,15 +247,16 @@ document.addEventListener('click', async e => {
   else if (a === 'copieV'){ const x = plan().items[f.dataset.id]; await copier(demande(x.nom, x)); }
   else if (a === 'add'){ ui.add = !ui.add; ui.hits = null; ui.hErr = null; }
   else if (a === 'tout') ui.tout = !ui.tout;
-  else if (a === 'open'){ ui.open = ui.open === d.id && b.classList.contains('pn-r') ? null : d.id; ui.neuf = false; }
-  else if (a === 'neuf'){ ui.neuf = !ui.neuf; ui.open = null; }
+  else if (a === 'open'){ ui.open = ui.open === d.id && !d.va ? null : d.id; ui.neuf = false; if (d.va) ui.dec = 0; }
+  else if (a === 'neuf'){ ui.neuf = ui.neuf === d.jour ? false : d.jour; ui.open = null; }
+  else if (a === 'dec'){ ui.dec = +d.k ? ui.dec + +d.k : 0; ui.open = null; ui.neuf = false; }
+  else if (a === 'mini'){ STUDIO_UI.openMini(plan().items[f.dataset.id].mini); return; }
   else if (a === 'ferme'){ ui.open = null; ui.neuf = false; }
   else if (a === 'etat'){ ui.open = sauver(f.dataset.id === '_neuf' ? null : f.dataset.id, Object.assign(lireForm(f), { etat: d.k })); ui.neuf = false; }
   else if (a === 'retire'){ retirer(f.dataset.id); ui.open = null; }
-  else if (a === 'plus') ui.sem += 4;
   else if (a === 'idees'){ chargerIdees(true); return; }
   redraw();
-  if (a === 'open' && ui.open){ const o = document.querySelector('.pn-l.open'); if (o) o.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  if ((a === 'open' && ui.open) || (a === 'neuf' && ui.neuf)){ const o = document.querySelector('.pc-f'); if (o) o.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   if (a === 'add' && ui.add){ const i = an.querySelector('input'); if (i) i.focus(); }
   clearTimeout(tU); if (undo) tU = setTimeout(() => { undo = null; if (!document.querySelector('.pn-form,.pn-add')) redraw(); }, 12000);
 });
@@ -243,6 +272,6 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 let annexe = false;
 window.PLANNING = {
   monter(ph){ if (!annexe){ annexe = true; Promise.all([window.FICHES_UI ? FICHES_UI.load().catch(() => {}) : null, window.ATELIER_UI ? ATELIER_UI.ensure().catch(() => {}) : null]).then(() => { if (actif('pageAccueil') && !ui.add) drawAn(); }); } if (!ui.add || !an.innerHTML) drawAn(); ph.replaceWith(an); },
-  cardVisite, voir, bloc, etapes, commencer, ecarter, clore, page(){ drawPlan(); drawIdees(); chargerIdees(); }, _test: { creneaux, lignes, sauver, retirer, enCours, plan, avance, libre }
+  cardVisite, voir, bloc, lierMini, dateMini: id => (parMini(id) || {}).date || '', etapes, commencer, ecarter, clore, page(){ drawPlan(); drawIdees(); chargerIdees(); }, _test: { creneaux, lignes, sauver, retirer, deplacer, enCours, plan, avance, libre }
 };
 })();

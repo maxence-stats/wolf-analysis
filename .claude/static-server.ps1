@@ -540,6 +540,16 @@ function Handle-PublishGo($req, $res){
 }
 # Image d'Internet ajoutée par son adresse : téléchargée ici (http/https seulement, image de 15 Mo au plus, pas d'adresse
 # locale), enregistrée comme une image envoyée. Le lien d'origine n'est plus nécessaire ensuite.
+# Meme image deja rangee (meme taille, meme contenu) : son nom, au lieu de l ecrire encore une fois (2026-12-22, 277 Mo de doubles).
+function Find-SameMedia($bytes, $e){
+  try {
+    $sha = [System.Security.Cryptography.SHA256]::Create(); $h = [BitConverter]::ToString($sha.ComputeHash($bytes))
+    foreach ($f in @(Get-ChildItem $atelierMedia -Filter ("*." + $e) -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -eq $bytes.Length } | Sort-Object Name)){
+      if ([BitConverter]::ToString($sha.ComputeHash([System.IO.File]::ReadAllBytes($f.FullName))) -eq $h){ return $f.Name }
+    }
+  } catch { }
+  return $null
+}
 function Handle-AtelierFetch($req, $res){
   if (-not (Test-WriteGuards $req $res)){ return }
   $bytes = Read-BodyBytes $req $res
@@ -564,6 +574,7 @@ function Handle-AtelierFetch($req, $res){
   }
   if (-not $e){ Send-Json $res 415 @{ ok = $false; error = "ce lien ne mene pas a une image (png, jpg, webp, gif)" }; return }
   if ($data.Length -lt 16 -or $data.Length -gt $maxMedia){ Send-Json $res 413 @{ ok = $false; error = "image vide ou trop lourde" }; return }
+  $same = Find-SameMedia $bytes $e; if ($same){ Send-Json $res 200 @{ ok = $true; file = $same }; return }
   $name = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + ([Guid]::NewGuid().ToString("N").Substring(0, 10)) + "." + $e
   try {
     New-Item -ItemType Directory -Force -Path $atelierMedia | Out-Null
@@ -602,6 +613,7 @@ function Handle-AtelierMedia($req, $res){
   $bytes = Read-BodyBytes $req $res $maxMedia
   if ($null -eq $bytes){ return }
   if ($bytes.Length -lt 16){ Send-Json $res 400 @{ ok = $false; error = "image vide" }; return }
+  $same = Find-SameMedia $bytes $e; if ($same){ Send-Json $res 200 @{ ok = $true; file = $same }; return }
   $name = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + ([Guid]::NewGuid().ToString("N").Substring(0, 10)) + "." + $e
   try {
     New-Item -ItemType Directory -Force -Path $atelierMedia | Out-Null
@@ -860,6 +872,21 @@ function Handle-TvHistory($req, $res){
   }
 }
 
+# Comptes annuels sur 20 ans (OCF, actif net, EV/EBITDA, P/B) : tv-data\tv_fundamentals.py, copie gardee 24 h (2026-12-22).
+function Handle-TvFundamentals($req, $res){
+  if ($req.HttpMethod -ne "GET"){ Send-Json $res 405 @{ ok = $false; error = "GET requis" }; return }
+  $sym = [string]$req.QueryString["symbol"]
+  if ($sym -notmatch '^[A-Za-z0-9_.!&-]{1,24}:[A-Za-z0-9_.!&-]{1,24}$'){ Send-Json $res 400 @{ ok = $false; error = "symbole invalide" }; return }
+  $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+  if (-not $python){ $python = (Get-Command py -ErrorAction SilentlyContinue).Source }
+  if (-not $python){ Send-Json $res 500 @{ ok = $false; error = "Python introuvable" }; return }
+  try {
+    $out = (& $python (Join-Path $root "tv-data\tv_fundamentals.py") --symbol $sym --cache (Join-Path $storeDirPath "cache-prix") 2>$null | Out-String).Trim()
+    if (-not $out.StartsWith("{")){ Send-Json $res 502 @{ ok = $false; error = "comptes TradingView indisponibles" }; return }
+    Send-RawJsonString $res $out
+  } catch { Send-Json $res 502 @{ ok = $false; error = "comptes TradingView indisponibles" } }
+}
+
 # ---------------- Wolf Studio (2026-11-12) : banque de loups (lecture seule) ----------------
 function Get-WolfBankFiles(){
   $out = @()
@@ -942,7 +969,7 @@ function Test-Denied($rel){
 # restent dans la boucle principale, un par un (controle de revision). L'historique garde UN seul fil : TradingView refuse
 # plusieurs connexions en meme temps (erreur 429).
 [System.Net.ServicePointManager]::DefaultConnectionLimit = 16
-$slowFns = @("Send-Json", "Send-RawJsonString", "Get-TvText", "Test-WriteGuards", "Read-BodyBytes", "Handle-TvSnapshot", "Handle-TvSearch", "Handle-TvHistory", "Handle-AtelierFetch")
+$slowFns = @("Send-Json", "Send-RawJsonString", "Get-TvText", "Test-WriteGuards", "Read-BodyBytes", "Handle-TvSnapshot", "Handle-TvSearch", "Handle-TvHistory", "Handle-AtelierFetch", "Handle-TvFundamentals", "Find-SameMedia")
 $slowVars = @("root", "port", "utf8NoBom", "mime", "maxBody", "maxMedia", "storeDirPath", "storeExt", "tvCacheDir", "atelierMedia")
 function New-SlowPool($n){
   $iss = [System.Management.Automation.Runspaces.InitialSessionState]::CreateDefault()
@@ -956,7 +983,7 @@ function New-SlowPool($n){
 }
 $slowPools = $null
 try { $slowPools = @{ net = (New-SlowPool 6); hist = (New-SlowPool 1) } } catch { $slowPools = $null; Write-Host "Fils separes indisponibles, une demande a la fois : $_" }
-$slowRoutes = @{ "/api/tv/snapshot" = @("net", "Handle-TvSnapshot"); "/api/tv/search" = @("net", "Handle-TvSearch"); "/api/atelier/fetch" = @("net", "Handle-AtelierFetch"); "/api/tv/history" = @("hist", "Handle-TvHistory") }
+$slowRoutes = @{ "/api/tv/snapshot" = @("net", "Handle-TvSnapshot"); "/api/tv/search" = @("net", "Handle-TvSearch"); "/api/atelier/fetch" = @("net", "Handle-AtelierFetch"); "/api/tv/history" = @("hist", "Handle-TvHistory"); "/api/tv/fundamentals" = @("hist", "Handle-TvFundamentals") }
 $slowJobs = New-Object System.Collections.ArrayList
 $slowScript = 'param($fn, $req, $res) try { & $fn $req $res } catch { try { $res.StatusCode = 500 } catch { } } finally { try { $res.OutputStream.Close() } catch { } }'
 function Start-Slow($route, $req, $res){
@@ -980,7 +1007,7 @@ while ($listener.IsListening) {
       $handed = $true
     } elseif ($path -eq "/api/ia/ping") {
       New-Item -ItemType Directory -Force -Path $iaDirPath | Out-Null
-      Send-Json $res 200 @{ ok = $true; writable = $true; v = 31; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
+      Send-Json $res 200 @{ ok = $true; writable = $true; v = 32; store = $storeDirPath; dataFile = $iaFile; backups = $iaBackups; extBackup = $extBackup }
     } elseif ($path -eq "/api/ia/save") {
       Handle-IaSave $req $res
     } elseif ($path -eq "/api/ia/refresh") {
@@ -1019,6 +1046,8 @@ while ($listener.IsListening) {
       Handle-StudioWolves $req $res
     } elseif ($path -eq "/api/studio/wolf") {
       Handle-StudioWolf $req $res
+    } elseif ($path -eq "/api/tv/fundamentals") {
+      Handle-TvFundamentals $req $res
     } elseif ($path -eq "/api/tv/history") {
       Handle-TvHistory $req $res
     } else {
