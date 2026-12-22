@@ -239,33 +239,38 @@ function renderPersoLockUI(){
    ============================================================ */
 const SHEET_ID = "1V4NaDx7PvnJkPMtddGgW23Hjn0jon1g0UjoC4o6FchM";
 
-// Endpoint Apps Script unique (Web App déployé par l'utilisateur, "Anyone" access) —
-// remplace le duo fetch()+gviz par source (jusqu'à ~14 requêtes simultanées vers
-// docs.google.com, cause probable de la plupart des échecs de chargement constatés
-// cette session) par UN seul appel qui renvoie toutes les données en JSON. Contrairement
-// à fetch() direct vers docs.google.com, un Web App Apps Script envoie bien les en-têtes
-// CORS nécessaires même depuis une origine null (file://) — vérifié en conditions
-// réelles avant de basculer dessus. Chaque onglet est renvoyé en TABLEAU BRUT
-// (sheet.getDataRange().getValues(), pas d'objets par en-tête — un premier essai avec
-// des objets échouait pour les onglets "tableau de bord" à plusieurs blocs ET perdait
-// des données pour Prix Action 20 ans, deux colonnes adjacentes partageant le même
-// en-tête vide s'écrasant l'une l'autre), donc directement compatible avec les
-// parseurs par reconnaissance de contenu déjà utilisés partout ailleurs sur le site —
-// mêmes fonctions handleXxxRows(), juste une source de rows différente.
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzdFIgTvpl6lGyCsdFFRnW67zCdtxal1i1ZVFJnnQNd0fNuqQJi1qO3NBEGNLb1zgqa/exec';
+// 2026-12-22 — PLUS AUCUN GOOGLE SHEET NI RELAIS APPS SCRIPT (le relais, public, donnait aussi l'onglet perso PEA/CTO).
+// Macroéconomie, par le serveur local : ETF et taux sur TradingView (js/macro-tv.js), séries économiques sur FRED (ici).
+const TV_LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const MACRO_PC_ONLY = 'La Macroéconomie se consulte sur le PC, avec le raccourci « Wolf Analysis ».';
+// Séries économiques : le serveur local les prend sur FRED (gratuit, sans clé), TradingView en secours (tv-data/tv_history.py).
+const FRED_TV_FROM = { DFF:'2000', DGS30:'2000', DCOILWTICO:'2000', DEXUSEU:'2000' };   // séries longues allégées : la mémoire du navigateur est limitée
+async function fetchFred(ids){   // { SERIE: [{date, value}] } ou { SERIE: {error} }
+  if (!TV_LOCAL) throw new Error(MACRO_PC_ONLY);
+  const out = {}, symOf = id => 'FRED:' + id, todo = ids;
+  let lastErr = null, got = 0;
+  for (let i = 0; i < todo.length; i += 10){   // par petits paquets : le serveur local traite une demande à la fois
+    const part = todo.slice(i, i + 10);
+    try{
+      const r = await fetch('/api/tv/history?symbols=' + encodeURIComponent(part.map(symOf).join(',')) + '&from=1960-01-01', { cache:'no-store' });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'TradingView indisponible');
+      part.forEach(id => {
+        const d = (j.data || {})[symOf(id)];
+        if (!d || !d.bars || !d.bars.length){ out[id] = { error:(j.errors || {})[symOf(id)] || 'donnée manquante' }; return; }
+        got++;
+        out[id] = d.bars.map(b => ({ date:new Date(b[0] * 1000).toISOString().slice(0, 10), value:b[1] })).filter(o => o.date >= (FRED_TV_FROM[id] || ''));
+      });
+    }catch(e){ lastErr = e; part.forEach(id => { out[id] = { error:(e && e.message) || String(e) }; }); }
+  }
+  if (!got) throw lastErr || new Error('TradingView indisponible');
+  return out;
+}
 
-// Le JSON combiné (~3 Mo, tous les onglets fusionnés en un seul appel) met parfois
-// plus de 20s à revenir (constaté en test : un fetch isolé a pris ~13s, et sous charge
-// réelle — polices, Chart.js, fallback Yahoo/Stooq en parallèle — ça dépasse souvent ce
-// délai), ce qui faisait échouer TOUT le chargement au hasard (écran d'erreur complet,
-// y compris quand seul le Wolf Portfolio ou le Perso avaient besoin d'un peu plus de
-// temps). Délai porté à 45s + une nouvelle tentative automatique avant d'abandonner.
 // 2026-11-11 — DÉMARRAGE SANS GOOGLE SHEET. L'appli n'attend plus le Google Sheet (appel de ~3 Mo, jusqu'à 45 s,
 // et qui bloquait TOUT, y compris sur téléphone) : les entreprises viennent de TradingView (data/tv-analyse.json, ou sa
 // copie publiée data/public/tv-analyse.json sur le site en ligne), les portefeuilles de « Mes portefeuilles », les
-// analyses de l'Atelier. Le Google Sheet ne sert plus QU'À l'onglet Macroéconomie (cycle de marché, rotation sectorielle,
-// force relative, indicateurs US via le relais Apps Script) : il n'est lu qu'à la première ouverture de cet onglet
-// (ensureMacroData). Les anciens onglets « WOLF Portefeuille » et « SYNTHESE PORTEFEUILLE » ne sont plus lus du tout.
+// analyses de l'Atelier. La macro n'est lue qu'à la première ouverture de cet onglet (ensureMacroData).
 async function loadAllDataFromAppsScript(){
   document.getElementById('loadingScreen').style.display = 'block';
   document.getElementById('errorScreen').style.display = 'none';
@@ -291,42 +296,20 @@ function ensureMacroData(){
   loadCreditIndicators();
   loadMacroSectorData();
 }
-// ETF sectoriels et taux : TradingView via le serveur local (js/macro-tv.js, 2026-11-13) ; le Google Sheet ne sert plus
-// que de repli (site en ligne sans serveur, ou TradingView injoignable).
+// ETF sectoriels et taux : TradingView via le serveur local (js/macro-tv.js), seule source.
 async function loadMacroSectorData(){
-  if (window.MACRO_TV && MACRO_TV.isLocal()){
-    macroDataState = 'loading';
-    const ok = await MACRO_TV.load();
-    if (ok){ macroDataState = 'ok'; loadMacroFundamentalsFromApi(); return; }
-  }
-  loadMacroSheet();
-  loadSectorEtfData();
-}
-async function loadMacroSheet(retried){
-  macroDataState = 'loading';
-  try{
-    const res = await Promise.race([
-      fetch(APPS_SCRIPT_URL, { cache:'no-store' }),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 45000))
-    ]);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    if (typeof data !== 'object' || data === null) throw new Error('réponse invalide');
-    if (data['DATA SECTORIELS US']){
-      handleMacroRotationRows(data['DATA SECTORIELS US']);
-      handleMacroCycleRowsFromSectoriels(data['DATA SECTORIELS US']);
-    }
-    if (data['DASHBOARD CYCLE']){
-      handleMacroPowerRows(data['DASHBOARD CYCLE']);
-      dashboardCycleRawRows = data['DASHBOARD CYCLE']; // repli local si BEA/FRED échouent, voir loadMacroFundamentalsFromApi()
-      loadMacroFundamentalsFromApi();
-    }
-    macroDataState = 'ok';
-  }catch(e){
-    if (!retried) return loadMacroSheet(true);
+  if (!TV_LOCAL){
     macroDataState = 'err';
-    console.error('Macroéconomie (Google Sheet) :', e);
+    const st = document.getElementById('mxStatus');
+    if (st){ st.textContent = MACRO_PC_ONLY; st.style.display = ''; }
+    loadMacroFundamentalsFromApi();
+    return;
   }
+  macroDataState = 'loading';
+  const ok = !!window.MACRO_TV && await MACRO_TV.load();
+  macroDataState = ok ? 'ok' : 'err';
+  if (!ok) sectorEtfLoadError = 'TradingView indisponible';
+  loadMacroFundamentalsFromApi();
 }
 
 let loadSettled = false; // partagé entre les deux méthodes, pour n'accepter que le premier succès
@@ -1828,58 +1811,6 @@ const SECTOR_ETF_CACHE_MS = 24 * 60 * 60 * 1000;
 const SECTOR_ETF_CACHE_VERSION = 1;
 let sectorEtfData = {}; // TICKER -> { dates, values } — inclut aussi 'SPY'
 let sectorEtfLoadError = null;
-
-async function fetchSectorEtfViaAppsScript(){
-  const res = await Promise.race([
-    fetch(APPS_SCRIPT_URL + '?action=sectoretf', { cache:'no-store' }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('délai dépassé (>30s)')), 30000))
-  ]);
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const json = await res.json();
-  if (!json || typeof json !== 'object') throw new Error('réponse Apps Script invalide');
-  return json; // { TICKER: [{date, close}, ...], ... } ou { TICKER: {error:"..."} } par ticker en échec
-}
-
-async function loadSectorEtfData(){
-  try{
-    const raw = localStorage.getItem(SECTOR_ETF_LS_KEY);
-    if (raw){
-      const cached = JSON.parse(raw);
-      if (cached && cached.version === SECTOR_ETF_CACHE_VERSION && cached.ts && (Date.now() - cached.ts) < SECTOR_ETF_CACHE_MS && cached.data){
-        sectorEtfData = cached.data;
-        sectorEtfLoadError = null;
-        renderMacroRotationChart();
-        renderRateOverlayChart();
-        return;
-      }
-    }
-  }catch(e){ /* cache indisponible/corrompu — on retente un fetch */ }
-
-  try{
-    const raw = await fetchSectorEtfViaAppsScript();
-    const data = {};
-    MACRO_ROTATION_SECTORS.map(s => s.ticker).concat(['SPY']).forEach(t => {
-      const entry = raw[t];
-      if (!entry || entry.error || !Array.isArray(entry)) return;
-      const dates = [], values = [];
-      entry.forEach(o => {
-        const v = parseFloat(o.close);
-        if (isNaN(v)) return;
-        dates.push(o.date);
-        values.push(v);
-      });
-      data[t] = { dates, values };
-    });
-    sectorEtfData = data;
-    sectorEtfLoadError = null;
-    try{ localStorage.setItem(SECTOR_ETF_LS_KEY, JSON.stringify({ ts: Date.now(), version: SECTOR_ETF_CACHE_VERSION, data })); }catch(e){ /* quota / navigateur privé */ }
-  }catch(e){
-    console.error('Erreur de chargement des ETF sectoriels (Apps Script) :', e);
-    sectorEtfLoadError = (e && e.message) || String(e);
-  }
-  renderMacroRotationChart();
-  renderRateOverlayChart();
-}
 
 // Ratio ETF sectoriel / SPY, apparié PAR DATE — sert de "prix" long-historique pour un
 // secteur isolé (voir plus bas) ET pour l'outil "Taux vs Actions/Secteurs".
@@ -3522,7 +3453,7 @@ let macroFundamentalsSource = null; // 'api' | 'sheet' — affiché dans la note
 let dashboardCycleRawRows = null;
 const MACRO_FUND_LS_KEY = 'wolfAnalysisMacroFundamentalsApi';
 const MACRO_FUND_CACHE_MS = 24 * 60 * 60 * 1000;
-const MACRO_FUND_CACHE_VERSION = 1;
+const MACRO_FUND_CACHE_VERSION = 2;
 
 // Recherche de contenu (jamais de position fixe, voir "Pièges techniques" #10) :
 // repère la ligne d'en-tête via la cellule "C (%)", en déduit la position des autres
@@ -3574,21 +3505,31 @@ function parseMacroFundamentalsFromDashboard(rows){
   return out.length ? out : null;
 }
 
-// BEA + FRED en direct via l'endpoint Apps Script — un seul appel renvoie 6 lignes NIPA
-// (T10101 : croissance PIB/C/I/G en %, T10105 : PIB niveau + exports nets, tous deux
-// vérifiés valeur par valeur contre l'API réelle avant d'écrire ce code : ligne 1 =
-// PIB, ligne 2 = Consommation, ligne 7 = Investissement, ligne 22 = Dépenses publiques
-// sur T10101 ; ligne 1 = PIB niveau, ligne 15 = exports nets (niveau, PAS la variation —
-// voir plus bas) sur T10105).
-async function fetchBeaMacroDataViaAppsScript(){
-  const res = await Promise.race([
-    fetch(APPS_SCRIPT_URL + '?action=bea', { cache:'no-store' }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('délai dépassé (>30s)')), 30000))
-  ]);
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const json = await res.json();
-  if (!json || typeof json !== 'object') throw new Error('réponse Apps Script invalide');
-  return json; // { gdpGrowth:{"2025Q1":v,...}, c:{...}, i:{...}, g:{...}, gdpLevel:{...}, netExports:{...} } — ou {error:"..."} par champ en échec
+// Comptes nationaux US (séries FRED), même forme qu'avant : { gdpGrowth:{"2025Q1":v}, c, i, g, gdpLevel, netExports }.
+// Croissances = variation trimestrielle ANNUALISÉE des séries réelles, comme le BEA (vérifié au dixième sur 4 trimestres).
+// Consommation : série mensuelle, moyenne des 3 mois ; un trimestre incomplet n'est pas affiché.
+async function fetchNationalAccounts(){
+  const raw = await fetchFred(['A191RL1Q225SBEA', 'PCEC96', 'GPDIC1', 'GCEC1', 'GDP', 'NETEXP']);
+  const byQ = (id, months) => {
+    if (!Array.isArray(raw[id])) return { error:(raw[id] && raw[id].error) || 'donnée manquante' };
+    const m = {};
+    raw[id].forEach(o => { if (o.date < '2006') return; const k = o.date.slice(0, 4) + 'Q' + (Math.floor((+o.date.slice(5, 7) - 1) / 3) + 1); (m[k] = m[k] || []).push(o.value); });
+    const out = {};
+    Object.keys(m).forEach(k => { if (m[k].length === months) out[k] = m[k].reduce((a, b) => a + b, 0) / months; });
+    return out;
+  };
+  const growth = lv => {
+    if (lv.error) return lv;
+    const out = {};
+    Object.keys(lv).forEach(k => { const y = +k.slice(0, 4), q = +k.slice(5), prev = lv[q === 1 ? (y - 1) + 'Q4' : y + 'Q' + (q - 1)]; if (prev) out[k] = (Math.pow(lv[k] / prev, 4) - 1) * 100; });
+    return out;
+  };
+  const scale = (lv, f) => { if (lv.error) return lv; const out = {}; Object.keys(lv).forEach(k => { out[k] = lv[k] * f; }); return out; };
+  return {
+    gdpGrowth: byQ('A191RL1Q225SBEA', 1), c: growth(byQ('PCEC96', 3)), i: growth(byQ('GPDIC1', 1)), g: growth(byQ('GCEC1', 1)),
+    gdpLevel: scale(byQ('GDP', 1), 1e3),          // milliards -> millions, unité attendue plus bas
+    netExports: scale(byQ('NETEXP', 1), 1e3)     // milliards -> millions
+  };
 }
 function beaQuarterLabel(timePeriod){ // "2025Q1" -> "Q1 2025", même convention d'affichage que l'ancienne table Sheet
   const m = String(timePeriod).match(/^(\d{4})Q([1-4])$/);
@@ -3620,7 +3561,7 @@ async function loadMacroFundamentalsFromApi(){
   // le chargement (30s+ quand Apps Script est lent) — l'utilisateur croyait le tableau disparu.
   const loadingBox = document.getElementById('macroFundamentalsTable');
   if (loadingBox && !loadingBox.innerHTML.trim()){
-    loadingBox.innerHTML = '<p class="macro-fund-note">Chargement des indicateurs macroéconomiques (BEA/FRED)… cela peut prendre jusqu\'à une minute quand le service Google est lent.</p>';
+    loadingBox.innerHTML = '<p class="macro-fund-note">Chargement des indicateurs macroéconomiques (FRED)…</p>';
   }
 
   // Les taux 10/2 ans et l'inflation viennent des indicateurs crédit (~7 Mo, lents). On les
@@ -3630,7 +3571,7 @@ async function loadMacroFundamentalsFromApi(){
   const creditPromise = loadCreditIndicators().catch(e => { console.warn('Indicateurs crédit indisponibles pour le tableau macro :', e); });
 
   try{
-    const bea = await fetchBeaMacroDataViaAppsScript();
+    const bea = await fetchNationalAccounts();
     ['gdpGrowth','c','i','g','gdpLevel','netExports'].forEach(f => {
       if (!bea[f] || bea[f].error) throw new Error(`BEA ${f} : ${(bea[f] && bea[f].error) || 'donnée manquante'}`);
     });
@@ -3696,7 +3637,7 @@ function forceReloadMacroFundamentals(){
 function renderMacroFundamentalsError(){
   const box = document.getElementById('macroFundamentalsTable');
   if (box) box.innerHTML = `<p class="macro-fund-note">Impossible de récupérer les indicateurs macroéconomiques
-    (BEA/FRED) pour le moment, et aucun repli local disponible sur la table "DASHBOARD CYCLE" du Sheet — le reste
+    pour le moment${TV_LOCAL ? '' : ' (consultables sur le PC seulement)'} — le reste
     du site n'est pas affecté. <button type="button" class="macro-fund-retry" data-macro-fund-reload="1">↻ Recharger</button></p>`;
 }
 
@@ -3730,7 +3671,7 @@ function renderMacroFundamentalsTable(){
     </tr>`).join('')}</tbody></table></div>
     <p class="macro-fund-note" style="margin-top:10px;">${macroFundamentalsSource === 'sheet'
       ? 'Source : table "DASHBOARD CYCLE" du Sheet (repli local — BEA/FRED indisponibles pour le moment, PIB niveau/croissance absents de cette table).'
-      : 'Source : BEA (comptes nationaux) + FRED (taux, inflation), en direct — PIB, consommation, investissement, dépenses publiques et balance commerciale peuvent être révisés après coup par le BEA (petits écarts normaux).'}
+      : 'Source : FRED (Réserve fédérale) et BEA — PIB, consommation, investissement, dépenses publiques et balance commerciale peuvent être révisés après coup par le BEA (petits écarts normaux).'}
     <button type="button" class="macro-fund-retry" data-macro-fund-reload="1">↻ Recharger</button></p>`;
 }
 
@@ -7850,10 +7791,10 @@ const CREDIT_CACHE_MS = 24 * 60 * 60 * 1000;
 // vide PAS localStorage (seulement le cache HTTP des fichiers), donc le symptôme
 // persistait indéfiniment malgré les rechargements. Toute incompatibilité de version
 // invalide immédiatement le cache, quel que soit son âge.
-const CREDIT_CACHE_VERSION = 6;
+const CREDIT_CACHE_VERSION = 7;
 const CREDIT_SERIES = [
   { key:'hySpread', label:'HY Spread (High Yield OAS)', shortLabel:'HY Spread', seriesId:'BAMLH0A0HYM2', suffix:' pts', decimals:2, color:THEME.red,
-    note:"Écart de rendement entre obligations High Yield (junk, notation BB et en-dessous) et Trésor US (ICE BofA) — prix du risque de crédit demandé par le marché. Historique limité à ~3 ans (restriction de licence ICE Data Indices depuis avril 2026, vérifiée sur plusieurs séries ICE — pas une limite du site, non contournable gratuitement)." },
+    note:"Écart de rendement entre obligations High Yield (junk, notation BB et en-dessous) et Trésor US (ICE BofA) — prix du risque de crédit demandé par le marché. Historique depuis fin 1996." },
   { key:'baa10y', label:'Spread Baa 10Y (Moody\'s Baa vs Trésor US 10 ans)', shortLabel:'Baa10Y', seriesId:'BAA10Y', suffix:' pts', decimals:2, color:THEME.gold,
     note:"Écart entre le rendement des obligations corporate notées Baa (dernier échelon investment grade, Moody's) et le Trésor US 10 ans — référence longue durée (1986+) pour le prix du risque de crédit corporate, non soumise à la restriction ICE." },
   // AAA10Y remonte à 1983 (3 ans de plus que BAA10Y, 1986) — inutile pour le calcul de
@@ -7995,21 +7936,6 @@ let creditIndicatorsData = {}; // key -> { dates:[...], values:[...] }
 // (UrlFetchApp côté serveur, aucun CORS impliqué) : même canal réutilisé ici, un seul
 // appel qui renvoie les 10 séries d'un coup (voir la fonction Apps Script à ajouter,
 // fournie séparément à l'utilisateur — ce fichier ne peut pas éditer son script Google).
-async function fetchFredSeriesViaAppsScript(){
-  // Délai relevé de 30s à 90s (2026-09-19) : cette réponse pèse ~7,4 Mo (mesuré) et
-  // Apps Script met 14s à la servir côté serveur ; via le navigateur (redirection Google
-  // + téléchargement + JSON.parse) elle dépassait régulièrement 30s → "délai dépassé",
-  // indicateurs crédit ET tableau macro vides.
-  const res = await Promise.race([
-    fetch(APPS_SCRIPT_URL + '?action=fred', { cache:'no-store' }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('délai dépassé (>90s)')), 90000))
-  ]);
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const json = await res.json();
-  if (!json || typeof json !== 'object') throw new Error('réponse Apps Script invalide');
-  return json; // { SERIES_ID: [{date,value}, ...] } ou { SERIES_ID: {error:"..."} } par série en échec côté Apps Script
-}
-
 // Différence de deux séries appariées PAR DATE (pas par index — Baa10Y/Aaa10Y sont
 // toutes les deux quotidiennes chez Moody's mais rien ne garantit un calendrier de
 // publication strictement identique jour pour jour). Utilisé pour dériver Baa−Aaa.
@@ -8148,11 +8074,11 @@ async function loadCreditIndicatorsImpl(){
   const fetchable = CREDIT_SERIES.filter(s => s.seriesId);
   let raw;
   try{
-    raw = await fetchFredSeriesViaAppsScript();
+    raw = await fetchFred(fetchable.map(s => s.seriesId));
   }catch(e){
-    console.error('Erreur de chargement des indicateurs crédit (Apps Script) :', e);
+    console.error('Erreur de chargement des indicateurs crédit (FRED) :', e);
     setCreditLoadingStatus('', false);
-    renderCreditError([{ s:{ shortLabel:'Apps Script' }, message:(e && e.message) || String(e) }]);
+    renderCreditError([{ s:{ shortLabel:'FRED' }, message:(e && e.message) || String(e) }]);
     return;
   }
 
@@ -8160,7 +8086,7 @@ async function loadCreditIndicatorsImpl(){
   fetchable.forEach(s => {
     const entry = raw[s.seriesId];
     if (!entry || entry.error || !Array.isArray(entry)){
-      errors.push({ s, message: (entry && entry.error) || 'donnée manquante dans la réponse Apps Script' });
+      errors.push({ s, message: (entry && entry.error) || 'donnée manquante' });
       return;
     }
     const dates = [], values = [];
@@ -8213,7 +8139,7 @@ function forceReloadCreditIndicators(){
   // correctement resterait "valide" pendant 24h sans jamais se corriger tout seul, même
   // signe latent que CREDIT_CACHE_VERSION plus haut (voir son commentaire).
   try{ localStorage.removeItem(SECTOR_ETF_LS_KEY); }catch(e){ /* ignore */ }
-  loadSectorEtfData();
+  loadMacroSectorData();
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-credit-reload]')) forceReloadCreditIndicators();

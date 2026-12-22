@@ -148,7 +148,7 @@ async function load(force){
     return true;
   }catch(e){
     st.loading = false; st.err = (e && e.message) || String(e);
-    setStatus('⚠ ETF TradingView indisponibles (' + st.err + ') : relance le raccourci Wolf Analysis. Données du Google Sheet en attendant.');
+    setStatus('⚠ ETF TradingView indisponibles (' + st.err + ') : relance le raccourci Wolf Analysis.');
     return false;
   }
 }
