@@ -20,12 +20,12 @@ const CASES = [
   { k: 'juste', name: 'Juste prix', rule: 'autour de mon prix juste', color: '#8B93A0', mine: false },
   { k: 'surveiller', name: 'Je surveille', rule: 'sous mon prix juste · ça baisse encore', color: '#D9A441', mine: true },
   { k: 'trop', name: 'Trop chère', rule: 'au-dessus de mon prix juste', color: '#E5636B', mine: false } ];
-const COLS = ['description', 'close', 'currency', 'Perf.W', 'Perf.1M', 'Perf.Y', 'price_52_week_high', 'logoid', 'base-currency-logoid', 'SMA30|1W', 'SMA30[1]|1W',
+const COLS = ['description', 'close', 'currency', 'Perf.W', 'Perf.1M', 'Perf.3M', 'Perf.Y', 'price_52_week_high', 'logoid', 'base-currency-logoid', 'SMA30|1W', 'SMA30[1]|1W',
   'net_debt_fq', 'total_shares_outstanding_fundamental'];
 const CUR = { EUR: '€', USD: '$', GBP: '£', GBX: 'p', JPY: '¥', CHF: 'CHF', HKD: 'HK$', SEK: 'kr', NOK: 'kr', DKK: 'kr', CAD: 'C$', AUD: 'A$' };
 const LS = 'wolfUnivers';
 const IDX = [['TVC:CAC40', 'CAC 40'], ['SP:SPX', 'S&P 500']];
-const HP = [['Perf.W', 'Cette semaine', 6], ['Perf.1M', 'Sur 1 mois', 12], ['Perf.Y', 'Sur 1 an', 40]];
+const HP = [['Perf.W', 'Cette semaine', 6], ['Perf.1M', 'Sur 1 mois', 12], ['Perf.3M', 'Sur 3 mois', 20], ['Perf.Y', 'Sur 1 an', 40]];
 const U = { stars: {}, over: {}, mine: false, closed: {}, view: 'cases', hp: 'Perf.W' };
 try{ Object.assign(U, JSON.parse(localStorage.getItem(LS) || '{}')); }catch(e){}
 const saveU = () => { try{ localStorage.setItem(LS, JSON.stringify(U)); }catch(e){} };
@@ -61,8 +61,8 @@ async function loadQuotes(force){
   }
   try{
     const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-      body: JSON.stringify({ symbols: { tickers: IDX.map(x => x[0]) }, columns: ['Perf.W', 'Perf.1M', 'Perf.Y'] }) });
-    const j = await r.json(); const o = {}; (j.data || []).forEach(row => { o[row.s] = { 'Perf.W': row.d[0], 'Perf.1M': row.d[1], 'Perf.Y': row.d[2] }; }); idx = o;
+      body: JSON.stringify({ symbols: { tickers: IDX.map(x => x[0]) }, columns: ['Perf.W', 'Perf.1M', 'Perf.3M', 'Perf.Y'] }) });
+    const j = await r.json(); const o = {}; (j.data || []).forEach(row => { o[row.s] = { 'Perf.W': row.d[0], 'Perf.1M': row.d[1], 'Perf.3M': row.d[2], 'Perf.Y': row.d[3] }; }); idx = o;
   }catch(e){}
   quotes = out; quotesAt = Date.now();
 }

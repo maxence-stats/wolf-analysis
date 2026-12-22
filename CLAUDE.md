@@ -1638,7 +1638,7 @@ forcée à la main (✎), « Ouvrir l'analyse », « Faire / Revoir ma valorisat
 « Seulement ce qui m'intéresse » = À acheter + Je surveille. Taille des logos selon le nombre par case (l / m / s), 2 colonnes
 sous 1 100 px, 1 sous 600 px.
 **Carte de chaleur** (bouton « 🔥 Carte de chaleur », `U.view`) : filières triées de la plus forte à la plus faible, une case par
-entreprise colorée selon Semaine / 1 mois / 1 an (`U.hp`), à parts égales, face au CAC 40 et au S&P 500. Exports dessinés sur canvas
+entreprise colorée selon Semaine / 1 mois / 3 mois / 1 an (`U.hp`), à parts égales, face au CAC 40 et au S&P 500. Exports dessinés sur canvas
 (`drawHeat`, treemap `squarify`, logos TradingView chargés en CORS) : « ⬇ Image vidéo » 1920×1080, « ⬇ Image short » 1080×1920 (JPEG),
 « ⬇ PDF » = carte + tableau des 4 cases (`exportSectionAsPdf`). Maquettes « Mon ETF Wolf » et « Ma semaine » jugées moches : à refaire.
 **Guide PDF à offrir (lead magnet, 2026-12-21)** : bouton « 📘 Guide PDF à offrir » (`drawLeadPages`, `exportLead`) = 18 pages A4
