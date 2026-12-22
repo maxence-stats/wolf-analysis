@@ -43,7 +43,8 @@ const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 async function loadUniverse(){
   if (D) return D;
   try{
-    const r = await fetch('data/tv-univers.json?_=' + Date.now(), { cache: 'no-store' });
+    let r = await fetch('data/tv-univers.json?_=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) r = await fetch('data/public/tv-univers.json?_=' + Date.now(), { cache: 'no-store' });   // site en ligne : copie publiée
     if (!r.ok) throw new Error('fichier data/tv-univers.json introuvable');
     D = await r.json(); err = null;
   }catch(e){ err = e.message; D = null; }

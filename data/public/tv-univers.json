@@ -1,0 +1,278 @@
+{
+ "importedAt": "2026-12-21",
+ "familles": [
+  {
+   "titre": "Électrification / réseau / puissance data centers",
+   "court": "Électrification et réseau",
+   "symbols": [
+    "EURONEXT:SU",
+    "EURONEXT:LR",
+    "MIL:PRY",
+    "EURONEXT:NEX",
+    "OMXCOP:NKT",
+    "XETR:ENR",
+    "NYSE:GEV",
+    "NYSE:ETN",
+    "NYSE:HUBB",
+    "NYSE:PWR",
+    "NYSE:VRT",
+    "EURONEXT:RXL"
+   ]
+  },
+  {
+   "titre": "Semi-conducteurs / équipement / EDA / mémoire",
+   "court": "Semi-conducteurs",
+   "symbols": [
+    "EURONEXT:ASML",
+    "EURONEXT:ASM",
+    "EURONEXT:BESI",
+    "NASDAQ:AMAT",
+    "NASDAQ:LRCX",
+    "NASDAQ:KLAC",
+    "TSE:8035",
+    "NYSE:TSM",
+    "NASDAQ:AVGO",
+    "NASDAQ:MU",
+    "NASDAQ:CDNS",
+    "NASDAQ:SNPS"
+   ]
+  },
+  {
+   "titre": "Péages numériques / donnée / bourses / paiements",
+   "court": "Péages numériques et paiements",
+   "symbols": [
+    "NYSE:MSCI",
+    "NYSE:SPGI",
+    "NYSE:MCO",
+    "NASDAQ:VRSK",
+    "LSE:REL",
+    "EURONEXT:WKL",
+    "EURONEXT:ENX",
+    "XETR:DB1",
+    "LSE:LSEG",
+    "NYSE:MA",
+    "NYSE:V",
+    "EURONEXT:ADYEN",
+    "NYSE:FICO",
+    "NYSE:EFX",
+    "TSX:TRI",
+    "NASDAQ:CSGP",
+    "XETR:G24"
+   ]
+  },
+  {
+   "titre": "Logiciels verticaux / paie / compounders",
+   "court": "Logiciels",
+   "symbols": [
+    "XETR:SAP",
+    "EURONEXT:DSY",
+    "XETR:NEM",
+    "NASDAQ:INTU",
+    "NASDAQ:ADP",
+    "NYSE:TYL",
+    "NYSE:GWRE",
+    "NYSE:VEEV",
+    "TSX:CSU",
+    "TSX:DSG",
+    "NASDAQ:MSFT"
+   ]
+  },
+  {
+   "titre": "Luxe / authentique / savoir-faire / IP de niche",
+   "court": "Luxe et savoir-faire",
+   "symbols": [
+    "EURONEXT:RMS",
+    "EURONEXT:MC",
+    "EURONEXT:KER",
+    "SIX:CFR",
+    "MIL:MONC",
+    "EURONEXT:OR",
+    "LSE:GAW"
+   ]
+  },
+  {
+   "titre": "Certification / inspection / laboratoires",
+   "court": "Certification et laboratoires",
+   "symbols": [
+    "SIX:SGSN",
+    "LSE:ITRK",
+    "EURONEXT:ERF",
+    "EURONEXT:BVI"
+   ]
+  },
+  {
+   "titre": "Courtiers d'assurance / assurance titres (commission sans risque)",
+   "court": "Courtiers d'assurance",
+   "symbols": [
+    "NYSE:AJG",
+    "NYSE:BRO",
+    "NYSE:RYAN",
+    "NYSE:FAF",
+    "NYSE:FNF",
+    "NYSE:MRSH",
+    "NYSE:AON",
+    "NASDAQ:WTW"
+   ]
+  },
+  {
+   "titre": "Déchets / eau / hygiène / nuisibles / recyclage",
+   "court": "Déchets, eau, hygiène",
+   "symbols": [
+    "EURONEXT:VIE",
+    "EURONEXT:SCHP",
+    "NYSE:WM",
+    "NYSE:RSG",
+    "NYSE:WCN",
+    "NYSE:CLH",
+    "NYSE:AWK",
+    "NYSE:XYL",
+    "NYSE:ECL",
+    "NYSE:ROL",
+    "OSL:TOM",
+    "LSE:RTO"
+   ]
+  },
+  {
+   "titre": "Santé / vieillissement / longévité / santé animale",
+   "court": "Santé",
+   "symbols": [
+    "NYSE:RMD",
+    "NYSE:ZTS",
+    "NASDAQ:IDXX",
+    "EURONEXT:SAN",
+    "EURONEXT:EL",
+    "OMXCOP:NOVO_B",
+    "NYSE:LLY",
+    "NYSE:TMO",
+    "NYSE:DHR",
+    "XETR:SRT3",
+    "EURONEXT:BIM",
+    "OMXCOP:COLO_B",
+    "OMXCOP:DEMANT",
+    "EURONEXT:UCB",
+    "NASDAQ:ARGX",
+    "NASDAQ:ISRG",
+    "NYSE:SYK",
+    "ASX:CSL"
+   ]
+  },
+  {
+   "titre": "Consommation essentielle / agroalimentaire / tabac / funéraire",
+   "court": "Consommation essentielle",
+   "symbols": [
+    "EURONEXT:BN",
+    "SIX:NESN",
+    "LSE:ULVR",
+    "NYSE:PG",
+    "NYSE:CL",
+    "NYSE:KO",
+    "NASDAQ:COST",
+    "NYSE:MCD",
+    "NASDAQ:DPZ",
+    "EURONEXT:JMT",
+    "TSX:DOL",
+    "TSX:ATD",
+    "EURONEXT:KRZ",
+    "XETR:SY1",
+    "XETR:BEI",
+    "LSE:HLN",
+    "NYSE:PM",
+    "LSE:BATS",
+    "NYSE:SCI"
+   ]
+  },
+  {
+   "titre": "Dividendes / banques / assurance / énergie / utilities",
+   "court": "Dividendes et rendement",
+   "symbols": [
+    "EURONEXT:BNP",
+    "EURONEXT:TTE",
+    "EURONEXT:AGS",
+    "EURONEXT:KBC",
+    "EURONEXT:FDJU",
+    "XETR:ALV",
+    "XETR:MUV2",
+    "EURONEXT:CS",
+    "TSX:IFC",
+    "NYSE:BRK.B",
+    "BME:IBE",
+    "NASDAQ:CEG",
+    "EURONEXT:AI",
+    "NYSE:CB"
+   ]
+  },
+  {
+   "titre": "Minéraux critiques / royalties / recyclage métaux",
+   "court": "Minéraux critiques",
+   "symbols": [
+    "NYSE:FCX",
+    "NYSE:SCCO",
+    "LSE:ANTO",
+    "TSX:CCO",
+    "NYSE:MP",
+    "ASX:LYC",
+    "NYSE:ALB",
+    "NYSE:SQM",
+    "NYSE:FNV",
+    "NYSE:WPM",
+    "NYSE:AEM",
+    "EURONEXT:UMI"
+   ]
+  },
+  {
+   "titre": "Robotique / espace / stockage / cybersécurité",
+   "court": "Robotique, espace, cyber",
+   "symbols": [
+    "TSE:6954",
+    "TSE:6861",
+    "SIX:ABBN",
+    "NYSE:ROK",
+    "TSE:6383",
+    "EURONEXT:ETL",
+    "NASDAQ:RKLB",
+    "NASDAQ:FLNC",
+    "NASDAQ:FTNT",
+    "NYSE:NET",
+    "NASDAQ:PANW"
+   ]
+  },
+  {
+   "titre": "Immobilier de péage / infrastructures de transport (REIT = CTO)",
+   "court": "Immobilier et infrastructures",
+   "symbols": [
+    "EURONEXT:DG",
+    "EURONEXT:GET",
+    "BME:AENA",
+    "NYSE:AMT",
+    "NYSE:PLD",
+    "NYSE:WELL",
+    "EURONEXT:AED",
+    "NYSE:UNP",
+    "NASDAQ:EQIX"
+   ]
+  },
+  {
+   "titre": "Industrie de niche / maintenance / distribution / services aux entreprises",
+   "court": "Industrie de niche",
+   "symbols": [
+    "OMXSTO:ATCO_A",
+    "OMXSTO:ASSA_B",
+    "OMXHEX:KNEBV",
+    "SIX:GEBN",
+    "LSE:HLMA",
+    "LSE:DPLM",
+    "NASDAQ:FAST",
+    "LSE:BNZL",
+    "NYSE:URI",
+    "EURONEXT:SW",
+    "EURONEXT:EDEN",
+    "NYSE:APH",
+    "NASDAQ:CRWD",
+    "NASDAQ:ZS",
+    "NASDAQ:CHKP",
+    "NASDAQ:CTAS",
+    "LSE:CPG"
+   ]
+  }
+ ]
+}

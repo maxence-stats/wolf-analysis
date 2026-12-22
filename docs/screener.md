@@ -5,7 +5,7 @@
 ### Screener → « 🌐 Wolf Univers » (fait, 2026-12-21 ; d'abord appelé « Mon univers »)
 `#pageUnivers`, `js/univers.js` (`window.UNIVERS_UI`), CSS `.un-*` en fin de style.css. Maquette validée (page « Version 3 ») :
 https://claude.ai/artifact/EjqrC72kQh1njm6jDcPWdo. Univers = watchlist TradingView « Wolf Univers Moteurs Ancres » (172 valeurs,
-15 filières), relevée par Claude dans `data/tv-univers.json` (git-ignoré, `familles[{titre, court, symbols}]`) ; « mets à jour
+15 filières), relevée par Claude dans `data/tv-univers.json` (git-ignoré, `familles[{titre, court, symbols}]` ; copie publique `data/public/tv-univers.json` lue par le téléphone, familles seulement : la réécrire en même temps) ; « mets à jour
 l'univers » = relire la watchlist (connecteur) et réécrire ce fichier. La watchlist TradingView n'est JAMAIS modifiée. **Ajouts hors watchlist (2026-12-21)** : 11 entreprises ajoutées à la main (Microsoft, Bureau Veritas, Marsh McLennan = NYSE:MRSH, Aon, WTW, Rentokil, Chubb, Palo Alto, Equinix, Cintas, Compass), listées dans `ajoutsManuels` du fichier (183 au total) : à GARDER quand l'univers est relu depuis TradingView.
 Une ligne par filière, 4 cases dans l'ordre voulu : À acheter (sous mon prix juste −5 % ET pas en baisse) · Juste prix (−5 % à +10 %)
 · Je surveille (sous mon prix juste mais baissière) · Trop chère (> +10 %). Prix juste = celui de l'utilisateur seulement : Prix par

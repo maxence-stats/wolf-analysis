@@ -36,7 +36,8 @@ async function load(force){
   if (!force && D && Date.now() - loadedAt < 5 * 60 * 1000) return;
   if (busy) return busy;
   busy = (async () => {
-    const r = await fetch('data/tv-univers.json?_=' + Date.now(), { cache: 'no-store' });
+    let r = await fetch('data/tv-univers.json?_=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) r = await fetch('data/public/tv-univers.json?_=' + Date.now(), { cache: 'no-store' });   // site en ligne : copie publiée
     if (!r.ok) throw new Error('fichier data/tv-univers.json introuvable');
     D = await r.json();
     const syms = [...new Set(D.familles.flatMap(f => f.symbols))];
