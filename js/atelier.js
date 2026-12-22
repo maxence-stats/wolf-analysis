@@ -1497,8 +1497,8 @@ function coursNow(){
 const scrLive = {};   // symbole → { at, dates, closes, last, ccy, loading, err }
 function liveSym(v){ v = v || ver(); const d = doc(); return (v && v.tvData && v.tvData.sym) || (d && d.tv) || ''; }
 function liveOf(v){ const s = liveSym(v), l = s && scrLive[s]; return l && l.closes ? l : null; }
-async function loadLive(force){
-  const sym = liveSym(); if (!sym || RO) return;
+async function loadLive(force, symArg){
+  const sym = symArg || liveSym(); if (!sym || RO) return;
   const cur = scrLive[sym];
   if (cur && (cur.loading || (!force && cur.t && Date.now() - cur.t < 5 * 60e3))) return;
   scrLive[sym] = Object.assign({}, cur || {}, { loading: true });
@@ -1635,7 +1635,7 @@ function decisionHtml(c, big){
   if (c.prix_entree && String(c.prix_entree).startsWith('valo:')){ const vc = Object.values(v.cards).find(x => x.type === 'valorisation' && x.pid === 'valo') || Object.values(v.cards).find(x => x.type === 'valorisation'); const r = vc ? valoRes(vc) : null; const x = r && r.named[c.prix_entree.slice(5)]; pe = x == null ? '—' : fmtVal(x, 'cur', coursNow().ccy) + ' <small class="at-faint">(suit les curseurs de la valorisation)</small>'; }
   else if (c.prix_entree) pe = regCell(c.prix_entree).html;
   const cr = coursNow();
-  const list = (t, a, cls) => (a || []).length ? '<div class="aw-dec-l ' + (cls || '') + '"><b>' + t + '</b><ul>' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
+  const list = (t, a0, cls) => { const a = asList(a0); return a.length ? '<div class="aw-dec-l ' + (cls || '') + '"><b>' + t + '</b><ul>' + a.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : ''; };
   const risks = (c.risques || []).map(id => v.cards[id]).filter(Boolean);
   const hyps = (c.hypotheses || []).map(id => regCell(id));
   return '<div class="aw-dec' + (big ? ' big' : '') + '">' + (missing.length ? '<p class="aw-warn">Décision incomplète : manque ' + esc(missing.join(', ')) + '.</p>' : '') +
@@ -1733,6 +1733,8 @@ function scrFoot(x){
 /* Blocs d'analyse rattachés à un écran (2026-11-14, après le retour « écrans vides ») : un message peut nommer
    risques:[ids], marches:[ids], acquisition:id, score:true, valo_modules:true, etapes:[…], libelles:{id: nom affiché}.
    Ils passent AVANT le visuel : un écran n'affiche jamais « données non fournies » quand le paquet a de quoi le remplir. */
+// Une liste du paquet peut arriver en phrase (export Muse) : on la traite comme une liste d'un élément.
+const asList = v => Array.isArray(v) ? v : (v == null || v === '' ? [] : [String(v)]);
 function scrLabel(x, it){ const L = x.m.libelles || {}; return L[it.id] || it.item.libelle; }
 // « 2026-09-15 » → « 15/09/2026 », « TTM2026-09-30 » → « 12 mois au 30/09/2026 », « FY2025 » → « 2025 »
 function scrPeriod(p){
@@ -1902,9 +1904,9 @@ function scrVisual(x){
     }
     case 'liste': {
       const dec = x.reg.blocs && x.reg.blocs.decision;
-      if (dec && /valoris|decision/.test(norm(x.ch.id + ' ' + x.ch.titre + ' ' + m.phrase)) && ((dec.conditions_achat || []).length || (dec.invalidation || []).length)){
+      if (dec && /valoris|decision/.test(norm(x.ch.id + ' ' + x.ch.titre + ' ' + m.phrase)) && (asList(dec.conditions_achat).length || asList(dec.invalidation).length)){
         const vd = VERDICT_L[dec.verdict];
-        return '<div class="sc-dec">' + (vd ? '<div class="sc-verdict" style="--vc:' + vd[1] + '">' + esc(vd[0]) + '</div>' : '') + '<div class="sc-cols"><div class="pos"><b>J\'achète si…</b>' + (dec.conditions_achat || []).slice(0, 3).map(t => '<span>' + esc(t) + '</span>').join('') + '</div><div class="neg"><b>Je change d\'avis si…</b>' + (dec.invalidation || []).slice(0, 3).map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div></div>';
+        return '<div class="sc-dec">' + (vd ? '<div class="sc-verdict" style="--vc:' + vd[1] + '">' + esc(vd[0]) + '</div>' : '') + '<div class="sc-cols"><div class="pos"><b>J\'achète si…</b>' + asList(dec.conditions_achat).slice(0, 3).map(t => '<span>' + esc(t) + '</span>').join('') + '</div><div class="neg"><b>Je change d\'avis si…</b>' + asList(dec.invalidation).slice(0, 3).map(t => '<span>' + esc(t) + '</span>').join('') + '</div></div></div>';
       }
       const rk = x.reg.blocs && x.reg.blocs.risques;
       if (rk && rk.length && /risque/.test(norm(x.ch.id + ' ' + x.ch.titre))){
@@ -1919,11 +1921,166 @@ function scrVisual(x){
   }
   return '';
 }
+/* ============ ÉCRANS « DOCUMENTAIRE » (2026-12-22) ============
+   Style des maquettes Bureau Veritas validées par l'utilisateur (https://claude.ai/artifact/RC4uq2c3Pi45axwiLAQ3V4) :
+   l'accroche avant les chiffres, des objets de tous les jours, une image + une phrase par écran, titres Anton en
+   capitales, surlignage noir / jaune, nuit et beige en alternance, petites animations (tampons, barres), le loup à 2-3
+   endroits. Un message les choisit par son « visuel » (accroche, tampons, refus, journee, histoire, peage, portrait,
+   prix_valo, verdict) ; textes dans le message, photos dans c.imgs (paquet « images », dans l'ordre). « **mot** » = mis en
+   avant. prix_valo et verdict lisent MES PRIX de l'onglet Valorisation (window.valoTargetsFor : mêmes calculs que ses
+   tableaux) et le cours TradingView du jour, et se redessinent dès qu'un réglage change (événement « wolf:valo »).
+   Dans les textes : {cours} {pessimiste} {realiste} {optimiste} {achat} {ecart} {r} sont remplacés par les chiffres du moment. */
+const DK_WOLF = 'data/wolf-tete.png';
+const dkT = s => esc(nb(String(s == null ? '' : s)));
+const dkY = s => dkT(s).replace(/\*\*(.+?)\*\*/g, '<span class="dk-y">$1</span>');    // jaune (or sur beige)
+const dkB = s => dkT(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');             // gras
+const dkHl = s => dkT(s).replace(/\*\*(.+?)\*\*/g, '<span class="dk-hl">$1</span>');  // bandeau noir, texte jaune
+const dkCls = (s, c) => dkT(s).replace(/\*\*(.+?)\*\*/g, '<span class="' + c + '">$1</span>');
+function dkImg(x, i, cls){
+  const im = (x.c.imgs || [])[i];
+  if (!im) return '<div class="dk-noimg' + (cls ? ' ' + cls : '') + '">' + pictoFor((x.m.image_voulue || '') + ' ' + (x.m.phrase || '')) + '</div>';
+  const pos = (x.m.positions || [])[i];
+  return '<img' + (cls ? ' class="' + cls + '"' : '') + ' src="' + esc(mediaUrl(im.f)) + '" alt="' + esc(((x.m.alts || [])[i]) || x.m.image_voulue || '') + '"' + (pos ? ' style="object-position:' + esc(pos) + '"' : '') + '>';
+}
+function dkCredits(x){ const l = [...new Set((x.c.imgs || []).map(im => im.leg).filter(Boolean))]; return l.length ? 'Photo' + (l.length > 1 ? 's' : '') + ' : ' + l.join(', ') : ''; }
+function dkFoot(x, noImg){ const t = [x.m.source, noImg ? '' : dkCredits(x)].filter(Boolean).join(' · '); return t ? '<p class="dk-src">' + dkT(t) + '</p>' : ''; }
+const dkSign = () => '<div class="dk-sign"><img src="' + DK_WOLF + '" alt="Logo Wolf Academy Invest"><span>WOLF ACADEMY INVEST</span></div>';
+const dkCross = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#E5484D" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+const dkDelay = s => ' style="animation-delay:' + (+s).toFixed(2) + 's"';
+function dkCompany(x){ const d = doc(); return (x.reg.meta && x.reg.meta.entreprise) || (d && (d.nom || d.titre)) || ''; }
+// Mes prix (onglet Valorisation) + cours du moment, et les « {clés} » à remplacer dans les textes.
+function dkValo(x){
+  const t = typeof window.valoTargetsFor === 'function' ? window.valoTargetsFor(dkCompany(x)) : null;
+  const sym = x.m.sym || liveSym();
+  if (sym) loadLive(false, sym);
+  const l = sym && scrLive[sym] && scrLive[sym].closes ? scrLive[sym] : null;
+  const cr = l ? { v: l.last, at: l.at, ccy: l.ccy } : coursNow();
+  const kind = x.m.prix === 'juste' ? 'juste' : 'max';
+  const lv = t && !t.unsupported && t.sc ? [['optimiste', 'Optimiste'], ['realiste', 'Réaliste'], ['pessimiste', 'Pessimiste']]
+    .map(([k, n]) => t.sc[k] && t.sc[k][kind] > 0 ? { k, n, v: t.sc[k][kind], s: t.sc[k] } : null).filter(Boolean) : [];
+  const ccy = curSym((cr && cr.ccy) || (t && t.devise) || 'EUR');
+  const eur = v => v == null || !isFinite(v) ? '—' : nb(fr(v, v >= 10 ? 0 : 2) + ' ' + ccy);
+  const R = lv.find(q => q.k === 'realiste'), ach = lv.find(q => q.k === (x.m.achat_niveau || 'realiste')) || R;
+  const ecart = R && cr.v > 0 ? (R.v / cr.v - 1) * 100 : null;   // < 0 : baisse nécessaire pour revenir à mon prix réaliste
+  const pct = v => (typeof fmtValoCiblePct === 'function' ? fmtValoCiblePct(v) : fr(v, 0)) + ' %';
+  const V = { cours: cr.v != null ? nb(fr(cr.v, 2) + ' ' + ccy) : '—', r: t && t.r != null ? nb(pct(t.r)) : '', ecart: ecart != null ? nb(fr(Math.abs(ecart), 0) + ' %') : '—', achat: ach ? eur(ach.v) : '—' };
+  lv.forEach(q => { V[q.k] = eur(q.v); });
+  return { t, ok: lv.length > 0, lv, cr, ccy, eur, R, ach, ecart, V, kind, sym, l };
+}
+const dkFill = (str, o) => String(str == null ? '' : str).replace(/\{(\w+)\}/g, (a, k) => o && o.V && o.V[k] != null ? o.V[k] : a);
+const dkMonth = d => { try { return new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' }); } catch(e){ return d; } };
+const DOCU = {
+  accroche(x){
+    const m = x.m, L = m.lignes || [m.phrase], ch = m.chute || [], small = Math.max(...L.map(l => String(l).length)) > 24;
+    return '<div class="dk dk-nuit dk-acc">' + dkImg(x, 0, 'dk-bg') + '<div class="dk-scrim"></div><div class="dk-acc-t' + (small ? ' sm' : '') + '">' +
+      (m.surtitre ? '<p class="dk-kick">' + dkT(m.surtitre) + '</p>' : '') +
+      L.map((l, i) => '<h1 class="dk-h dk-slide' + (i === L.length - 1 && L.length > 1 ? ' dk-gold' : '') + '"' + dkDelay(i * .35) + '>' + dkY(l) + '</h1>').join('') +
+      (ch.length ? '<p class="dk-chute dk-slide"' + dkDelay(L.length * .35 + .5) + '>' + dkB(ch[0]) + (ch[1] ? '<br><span>' + dkB(ch[1]) + '</span>' : '') + '</p>' : '') +
+      '</div>' + dkSign() + '<p class="dk-cred">' + dkT(dkCredits(x)) + '</p></div>';
+  },
+  tampons(x){
+    const m = x.m, cs = (m.cartes || []).slice(0, 4);
+    return '<div class="dk dk-beige dk-tamp"><div class="dk-head">' + (m.surtitre ? '<p class="dk-kick">' + dkT(m.surtitre) + '</p>' : '') +
+      '<h1 class="dk-h">' + dkT(m.titre || m.phrase) + (m.surligne ? '<br><span class="dk-hl">' + dkT(m.surligne) + '</span>' : '') + '</h1></div>' +
+      '<div class="dk-tiles n' + cs.length + '">' + cs.map((k, i) => '<div class="dk-tile"><div class="dk-ph">' + dkImg(x, i) +
+        '<div class="dk-stamp ok"' + dkDelay(.6 + i * .7) + '>' + dkT(k.tampon || 'CONFORME ✓') + '</div></div><p>' + dkB(k.texte) + '</p></div>').join('') + '</div>' + dkFoot(x) + '</div>';
+  },
+  refus(x){
+    const m = x.m, tp = m.tampon || {}, L = (m.lignes || []).slice(0, 5), ch = m.chute || [];
+    return '<div class="dk dk-nuit dk-ref"><div class="dk-ref-l"><div class="dk-stamp-big"' + dkDelay(.5 + L.length * .5) + '><b>' + dkT(tp.haut || 'REFUSÉ') + '</b><span>' + dkT(tp.bas || 'NON CONFORME') + '</span></div></div>' +
+      '<div class="dk-ref-r"><h1 class="dk-h">' + dkY(m.titre || m.phrase) + '</h1>' +
+      L.map((l, i) => '<div class="dk-x"' + dkDelay(.3 + i * .5) + '>' + dkCross + '<span>' + (typeof l === 'string' ? dkY(l) : dkT(l.a) + ' <span class="dk-y">' + dkT(l.b) + '</span>') + '</span></div>').join('') +
+      (ch.length ? '<p class="dk-chute2">' + dkB(ch[0]) + (ch[1] ? '<br><strong>' + dkB(ch[1]) + '</strong>' : '') + '</p>' : '') + '</div></div>';
+  },
+  journee(x){
+    const m = x.m, cs = (m.cartes || []).slice(0, 4);
+    return '<div class="dk dk-nuit dk-jour"><h1 class="dk-h">' + dkY(m.titre || m.phrase) + '</h1><div class="dk-cards n' + cs.length + '">' +
+      cs.map((k, i) => '<div class="dk-card dk-rise"' + dkDelay(i * .35) + '>' + dkImg(x, i) + '<div class="dk-fade"></div><span class="dk-hour">' + dkT(k.heure || '') + '</span>' +
+        '<div class="dk-card-b"><p>' + dkB(k.texte) + '</p><div class="dk-meta"><span>' + dkT(k.metier || '') + '</span><b>' + dkT(k.part || '') + '</b></div></div></div>').join('') + '</div>' + dkFoot(x) + '</div>';
+  },
+  histoire(x){
+    const m = x.m, h = m.histoire || {}, cs = (m.chiffres || []).slice(0, 3);
+    return '<div class="dk dk-beige dk-hist"><div class="dk-hist-top"><div class="dk-hist-l"><span class="dk-year">' + dkT(h.annee || '') + '</span>' + (h.lieu ? '<p class="dk-kick">' + dkT(h.lieu) + '</p>' : '') + '<p class="dk-hist-t">' + dkB(h.texte || m.phrase) + '</p></div>' +
+      '<div class="dk-arrow"><svg width="100%" height="40" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="20" x2="380" y2="20" stroke="#15171A" stroke-width="3" stroke-dasharray="10 8"/><path d="M372 8 L396 20 L372 32" fill="none" stroke="#15171A" stroke-width="3"/></svg></div>' +
+      '<div class="dk-ph dk-hist-ph">' + dkImg(x, 0) + '<span class="dk-tag">' + dkT(h.etiquette || 'AUJOURD\'HUI') + '</span></div></div>' +
+      '<div class="dk-nums n' + cs.length + '">' + cs.map((k, i) => '<div class="dk-rise"' + dkDelay(.3 + i * .3) + '><b>' + dkT(k.v) + '</b><span>' + dkB(k.l) + '</span></div>').join('') + '</div>' + dkFoot(x) + '</div>';
+  },
+  peage(x){
+    const m = x.m, P = (m.peages || []).slice(0, 5), cs = (m.cartes || []).slice(0, 3);
+    return '<div class="dk dk-nuit dk-peage"><h1 class="dk-h">' + dkY(m.titre || m.phrase) + '</h1>' +
+      '<div class="dk-road"><div class="dk-booths n' + P.length + '">' + P.map((b, i) => '<div class="dk-booth dk-drop"' + dkDelay(i * .25) + '><span>' + dkT(b) + '</span><i></i><em></em></div>').join('') + '</div><div class="dk-lane"><div></div></div></div>' +
+      (m.sous_titre ? '<p class="dk-sub">' + dkB(m.sous_titre) + '</p>' : '') +
+      '<div class="dk-why n' + cs.length + '">' + cs.map((k, i) => '<div class="dk-rise"' + dkDelay(1.1 + i * .3) + '><b>' + dkT(k.big) + '</b><strong>' + dkT(k.t) + '</strong><span>' + dkB(k.d) + '</span></div>').join('') + '</div>' + dkFoot(x) + '</div>';
+  },
+  portrait(x){
+    const m = x.m, B = (m.barres || []).slice(0, 3);
+    return '<div class="dk dk-nuit dk-port"><div class="dk-port-ph">' + dkImg(x, 0) + '</div><div class="dk-port-r">' + (m.surtitre ? '<p class="dk-kick">' + dkT(m.surtitre) + '</p>' : '') +
+      '<h1 class="dk-h">' + dkY(m.nom || m.phrase) + '</h1>' + (m.texte ? '<p class="dk-port-t">' + dkB(m.texte) + '</p>' : '') +
+      '<div class="dk-bars">' + (m.barres_titre ? '<p class="dk-bars-t">' + dkY(m.barres_titre) + '</p>' : '') +
+      B.map(b => '<div class="dk-bar"><div><span>' + dkT(b.l) + '</span><b>' + dkT(b.txt || nb(fr(+b.v, 1) + ' %')) + '</b></div><div class="dk-track"><i style="width:' + Math.max(0, Math.min(100, +b.v || 0)) + '%"></i></div></div>').join('') +
+      dkFoot(x) + '</div></div></div>';
+  },
+  prix_valo(x){
+    const m = x.m, o = dkValo(x);
+    const head = (m.surtitre ? '<p class="dk-kick dk-red">' + dkT(m.surtitre) + '</p>' : '') + '<h1 class="dk-h dk-h62">' + dkHl(m.titre || m.phrase) + '</h1>';
+    if (!o.ok) return '<div class="dk dk-beige dk-prix">' + head + '<p class="dk-empty">' + (o.t && o.t.unsupported ? 'Ma valorisation de cette entreprise est réglée en ' + esc(String(o.t.meth).toUpperCase()) + ' : cet écran ne lit pour l\'instant que les méthodes FCF, OCF et PER.' : 'Pas encore de prix pour « ' + esc(dkCompany(x)) + ' » : règle-les dans l\'onglet Valorisation, ils apparaîtront ici tout seuls.') + '</p></div>';
+    const sub = dkFill(m.sous_titre || (o.kind === 'juste' ? 'Mon prix juste : **{realiste}**. Elle cote {cours}.' : 'Pour gagner {r} par an, je ne paierais pas plus de **{realiste}**. Elle cote {cours}.'), o);
+    const p = o.l || (ver().tvData && ver().tvData.prices);
+    let chart = '<div class="dk-chart-box"><p class="dk-wait">Cours en cours de chargement…</p></div>', side = '';
+    if (p && p.closes && p.closes.length > 10 && o.cr.v != null){
+      const yrs = +m.periode_ans > 0 ? +m.periode_ans : 2, lim = new Date(Date.now() - yrs * 365.25 * 864e5).toISOString().slice(0, 10);
+      let k0 = p.dates.findIndex(d => d >= lim); if (k0 < 0) k0 = 0;
+      const D = p.dates.slice(k0), C = p.closes.slice(k0); if (!o.l){ C.push(o.cr.v); D.push(String(o.cr.at || '').slice(0, 10) || D[D.length - 1]); }
+      const W = 1400, H = 380, all = C.concat(o.lv.map(q => q.v)), lo = Math.min(...all) * 0.86, hi = Math.max(...all) * 1.07;
+      const Y = v => H - (v - lo) / (hi - lo) * H, X = i => i / Math.max(1, C.length - 1) * W;
+      const col = { optimiste: '#2E9E6E', realiste: '#C99A16', pessimiste: '#D2474F' }, top = Y(o.lv[0].v), bot = Y(o.lv[o.lv.length - 1].v);
+      chart = '<div class="dk-chart-box"><svg class="dk-chart" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Cours de l\'action face à mes 3 prix">' +
+        '<defs><linearGradient id="dkValoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3DC88C" stop-opacity=".45"/><stop offset=".5" stop-color="#F2C43D" stop-opacity=".42"/><stop offset="1" stop-color="#E5636B" stop-opacity=".45"/></linearGradient></defs>' +
+        (o.lv.length > 1 ? '<rect class="dk-band" x="0" y="' + top.toFixed(1) + '" width="' + W + '" height="' + Math.max(2, bot - top).toFixed(1) + '" fill="url(#dkValoG)"/>' : '') +
+        o.lv.map(q => '<line x1="0" x2="' + W + '" y1="' + Y(q.v).toFixed(1) + '" y2="' + Y(q.v).toFixed(1) + '" stroke="' + col[q.k] + '" stroke-width="3" stroke-dasharray="12 9"/>').join('') +
+        '<path class="dk-draw" pathLength="1" d="M' + C.map((c, i) => X(i).toFixed(1) + ' ' + Y(c).toFixed(1)).join(' L') + '" fill="none" stroke="#15171A" stroke-width="4" stroke-linejoin="round"/>' +
+        '<circle cx="' + W + '" cy="' + Y(o.cr.v).toFixed(1) + '" r="9" fill="#15171A"/></svg>' +
+        '<span class="dk-d0">' + esc(dkMonth(D[0])) + '</span><span class="dk-d1">' + esc(dkMonth(D[D.length - 1])) + '</span></div>';
+      // étiquettes à droite, écartées pour ne jamais se chevaucher
+      const tags = [{ y: Y(o.cr.v), cours: true }].concat(o.lv.map(q => ({ y: Y(q.v), q }))).sort((a, b) => a.y - b.y), GAP = 48;
+      tags.forEach((t, i) => { t.ty = Math.max(t.y, i ? tags[i - 1].ty + GAP : 22); });
+      const over = tags[tags.length - 1].ty - (H - 18); if (over > 0) tags.forEach(t => { t.ty -= over; });
+      side = tags.map((t, i) => t.cours ? '<div class="dk-tag-c dk-pop" style="top:' + t.ty.toFixed(1) + 'px;animation-delay:2s">' + dkT(o.V.cours) + '</div>'
+        : '<div class="dk-lvl dk-pop" style="top:' + t.ty.toFixed(1) + 'px;animation-delay:' + (2.3 + i * .2).toFixed(1) + 's"><i style="background:' + col[t.q.k] + '"></i><span>' + dkT(t.q.n) + '</span><b>' + dkT(o.eur(t.q.v)) + '</b></div>').join('');
+      // écart entre le cours et mon prix réaliste : accolade + pourcentage dans le plus grand espace libre
+      if (o.R && o.ecart != null && Math.abs(o.ecart) >= 1){
+        const y1 = Math.min(Y(o.cr.v), Y(o.R.v)), y2 = Math.max(Y(o.cr.v), Y(o.R.v)), up = o.ecart < 0;
+        const ys = tags.map(t => t.ty).filter(y => y >= y1 - 1 && y <= y2 + 1).sort((a, b) => a - b); let best = (y1 + y2) / 2, gap = -1;
+        for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > gap){ gap = ys[i] - ys[i - 1]; best = (ys[i] + ys[i - 1]) / 2; }
+        side += '<div class="dk-brk ' + (up ? 'up' : 'down') + ' dk-pop" style="top:' + y1.toFixed(1) + 'px;height:' + Math.max(4, y2 - y1).toFixed(1) + 'px;animation-delay:3.2s"></div>' +
+          (gap >= 44 || ys.length < 2 ? '<div class="dk-ec ' + (up ? 'up' : 'down') + ' dk-pop" style="top:' + best.toFixed(1) + 'px;animation-delay:3.3s">' + (up ? '−' : '+') + dkT(o.V.ecart) + '</div>' : '');
+      }
+    }
+    const up = o.ecart != null && o.ecart < 0;
+    const bottom = dkFill(up ? (m.phrase_haut || 'Il faudrait qu\'elle baisse de **{ecart}** pour revenir à mon prix.') : (m.phrase_bas || 'Elle cote sous mon prix réaliste : **{ecart}** de marge jusqu\'à {realiste}.'), o);
+    const t = o.t, note = (o.kind === 'juste' ? 'Prix juste = base × multiple de chaque scénario' : 'Prix max pour gagner ' + o.V.r + '/an sur 5 ans, hors dividendes') +
+      ' · mes prix de l\'onglet Valorisation' + (t.at ? ' (' + (t.src === 'objectif enregistré' ? 'objectif du ' : 'réglés le ') + frDate(t.at) + ')' : '') + ' · cours TradingView' + (o.cr.at ? ' au ' + frDate(o.cr.at) : '') + '.';
+    return '<div class="dk dk-beige dk-prix">' + head + '<p class="dk-prix-sub">' + dkB(sub) + '</p><div class="dk-prix-mid">' + chart + '<div class="dk-side">' + side + '</div></div>' +
+      '<div class="dk-prix-bot"><div><img src="' + DK_WOLF + '" alt="Logo Wolf Academy Invest"><p>' + dkCls(bottom, up ? 'dk-red' : 'dk-green') + '</p></div><p class="dk-note">' + dkT(note) + '</p></div></div>';
+  },
+  verdict(x){
+    const m = x.m, o = dkValo(x), buy = !!(o.ach && o.cr.v != null && o.cr.v <= o.ach.v);
+    const L = (buy && m.lignes_achat) || m.lignes || ['JE LA VEUX.', 'PAS À CE PRIX.'], a = m.achat || {}, ch = m.change || {};
+    const achTxt = o.ach ? dkFill(a.texte || 'Le cours passe sous **{achat}**.', o) : 'Mes prix ne sont pas encore réglés dans l\'onglet Valorisation.';
+    return '<div class="dk dk-nuit dk-verd">' + dkImg(x, 0, 'dk-bg') + '<div class="dk-scrim2"></div><div class="dk-verd-t"><p class="dk-kick">' + dkT(m.surtitre || 'MON VERDICT') + '</p>' +
+      '<h1 class="dk-h">' + dkY(L[0]) + '</h1>' + (L[1] ? '<h1 class="dk-h dk-gold dk-slam">' + dkY(L[1]) + '</h1>' : '') + '</div>' +
+      '<div class="dk-verd-c dk-rise"' + dkDelay(1.6) + '><div class="pos"><em>' + dkT(a.titre || 'J\'ACHÈTE SI…') + '</em><b>' + dkB(achTxt) + '</b>' + (a.sous ? '<span>' + dkT(dkFill(a.sous, o)) + '</span>' : '') + '</div>' +
+      '<div class="neg"><em>' + dkT(ch.titre || 'JE CHANGE D\'AVIS SI…') + '</em><b>' + dkB(dkFill(ch.texte || '', o)) + '</b>' + (ch.sous ? '<span>' + dkT(ch.sous) + '</span>' : '') + '</div></div>' +
+      '<div class="dk-medal"><div><img src="' + DK_WOLF + '" alt="Logo Wolf Academy Invest"></div><span>' + dkT(m.medaille || 'L\'AVIS DU LOUP') + '</span></div></div>';
+  }
+};
+const docuHtml = x => '<div class="aw-scr v-doc d-' + esc(x.m.visuel) + '"><div class="sc-in dk-in">' + DOCU[x.m.visuel](x) + '</div></div>';
 function scrHtml(c){
   const x = scrCtx(c); if (!x) return '<div class="aw-scr"><div class="sc-in"><p class="sc-nd">Écran introuvable dans le récit importé.</p></div></div>';
   x.c = c;
   const th0 = (ver() && ver().scrTheme) === 'gris' ? 'gris' : 'beige';
   if (x.inter) return interHtml(x, th0);
+  if (DOCU[x.m.visuel]) return docuHtml(x);   // écrans « documentaire »
   const m = x.m, kick ='CHAPITRE ' + (x.ci + 1) + ' · ' + String(x.ch.titre || '').toUpperCase(), img = (c.imgs || [])[0];
   const expl = (m.explication || []).filter(Boolean);
   const head = '<div class="sc-top"><span class="sc-kick">' + esc(kick) + '</span><span style="flex:1"></span><img src="data/wolf-tete.png" alt="" class="sc-logo"></div>';
@@ -2000,6 +2157,12 @@ function renderEcrans(host){
     if (document.fullscreenElement && e.target.closest('#awEcrStage')) scrGo(ui.scr.i + 1);
   };
 }
+// mes prix ont changé dans l'onglet Valorisation : l'écran de prix ou de verdict affiché se redessine
+window.addEventListener('wolf:valo', () => {
+  if (ui.view !== 'ecrans' || !ui.scr || !$('awEcrStage')) return;
+  const c = ecranList()[ui.scr.i], x = c && !c.inter ? scrCtx(c) : null;
+  if (x && (x.m.visuel === 'prix_valo' || x.m.visuel === 'verdict')) scrGo(ui.scr.i);
+});
 function scrGo(k){
   const list = ecranList(); if (!ui.scr || k < 0 || k >= list.length) return;
   ui.scr.i = k;
@@ -2021,7 +2184,7 @@ function updatePrompteur(){
   const list = ecranList(), c = list[ui.scr.i], nx = list[ui.scr.i + 1], x = c && scrCtx(c), xn = nx && scrCtx(nx);
   const b = promptWin.document.body; if (!b || !x) return;
   const vs = !x.inter && x.m.visuel === 'echelle_prix' ? valoSentence(x) : '';   // chiffres recalculés (le paquet peut citer le mauvais module)
-  b.innerHTML = '<h1>Écran ' + (ui.scr.i + 1) + ' / ' + list.length + ' · ' + esc(x.ch.titre) + '</h1><h2>' + esc(x.m.phrase) + '</h2>' + (vs ? '<p class="dire">' + esc(vs) + '</p>' : '') + '<p class="dire"' + (vs ? ' style="font-size:20px;color:#8B93A0"' : '') + '>' + esc(x.m.a_dire || '— (pas de note)') + '</p>' + (xn ? '<p class="next">Ensuite : ' + esc(xn.m.phrase) + '</p>' : '<p class="next">Dernier écran.</p>');
+  b.innerHTML = '<h1>Écran ' + (ui.scr.i + 1) + ' / ' + list.length + ' · ' + esc(x.ch.titre) + '</h1><h2>' + esc(x.m.phrase) + '</h2>' + (vs ? '<p class="dire">' + esc(vs) + '</p>' : '') + '<p class="dire"' + (vs ? ' style="font-size:20px;color:#8B93A0"' : '') + '>' + esc(!x.inter && DOCU[x.m.visuel] && /\{\w+\}/.test(x.m.a_dire || '') ? dkFill(x.m.a_dire, dkValo(x)) : (x.m.a_dire || '— (pas de note)')) + '</p>' + (xn ? '<p class="next">Ensuite : ' + esc(xn.m.phrase) + '</p>' : '<p class="next">Dernier écran.</p>');
 }
 
 /* ---------- Fenêtre « 📥 Importer » : lots JSON → contrôle → nouvelle version (rien n'est remplacé) ---------- */
@@ -2072,11 +2235,15 @@ function renderImport(){
 // dans les fichiers de l'Atelier, puis posée sur l'écran visé (version affichée, rien d'autre n'est modifié).
 async function importImages(m){
   const v = ver(), list = m.res.pkg.images || []; ui.imp = null; renderImport();
-  let ok = 0; const ko = [];
+  let ok = 0; const ko = [], pos = {};
+  // plusieurs images pour un même écran : rangées dans l'ordre du paquet (écrans « documentaire » à 3 ou 4 photos)
+  const put = (c, o, key) => { const k = c.id; if (pos[k] == null){ pos[k] = 0; } c.imgs = (c.imgs || []).filter(x => (key === 'f' ? x.f !== o.f : x.from !== o.from)); c.imgs.splice(pos[k]++, 0, o); ok++; touch(); refreshCard(c); };
   for (const im of list){
     const c = Object.values(v.cards).find(k => k.type === 'ecran' && k.pid === im.message); if (!c) continue;
+    // « f » = fichier DÉJÀ rangé par le serveur dans les images de l'Atelier (rien à télécharger)
+    if (im.f && /^[\w.-]+$/.test(im.f)){ put(c, { f: im.f, leg: im.credit || '', from: im.url || '', page: im.page || '' }, 'f'); continue; }
     try { const r = await fetch('/api/atelier/fetch', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Wolf-IA': '1' }, body: JSON.stringify({ url: im.url }) }); const j = await r.json().catch(() => ({}));
-      if (r.ok && j.ok){ c.imgs = (c.imgs || []).filter(x => x.from !== im.url); c.imgs.unshift({ f: j.file, leg: im.credit || '', from: im.url, page: im.page || '' }); ok++; touch(); refreshCard(c); } else ko.push(im.message);
+      if (r.ok && j.ok) put(c, { f: j.file, leg: im.credit || '', from: im.url, page: im.page || '' }, 'url'); else ko.push(im.message);
     } catch(e){ ko.push(im.message); }
   }
   if (ui.view === 'ecrans') renderBody();

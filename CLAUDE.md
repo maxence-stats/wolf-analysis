@@ -939,6 +939,15 @@ réaliste, multiple bas / central / haut : 52 / 64 / 76 € pour Prysmian — le
 `valo_module:"A"` sinon ; cours du JOUR DU TOURNAGE (`loadLive` : `/api/tv/history …&fresh=1` + snapshot, en mémoire seulement,
 repris aussi par `coursNow()`), texte sous le graphique et note du prompteur CALCULÉS (`valoSentence`), le texte du paquet est ignoré.
 Pas besoin de redonner une trame à ChatGPT : le contrat v3 §4 dit ce que l'appli fait seule.
+**Écrans « documentaire » (2026-12-22, demande de l'utilisateur : diaporama « trop scolaire, on s'emmerde »)** : 9 visuels de plus
+(`accroche`, `tampons`, `refus`, `journee`, `histoire`, `peage`, `portrait`, `prix_valo`, `verdict`) repris des maquettes Bureau Veritas
+validées (https://claude.ai/artifact/RC4uq2c3Pi45axwiLAQ3V4), code `DOCU` / `docuHtml` dans atelier.js, CSS `.dk-*` en fin de style.css,
+champs décrits au contrat v3 §4 bis. `prix_valo` (cours + 3 prix + barre en dégradé de l'appli) et `verdict` lisent MES PRIX de l'onglet
+Valorisation via `window.valoTargetsFor(nom)` (app.js : réglages en cours, sinon dernier objectif ; colonne retenue ; achat max comme ses
+tableaux ; FCF / OCF / PER seulement) et se redessinent à l'événement `wolf:valo` (envoyé par `markScenarioEdited` et le rendement visé).
+Clés `{cours}` `{realiste}` `{achat}` `{ecart}` `{r}`… remplacées dans les textes et le prompteur. Paquet `images` : `f` = fichier déjà
+rangé, plusieurs images par écran dans l'ordre. Version « Import Claude (documentaire) — 22/12/2026 » de Bureau Veritas (9 écrans) ;
+paquet dans `Téléchargements\BureauVeritas_Atelier_documentaire\`.
 Le texte ci-dessous décrit l'ancienne carte mentale (historique).
 
 Nouvel onglet principal (`#pageAtelier`, `js/atelier.js`, CSS `.at-*` en fin de `style.css`), À CÔTÉ du Cerveau numérique (qui

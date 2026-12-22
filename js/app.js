@@ -13870,6 +13870,7 @@ document.addEventListener('input', e => {
   valoCible[isR ? 'r' : 'm'] = v;
   document.querySelectorAll(isR ? '.vv-tgt-r' : '.vv-tgt-m').forEach(i => { if (i !== t) i.value = v; });
   try { localStorage.setItem('wolfValoCible', JSON.stringify(valoCible)); } catch(err){}
+  try { window.dispatchEvent(new Event('wolf:valo')); } catch(err){}
   Object.keys(valoCibleCache).forEach(updateScenarioTarget);
   try { fillValoCols(); } catch(err){}
 });
@@ -14071,10 +14072,40 @@ function markScenarioEdited(){
   c[valorisationMetric] = { scenarios: JSON.parse(JSON.stringify(scenarioValues)), at: new Date().toISOString() };
   if (valoTrio) c[valorisationMetric].trio = Object.assign({}, valoTrio);
   scheduleObjectifsFileSave();
+  try { window.dispatchEvent(new Event('wolf:valo')); } catch(e){}   // écrans vidéo de l'Atelier
 }
 function currentScenarioFor(nom, metric){
   return objectifsFile && objectifsFile.courant[nom] && objectifsFile.courant[nom][metric] ? objectifsFile.courant[nom][metric].scenarios : null;
 }
+/* MES PRIX pour une entreprise, lus hors de l'onglet Valorisation (2026-12-22 : écrans vidéo de l'Atelier, qui doivent
+   suivre ce que l'utilisateur règle). Même source et même calcul que les tableaux de l'onglet : réglages EN COURS
+   (méthode réglée le plus récemment), sinon dernier objectif enregistré ; colonne retenue (2 = thèse réaliste × 3
+   multiples, cochée d'office) ; base = celle du scénario, sinon la base corrigée, sinon celle de la fiche ;
+   achat max = prix dans 5 ans ÷ (1 + rendement visé)^5 × (1 − marge). EV/EBITDA et P/B : pas encore (base en direct). */
+window.valoTargetsFor = function(nomIn){
+  const norm = s => (typeof stripAccents === 'function' ? stripAccents(String(s || '')) : String(s || '')).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const pick = (obj) => { if (!obj) return null; if (obj[nomIn]) return nomIn; const k = norm(nomIn); return Object.keys(obj).find(n => norm(n) === k) || Object.keys(obj).find(n => { const q = norm(n); return q.length >= 4 && (q.startsWith(k + ' ') || k.startsWith(q + ' ')); }) || null; };
+  const cour = (objectifsFile && objectifsFile.courant) || {}, nC = pick(cour), nS = pick(objectifsStore || {}), nom = nC || nS || pick(companies || {}) || nomIn;
+  let meth = null, sc = null, trio = null, at = '', src = '';
+  if (nC) Object.entries(cour[nC] || {}).forEach(([m, e]) => { if (e && e.scenarios && e.scenarios.realiste && (!at || String(e.at || '') > at)){ meth = m; sc = e.scenarios; trio = e.trio || null; at = String(e.at || ''); src = 'réglages en cours'; } });
+  if (!sc && nS){ const l = objectifsStore[nS], e = Array.isArray(l) && l[l.length - 1]; if (e && e.scenarios){ meth = e.metric || 'fcf'; sc = e.scenarios; trio = e.trio || null; at = e.date || ''; src = 'objectif enregistré'; } }
+  if (!sc) return null;
+  if (meth === 'ev' || meth === 'pb') return { nom, meth, unsupported: true };
+  const hist = companies && companies[nom] || (nC && companies[nC]) || null, latest = hist && hist[hist.length - 1] || {};
+  const ov = valorisationFcfOverrides && (valorisationFcfOverrides[nom] || valorisationFcfOverrides[nC] || valorisationFcfOverrides[nS]);
+  const auto = meth === 'per' ? latest.eps : meth === 'ocf' ? (latest.ocfParAction != null ? latest.ocfParAction : latest.prixActuel && latest.pOcf ? latest.prixActuel / latest.pOcf : null) : latest.fcfParAction;
+  const baseOf = k => { const v = sc[k]; return v && v.fcf != null && v.fcf !== '' && isFinite(+v.fcf) ? +v.fcf : ov && ov[meth] != null && isFinite(+ov[meth]) ? +ov[meth] : auto != null && isFinite(+auto) ? +auto : null; };
+  const t = Object.assign({ useA: false, useB: true }, trio || {}), col = (t.useB || !t.useA) && t.bas != null && t.haut != null ? 'B' : 'A';
+  const R = sc.realiste, r = valoCible.r, mg = Math.min(90, Math.max(0, valoCible.m)), out = {};
+  [['pessimiste', 'bas'], ['realiste', 'central'], ['optimiste', 'haut']].forEach(([k, tk]) => {
+    const v = col === 'B' ? Object.assign({}, R, { multiple: tk === 'central' ? +R.multiple : +t[tk] }) : sc[k], b = baseOf(col === 'B' ? 'realiste' : k);
+    if (!v || b == null || !isFinite(+v.multiple)) return;
+    const x = computeScenario(b, latest.prixActuel || 0, +v.cagr || 0, +v.multiple, +v.rachat || 0, 0);
+    out[k] = { base: b, g: +v.cagr || 0, M: +v.multiple, juste: x.prixJusteSim, p5: x.prixEst5A, max: x.prixEst5A > 0 ? x.prixEst5A / Math.pow(1 + r / 100, 5) * (1 - mg / 100) : null };
+  });
+  if (!out.realiste) return null;
+  return { nom, meth, col, at, src, r, marge: mg, sc: out, devise: latest.devise || 'EUR' };
+};
 
 function saveObjectif(nom){
   if (!objectifsStore[nom]) objectifsStore[nom] = [];

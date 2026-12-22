@@ -14,7 +14,9 @@
 
 const CONTRAT = 'wolf-atelier/3';              // contrat courant (docs/contrat-atelier-v3.md)
 const CONTRATS = ['wolf-atelier/2.1', 'wolf-atelier/3'];
-const VISUELS = ['image', 'chiffre', 'evolution', 'repartition', 'comparaison', 'echelle_prix', 'liste', 'schema'];
+const VISUELS = ['image', 'chiffre', 'evolution', 'repartition', 'comparaison', 'echelle_prix', 'liste', 'schema',
+  // écrans « documentaire » (2026-12-22, maquettes Bureau Veritas validées) : mis en page par atelier.js (DOCU)
+  'accroche', 'tampons', 'refus', 'journee', 'histoire', 'peage', 'portrait', 'prix_valo', 'verdict'];
 const STATUTS = ['publie', 'ajuste', 'calcule', 'estimation', 'non_disponible'];
 const STATUT_L = { publie: 'publié', ajuste: 'ajusté', calcule: 'calculé', estimation: 'estimation', non_disponible: 'non disponible', hypothese: 'hypothèse' };
 const CARD_TYPES = ['texte', 'citation', 'chiffre', 'barres', 'courbes', 'donut', 'monde', 'comparatif', 'profil', 'image', 'these', 'auto',
@@ -164,7 +166,7 @@ function check(pkg){
 
   // ---- contrat v3 : blocs d'analyse et récit (un message = un écran)
   let nMsg = 0;
-  if (pkg.type === 'images') (pkg.images || []).forEach((im, i) => { if (!im.message) E.push('Image ' + (i + 1) + ' : sans « message »'); if (!/^https:\/\//.test(im.url || '')) E.push('Image ' + (i + 1) + ' : adresse https manquante'); });
+  if (pkg.type === 'images') (pkg.images || []).forEach((im, i) => { if (!im.message) E.push('Image ' + (i + 1) + ' : sans « message »'); if (!/^https:\/\//.test(im.url || '') && !/^[\w.-]+$/.test(im.f || '')) E.push('Image ' + (i + 1) + ' : adresse https (ou fichier « f » déjà rangé) manquante'); });
   if (pkg.contrat === 'wolf-atelier/3' && pkg.type !== 'images'){
     const poles = (pkg.meta.poles || []).map(p => p.id);
     if (!poles.length) W.push('meta.poles vide : les chapitres par pôle ne pourront pas être rangés');
@@ -514,6 +516,7 @@ function convertV3(pkg, opts){
   reg.blocs = { marches: pkg.marches, risques: pkg.risques, acquisitions: pkg.acquisitions, chronologie: pkg.chronologie, valorisation: pkg.valorisation, decision: pkg.decision, score: pkg.score };
   reg.recit = { chapitres: pkg.chapitres };
   const v = { id: uid('v'), label: 'Import ' + (pkg.meta.auteur || 'ChatGPT') + ' — ' + today.split('-').reverse().join('/'), date: today, kind: 'cards', mode: 'ecrans', sections: [], cards: {}, reg, importedFrom: o.fromVersion || null };
+  if (pkg.meta.intercalaires === false) v.scrInter = false;   // récit « documentaire » : pas d'écran « Chapitre n » entre les parties
   const chapOfPole = p => { const ch = pkg.chapitres.find(c => c.pole === p); return ch ? ch.id : null; };
   let i = 0;
   pkg.chapitres.forEach(ch => {

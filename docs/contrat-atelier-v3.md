@@ -138,6 +138,34 @@ dessine le visuel.
   `"periode_ans": 5` pour une autre période. Le texte sous le graphique et la note du prompteur sont **calculés** par
   l'appli : `explication` et `a_dire` de ce message ne doivent citer AUCUN prix (ils seraient remplacés de toute façon).
 
+### 4 bis. Écrans « documentaire » (2026-12-22, style validé sur Bureau Veritas)
+
+Un récit peut aussi être raconté comme un documentaire : l'accroche d'abord, des objets de tous les jours avant les
+chiffres, une image + une phrase par écran (maquettes : https://claude.ai/artifact/RC4uq2c3Pi45axwiLAQ3V4). Ces écrans
+sont mis en page par l'appli (titres Anton, nuit / beige, tampons et barres animés, loup) : le paquet ne donne que les
+textes. `"**mot**"` = mot mis en avant. `meta.intercalaires: false` retire les écrans « Chapitre n ». Photos : paquet
+`images` (plusieurs par message, rangées dans l'ordre ; `"f"` = fichier déjà rangé dans l'Atelier à la place de `"url"`),
+`alts` / `positions` (cadrage CSS, ex. `"30% 40%"`) facultatifs, une case par photo. `source` = ligne de sources en bas.
+
+| `visuel` | Champs du message | Photos |
+|---|---|---|
+| `accroche` | `surtitre`, `lignes` [2-4, la dernière en jaune], `chute` [phrase, sous-phrase] | 1 (fond) |
+| `tampons` | `surtitre`, `titre`, `surligne` (bandeau noir / jaune), `cartes` [{`texte`, `tampon`?}] (2-4, tampon « CONFORME ✓ » par défaut) | une par carte |
+| `refus` | `titre`, `tampon` {`haut`, `bas`}, `lignes` [{`a`, `b`} ou texte], `chute` [phrase, phrase en gras] | — |
+| `journee` | `titre`, `cartes` [{`heure`, `texte`, `metier`, `part`}] (2-4) | une par carte |
+| `histoire` | `histoire` {`annee`, `lieu`, `texte`, `etiquette`}, `chiffres` [{`v`, `l`}] (2-3) | 1 |
+| `peage` | `titre`, `peages` [3-5 libellés], `sous_titre`, `cartes` [{`big`, `t`, `d`}] (3) | — |
+| `portrait` | `surtitre`, `nom`, `texte`, `barres_titre`, `barres` [{`l`, `v` en %, `txt`?}] | 1 (portrait) |
+| `prix_valo` | `surtitre`, `titre`, `sym` (symbole TradingView), `periode_ans` (2), `prix` (`"max"` ou `"juste"`), `sous_titre` / `phrase_haut` / `phrase_bas` facultatifs | — |
+| `verdict` | `lignes` [2], `lignes_achat` [2] (si le cours est sous le prix d'achat), `achat` {`texte`, `sous`}, `achat_niveau` (`pessimiste` / `realiste` / `optimiste`), `change` {`texte`, `sous`}, `medaille` | 1 (fond) |
+
+**`prix_valo` et `verdict` ne contiennent AUCUN prix écrit à la main** : ils lisent les prix de l'onglet **Valorisation**
+(réglages en cours de la méthode réglée le plus récemment, sinon le dernier objectif enregistré ; colonne retenue ;
+achat max = prix dans 5 ans ÷ (1 + rendement visé)^5 × (1 − marge), comme ses tableaux) et le cours TradingView du jour,
+et se redessinent dès qu'un réglage change. Dans leurs textes et dans `a_dire`, ces clés sont remplacées par les chiffres
+du moment : `{cours}` `{pessimiste}` `{realiste}` `{optimiste}` `{achat}` `{ecart}` (écart entre le cours et le prix
+réaliste) `{r}` (rendement visé). Méthodes lues : FCF, OCF, PER (pas encore EV/EBITDA ni P/B).
+
 ## 5. Livraison par lots
 
 | Lot | Contenu |
