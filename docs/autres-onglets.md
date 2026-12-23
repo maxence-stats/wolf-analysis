@@ -2,56 +2,25 @@
 
 > Texte déplacé tel quel depuis CLAUDE.md le 2026-12-22. En cas de contradiction, la note la plus récente gagne, et les règles de CLAUDE.md passent avant tout.
 
-### Onglet Portefeuille Dividende (fait, fonctionnel)
-Portefeuille personnel centré dividende, construit exclusivement depuis la liste
-"Meilleur rendement du dividende" de l'onglet Classement — bouton `+`
-(`classementRowHtml(...,showAddBtn)`, `data-action="dividend-add"`) qui ajoute
-l'entreprise à `dividendPortfolioStore.positions[nom]` (montant investi en €, 1000€
-par défaut, **saisie en montant, pas en nombre d'actions** — décision explicite de
-l'utilisateur). Le bouton devient une coche verte (`.classement-add-btn.active`) une
-fois la position ajoutée. Persistance identique aux autres onglets : `localStorage`
-(`wolfAnalysisDividendPortfolio`) + socle `data/dividende.json` + bouton Exporter
-(JSON). Aucune nouvelle colonne `COL`/nouvel appel réseau : tout dérive de
-`rendementDiv`/`cagrDiv5`/`cagrDiv10`/`cagrDiv20`, déjà mappés.
-- **Résumé** (`renderDividendPortfolio()`, 4 tuiles) : capital investi total,
-  dividendes annuels estimés (`Σ montant × rendementDiv/100`), rendement moyen
-  **pondéré par le capital investi** (pas une simple moyenne des rendements), CAGR
-  dividende moyen à 10 ans pondéré de la même façon (fenêtre 10 ans choisie comme la
-  plus représentative, cohérente avec le reste du site).
-- **Calculateur d'objectif** (`#dividendeGoalInput`/`#dividendeGoalResult`) :
-  `montant nécessaire = objectif € / (rendement moyen pondéré / 100)`, recalcul en
-  direct (`input` event), en gardant la répartition actuelle du portefeuille comme
-  hypothèse (pas de proposition de nouvelle répartition).
-- **Graphique de projection** (`chartDividendeProjection`, Chart.js) : dividende
-  annuel total composé sur 10 ans au CAGR moyen pondéré (`montant × (1+cagr)^n`) — une
-  seule courbe, pas de scénarios multiples (contrairement à l'onglet Valorisation).
-- **Liste des positions** (`#dividendeList`) : logo, montant investi (`<input
-  type=number>`, `change` → recalcul immédiat de tout le module), poids dans le
-  portefeuille, rendement, dividende annuel, CAGR 5/10/20 ans, bouton de retrait
-  (`✕`, `dividende-remove`).
-- **Rafraîchissement** : `renderDividendPortfolio()` est appelé à la fois au
-  chargement initial des données (`handleCsvRows()`, comme `renderClassement()`/
-  `renderWatchlist()`) et immédiatement après un ajout depuis le Classement — les
-  deux sont nécessaires : sans le premier, la page reste vide tant qu'aucune
-  interaction n'a eu lieu après le chargement (les positions dépendent de
-  `companies`, peuplé de façon asynchrone) ; sans le second, ajouter une position
-  depuis le Classement ne se reflète pas tant qu'on n'a pas changé de page et qu'un
-  autre événement n'a pas redéclenché un rendu.
-
-### Portefeuille Dividende — simulateur de croissance (fait)
-Remplace l'ancien graphique de projection fixe (10 ans, capital = somme des positions
-réelles) par un simulateur interactif : capital de départ, versement mensuel, rendement
-moyen et croissance du dividende sont 4 champs éditables (`#dividendeSimCapital/
--Monthly/-Yield/-Cagr`), pré-remplis une seule fois depuis les positions réelles puis
-laissés libres (`dividendSimTouched`, évite qu'un re-rendu du portefeuille n'écrase une
-saisie utilisateur). Horizon 5/10/15/20 ans (`dividendSimHorizon`). Modèle
-(`computeDividendSimSeries()`) : `capital(t) = capital0 + versementMensuel×12×t`
-(accumulation simple, aucune hypothèse de plus-value boursière) ; `dividende(t) =
-capital(t) × rendement% × (1+croissance%)^t`. Mise en page 2 colonnes
-(`.dividende-main-row` : positions à gauche, simulateur à droite — demande explicite),
-zoom dédié (`openDividendeSimZoom()`/`#dividendeSimZoomModal`, même pattern de
-déplacement de nœud DOM que `openScenarioZoom()`) affichant les mêmes contrôles +
-résultats (montant investi/dividendes/croissance à l'horizon choisi) en plein écran.
+### Portefeuille dividendes (refait le 2026-12-23)
+`#dividendeRoot`, `js/dividendes.js` (`window.DIVIDENDES`), CSS `.dv-*` en fin de cockpit.css, tests `tests/dividendes.test.html`. C'est un ESSAI de
+portefeuille : il ne lit jamais les vrais comptes. Demande de l'utilisateur : ajouter depuis le Classement, puis régler les pourcentages, page simple.
+- **Ajout** : bouton « + Ajouter au portefeuille » sous chaque carte du Classement (`btnAjout`, `data-clu="ajout"` ; un 2e clic retire), barre collée en bas
+  (`DIVIDENDES.barre`) vers « Régler les parts ». Aussi par la recherche TradingView de la page. Clic sur la carte = fiche, comme avant.
+- **Parts en %**, jamais en montant. Parts égales tant que rien n'est réglé à la main (`egal`) ; ensuite une nouvelle entreprise prend ce qui reste (10 % au
+  plus) sans toucher aux autres. « Parts égales », « Ramener à 100 % », retrait : annulables 15 s.
+- **Données** : `dividendPortfolioStore` (app.js), localStorage `wolfAnalysisDividendPortfolio` (dans `KEYS`) : `positions{nom:%}`, `syms{nom:symbole}`, `totalCapital`,
+  `sim{A, B, par, tax, but}`, `v: 2`. `data/dividende.json` ne sert que si rien n'est enregistré.
+- **Chiffres** : `CLASSEMENT_UNIVERS.lireDividendes` = mêmes rendements et verdicts que le Classement. Sans chiffre : compté à zéro et écrit à l'écran.
+- **Simulation (2e version du 2026-12-23)**, demande de l'utilisateur : une vraie situation, entreprise par entreprise, sur SES scénarios réalistes.
+  `CLASSEMENT_UNIVERS.realiste(sym, q, fiches)` = Prix par secteur, sinon Valorisation (réglage en cours, sinon objectif enregistré) → `p5`, `cagr`.
+  Cours : rejoint `p5` en 5 ans, puis monte de `cagr` par an (multiple stable). Dividende : `cagr` aussi. Sans scénario : cours et dividende stables, et
+  c'est écrit ; bouton « Faire ma valorisation ». Taux remplaçables par entreprise dans « Mes scénarios » (`sim.par[symbole] = {p, g}`).
+- **Deux périodes** (`sim.A`, `sim.B` = `{n, m, re}`) : durée, versement par mois, « Je réinvestis » ou « Je les prends pour moi ». Départ : 10 ans réinvestis, puis 10
+  ans en poche. `sim.tax` = impôt sur les dividendes (0 par défaut, PEA), `sim.but` = objectif en € par mois. Moteur : `simuler`, `objectif`.
+  L'année 1 verse le dividende d'aujourd'hui ; versements et dividendes réinvestis achètent au cours de fin d'année, selon les parts.
+  À l'écran : par mois la 1re année, au changement de période et à la fin ; barres or (réinvesti) / vertes (en poche) ; bilan mis + réinvesti + cours ;
+  tableau année par année. Un cours qui monte ne doit jamais gonfler le dividende (erreur de l'ancien simulateur).
 
 ### Onglet Alertes de prix (fait, fonctionnel)
 Widget sous le prix actuel de l'onglet Analyse (`#priceAlertWidget`,

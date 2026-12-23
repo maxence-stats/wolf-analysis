@@ -204,6 +204,14 @@ function xirr(cfs){
   }
   return (lo + hi) / 2;
 }
+// TRI ramené à la durée de la période, sans passer par un taux annuel (qui explose sur 7 jours). null = non calculable.
+function triPeriode(cfs, days){
+  if (!(days > 0) || !cfs.some(c => c.a > 0) || !cfs.some(c => c.a < 0)) return null;
+  const t0 = toTime(cfs[0].d), f = r => cfs.reduce((s, c) => s + c.a * Math.pow(1 + r, 1 - (toTime(c.d) - t0) / dayMs / days), 0);
+  let lo = -0.99, hi = 10, flo = f(lo); if (flo * f(hi) > 0) return null;
+  for (let i = 0; i < 100; i++){ const mid = (lo + hi) / 2, fm = f(mid); if (flo * fm < 0) hi = mid; else { lo = mid; flo = fm; } }
+  return (lo + hi) / 2;
+}
 // Rendement d'une période [from, to] : TWR chaîné + TRI (valeur de départ comptée comme apport).
 function periodPerf(ops, S, rows, from, to){
   const sel = rows.filter(r => r.to > from && r.to <= to);
@@ -218,7 +226,7 @@ function periodPerf(ops, S, rows, from, to){
   cfs.sort((a, b) => a.d < b.d ? -1 : 1);
   const days = daysBetween(sel[0].from, sel[sel.length - 1].to);
   const irr = xirr(cfs);
-  return { twr: chain(sel), irr, irrPeriod: irr != null ? Math.pow(1 + irr, days / 365) - 1 : null, v0, v1, net, gain: v1 - v0 - net, rows: sel, days };
+  return { twr: chain(sel), irr, irrPeriod: triPeriode(cfs, days), v0, v1, net, gain: v1 - v0 - net, rows: sel, days };
 }
 /* « Le même argent, aux mêmes dates, dans l'indice » (2026-12-16) : la valeur de départ puis chaque versement achète
    l'indice le jour même (chaque retrait en revend), et on regarde ce que ça vaudrait à la fin. Comparaison directe en € et en %
@@ -231,7 +239,23 @@ function sameMoneyIndex(perf, flows, S, sym, fxSym){
   for (const f of cfs){ const p = px(f.date); if (!p) return null; units += f.amt / p; mis += f.amt; }
   const pEnd = px(to); if (!pEnd) return null;
   const value = units * pEnd;
-  return { mis, value, gain: value - mis, pct: mis > 0 ? (value - mis) / mis * 100 : null };
+  // tri : même rendement que le mien (TRI sur la période), pour comparer deux chiffres calculés pareil
+  const tri = triPeriode(cfs.map(f => ({ d: f.date, a: -f.amt })).concat({ d: to, a: value }), daysBetween(from, to));
+  return { mis, value, gain: value - mis, pct: mis > 0 ? (value - mis) / mis * 100 : null, tri };
+}
+/* TRI cumulé en % à chaque borne de rows (2026-12-23) : [0, ...]. Sans sym = mon portefeuille ; avec sym = le même argent, aux mêmes
+   dates, dans l'indice. null si un cours de l'indice manque : jamais de chiffre faux. */
+function triCurve(ops, S, rows, sym, fxSym){
+  if (!rows.length) return null;
+  const px = d => { const a = at(S[sym], d); if (a == null) return null; if (!fxSym) return a; const f = at(S[fxSym], d); return f ? a / f : null; };
+  const from = rows[0].from, v0 = rows[0].v0, F = (v0 > 0 ? [{ date: from, amt: v0 }] : []).concat(replay(ops).flows.filter(f => f.date > from)).sort((a, b) => a.date < b.date ? -1 : 1);
+  const cfs = [], out = [0]; let i = 0, units = 0;
+  for (const r of rows){
+    while (i < F.length && F[i].date <= r.to){ if (sym){ const p = px(F[i].date); if (!p) return null; units += F[i].amt / p; } cfs.push({ d: F[i].date, a: -F[i].amt }); i++; }
+    let v = r.v1; if (sym){ const p = px(r.to); if (!p) return null; v = units * p; }
+    const t = triPeriode(cfs.concat({ d: r.to, a: v }), daysBetween(from, r.to)); out.push(t == null ? out[out.length - 1] : t * 100);
+  }
+  return out;
 }
 /* Courbes du gain en € (2026-12-16) : à chaque borne de la période, gain = valeur − argent mis jusque-là, pour moi et pour
    « le même argent, aux mêmes dates » dans un indice. Points : début de période puis chaque perf.rows[i].to. */
@@ -331,7 +355,7 @@ function mirrorOp(op, ratio, wolfOps, persoHeldBefore){
 }
 
 window.MP_ENGINE = { sortOps, replay, validate, makeSeries, at, priceEur, valueAt, monthly, periodRows, chain, benchRows, xirr, periodPerf,
-  tradeStats, openAsTrades, lineBilan, sameMoneyIndex, gainCurves, netAmount, mirrorOp, daysBetween, isoToday, addDays, monthEnd };
+  tradeStats, openAsTrades, lineBilan, sameMoneyIndex, triCurve, gainCurves, netAmount, mirrorOp, daysBetween, isoToday, addDays, monthEnd };
 
 /* ======================= INTERFACE (refonte 2026-11-08 : cartes de comptes, deux colonnes, logos, saisie en fenêtre) ======================= */
 const PAGE_ID = 'pageMesPortefeuilles';
@@ -352,7 +376,7 @@ const ACCOUNTS = [
   { k: 'pea', label: 'PEA', sub: 'Crédit Agricole', icon: '🏦' },
   { k: 'cto', label: 'CTO', sub: 'Saxo', icon: '🌍' },
   { k: 'perso', label: 'PEA + CTO', sub: 'Mon patrimoine boursier', icon: 'Σ' },
-  { k: 'wolf', label: 'Wolf Portfolio', sub: 'Public · 70 % de mes achats', icon: '🐺' }
+  { k: 'wolf', label: 'Wolf Portfolio', sub: 'Portefeuille public', icon: '🐺' }
 ];
 const CCYS = ['EUR', 'USD', 'CAD', 'GBP', 'GBX', 'CHF', 'SEK', 'DKK', 'NOK', 'JPY', 'HKD'];
 const PALETTE = ['#D9A441', '#4A9FE0', '#F0C877', '#2F7DBF', '#B8862E', '#7FBFEF', '#8C6A2A', '#9AD0F5', '#E8B860', '#3E6E99', '#C9A35E', '#5B8DB8'];
@@ -492,8 +516,13 @@ async function saveNow(deleted){
   D.revision = j.revision;
   window.dispatchEvent(new Event('wolf:saved'));   // js/publier.js : envoi automatique vers le téléphone
 }
+// Indices du tableau mois par mois, dividendes COMPRIS comme pour le portefeuille : CAC 40 GR, et le fonds ESE pour le S&P 500 en euros (SP:SPXTR refusé en anonyme).
+const DIV_CAC = 'EURONEXT:PX1GR', DIV_SPX = 'EURONEXT:ESE';
+// Comparaison « même argent dans l'indice » : dividendes compris ; sans ces séries (téléphone), l'indice nu, et le nom le dit.
+const indices = () => [S[DIV_CAC] ? { n: 'CAC 40', s: DIV_CAC } : { n: 'CAC 40 sans dividendes', s: D.config.cac || 'EURONEXT:PX1' },
+  S[DIV_SPX] ? { n: 'S&P 500 en €', s: DIV_SPX } : { n: 'S&P 500 en €, sans dividendes', s: D.config.spx || 'SP:SPX', fx: 'FX_IDC:EURUSD' }];
 function neededSymbols(){
-  const syms = new Set([D.config.cac || 'EURONEXT:PX1', D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD']);
+  const syms = new Set([D.config.cac || 'EURONEXT:PX1', D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD', DIV_CAC, DIV_SPX]);
   Object.values(D.accounts).forEach(a => a.ops.forEach(o => { if (o.symbol) syms.add(o.symbol); }));
   [...syms].forEach(s => { const c = symCcy(s).toUpperCase(); if (c !== 'EUR' && !s.startsWith('FX_IDC:')) syms.add('FX_IDC:EUR' + (c === 'GBX' ? 'GBP' : c)); });
   return [...syms];
@@ -533,6 +562,7 @@ function minusMonths(iso, n){ const d = new Date(toTimeUi(iso)); d.setUTCMonth(d
 function toTimeUi(iso){ return Date.parse(iso + 'T00:00:00Z'); }
 function periodRange(){
   const p = ui.period, t = E.isoToday();
+  if (p.k === '7j') return { from: E.addDays(t, -7), to: t, label: 'sur 7 jours' };
   if (p.k === '1m') return { from: minusMonths(t, 1), to: t, label: 'sur 1 mois' };
   if (p.k === '3m') return { from: minusMonths(t, 3), to: t, label: 'sur 3 mois' };
   if (p.k === '6m') return { from: minusMonths(t, 6), to: t, label: 'sur 6 mois' };
@@ -613,7 +643,7 @@ function render(){
     body = (c.missing.length ? `<div class="mp-banner err">⚠ Cours introuvables pour ${c.missing.map(s => esc(symName(s))).join(', ')} : les valeurs affichées sont incomplètes.</div>` : '')
       + lockBar2 + BLOCS.portefeuille(c, positionRows(c).map(r => Object.assign(r, { nom: symName(r.sym), logo: logoUrl(r.sym) })), c.now.cash, allocationHtml(c), gains(c))
       + toolbarHtml() + `<div class="mp-grid"><div class="mp-card mp-span2">${chartCardHtml(c)}</div><div class="mp-card">${kpiHtml(c, ui.period.k === 'all')}</div></div>`
-      + `<button type="button" class="mp-more" data-mp-more aria-expanded="${!!ui.more}">${ui.more ? 'Replier les détails' : 'Tous les détails : positions, mois par mois, bilan, journal des opérations'}</button>`
+      + (ui.video ? '' : `<button type="button" class="mp-more" data-mp-more aria-expanded="${!!ui.more}">${ui.more ? 'Replier les détails' : 'Tous les détails : positions, mois par mois, bilan, journal des opérations'}</button>`)
       + (ui.more ? `<div class="mp-card">${positionsHtml(c)}</div><div class="mp-grid mp-grid-eq"><div class="mp-card">${monthsHtml(c)}</div><div class="mp-card">${statsHtml(c)}</div></div><div class="mp-card mp-bl-card">${bilanHtml(c)}</div><div class="mp-card">${analysisHtml(c)}</div><div class="mp-card">${journalHtml()}</div>` : '');
   } else {
     body = (c.missing.length ? `<div class="mp-banner err">⚠ Cours introuvables pour ${c.missing.map(s => esc(symName(s))).join(', ')} : les valeurs et performances affichées sont incomplètes. Clique sur « ↻ Cours » dans un moment.</div>` : '')
@@ -624,7 +654,7 @@ function render(){
       + `<div class="mp-card">${analysisHtml(c)}</div>`
       + `<div class="mp-card">${journalHtml()}</div>`;
   }
-  page.innerHTML = `<div class="mp${locked ? ' mp-locked' : ''}${RO ? ' mp-ro' + (persoBlob ? ' mp-ro-perso' : '') : ''}">${titleHtml()}${accountCardsHtml()}${body}</div>` + (ui.modal ? `<div class="mp-modal-bg" id="mpModalBg"><div class="mp-modal" id="mpModal">${modalHtml()}</div></div>` : '')
+  page.innerHTML = `<div class="mp${locked ? ' mp-locked' : ''}${RO ? ' mp-ro' + (persoBlob ? ' mp-ro-perso' : '') : ''}">${ui.video ? '' : titleHtml() + accountCardsHtml()}${body}</div>` + (ui.modal ? `<div class="mp-modal-bg" id="mpModalBg"><div class="mp-modal" id="mpModal">${modalHtml()}</div></div>` : '')
     + (ui.epargne && !RO ? `<div class="mp-modal-bg" id="mpEpBg"><div class="mp-modal mp-ep-modal" id="mpEpModal">${epargneModalHtml()}</div></div>` : '')
     + (ui.scpi && !RO ? `<div class="mp-modal-bg" id="mpScBg"><div class="mp-modal sc-modal" id="mpScModal">${scpiModalHtml()}</div></div>` : '');
   wire();
@@ -648,6 +678,7 @@ function titleHtml(){
     <div class="mp-title-right">${histLoading ? '<span class="mp-pill">⏳ Mise à jour des cours TradingView…</span>' : histAt ? histPillHtml() : ''}
       ${nErr ? `<span class="mp-pill warn" title="${esc(Object.keys(histErr).join(', '))}">⚠ ${nErr} cours manquant(s)</span>` : ''}
       ${RO ? '' : `<button class="mp-ghost" data-mp-coffre title="Envoyer au téléphone une copie CHIFFRÉE de ton PEA, CTO, épargne et SCPI">📱 Perso sur le téléphone${window.WOLF_COFFRE && WOLF_COFFRE.pcKey() ? ' ✔' : ''}</button>`}
+      <button class="mp-ghost" data-mp-bilan title="Six images à filmer, montants cachés ou visibles">🎬 Bilan de l'année</button>
       ${RO ? '' : '<button class="mp-ghost mp-sizebtn" data-mp-sizing title="Combien acheter selon ton stop et le risque accepté">📐 Taille de position</button>'}
       ${RO ? '' : `<button class="refresh-btn" data-mp-refresh ${histLoading ? 'disabled' : ''} title="Relire tous les cours sur TradingView, tout de suite">🔄 Mettre à jour maintenant</button>`}</div></div>
     ${ui.msg ? `<div class="mp-banner ${ui.msg.err ? 'err' : 'ok'}"><span>${esc(ui.msg.text)}</span><span>${ui.msg.undo ? `<button class="mp-ghost" data-mp-restore="${esc(ui.msg.undo)}">↶ Annuler</button>` : ''}<button class="mp-x" data-mp-msgx>✕</button></span></div>` : ''}`;
@@ -655,9 +686,9 @@ function titleHtml(){
 const PATRI_GROUP = ['patri', 'pea', 'cto', 'perso'];
 function accCardHtml(a){
   const c = cache[a.k], lockedA = a.k !== 'wolf' && !persoOk();
-  // % = gain réel sur l'argent mis (valeur de départ + versements − retraits), comme le bloc Performance — plus le TWR.
-  const pf = c && c.perf, mis = pf ? (pf.v0 > 0 ? pf.v0 : 0) + pf.net : 0;
-  const v = c ? c.now.value : null, p = pf && mis > 0 ? pf.gain / mis * 100 : null;
+  // % = TRI de la période, le seul pourcentage affiché (2026-12-23).
+  const pf = c && c.perf;
+  const v = c ? c.now.value : null, p = pf && pf.irrPeriod != null ? pf.irrPeriod * 100 : null;
   return `<button class="mp-acc ${ui.acc === a.k ? 'active' : ''} ${a.k === 'wolf' ? 'mp-acc-wolf' : ''}" data-mp-acc="${a.k}">
       <span class="mp-acc-top"><span class="mp-acc-ico">${a.icon}</span><span><b>${a.label}</b><small>${a.sub}</small></span></span>
       <span class="mp-acc-val${lockedA ? ' mp-blur' : ''}">${histLoading && !histAt ? '…' : eur(v, 0)}${c && c.missing.length && !lockedA ? ' <span class="mp-acc-warn" title="Cours manquants : valeur incomplète">⚠</span>' : ''}</span>
@@ -780,11 +811,12 @@ function toolbarHtml(){
   const years = [...new Set(Object.values(D.accounts).flatMap(a => a.ops.map(o => o.date.slice(0, 4))))].sort().reverse();
   const P = ui.period;
   const b = (k, l) => `<button class="${P.k === k ? 'active' : ''}" data-mp-period="${k}">${l}</button>`;
-  const ys = b('1m', '1 mois') + b('3m', '3 mois') + b('6m', '6 mois') + b('ytd', 'Cette année') + b('1y', '1 an') + b('2y', '2 ans') + b('3y', '3 ans') + b('5y', '5 ans') + b('all', 'Depuis le début')
+  const ys = b('7j', '7 jours') + b('1m', '1 mois') + b('3m', '3 mois') + b('6m', '6 mois') + b('ytd', 'Cette année') + b('1y', '1 an') + b('2y', '2 ans') + b('3y', '3 ans') + b('5y', '5 ans') + b('all', 'Depuis le début')
     + `<select class="mp-year-sel ${P.k === 'y' ? 'active' : ''}" data-mp-yearsel><option value="">Année…</option>${years.map(y => `<option value="${y}" ${P.k === 'y' && P.year === +y ? 'selected' : ''}>${y}</option>`).join('')}</select>`
     + b('custom', 'Période…')
     + (P.k === 'custom' ? `<span class="mp-custom">du <input type="date" data-mp-from value="${esc(P.from || '')}"> au <input type="date" data-mp-to value="${esc(P.to || E.isoToday())}"> <button class="mp-ghost" data-mp-applyrange>OK</button></span>` : '');
   const canAdd = ui.acc !== 'perso' && !isLockedAcc(ui.acc) && !RO;
+  if (ui.video) return `<div class="mp-toolbar"><div class="mp-seg">${ys}</div></div>`;
   const quick = canAdd ? ['BUY', 'SELL', 'DIV', 'DEPOT'].map(t => `<button class="mp-quick mp-q-${t}" data-mp-add="${t}"><span>${TYPE_ICON[t]}</span>${TYPE_LABEL[t]}</button>`).join('')
     + `<button class="mp-quick" data-mp-add="RETRAIT">Autre…</button>` : `<span class="mp-hint">Pour saisir, choisis le PEA ou le CTO.</span>`;
   return `<div class="mp-toolbar"><div class="mp-seg">${ys}</div><div class="mp-quicks">${quick}</div></div>`;
@@ -792,17 +824,18 @@ function toolbarHtml(){
 // Gains sur les durées utiles et mois par mois depuis le début, hors versements (js/blocs.js les dessine). Même moteur que la performance.
 function gains(c){
   const today = c.today, first = E.addDays(E.sortOps(c.ops)[0].date, -1), y = today.slice(0, 4);
-  const per = (l, from) => { if (from && from < first) return null; const R = E.periodRows(c.ops, S, { today, from, step: 'week' }), p = R.length ? E.periodPerf(c.ops, S, R, '0000', '9999') : null; return p ? { l, gain: p.gain, pct: p.twr * 100, mis: (p.v0 > 0 ? p.v0 : 0) + p.net, v1: p.v1 } : null; };
+  const per = (l, from) => { if (from && from < first) return null; const R = E.periodRows(c.ops, S, { today, from, step: 'week' }), p = R.length ? E.periodPerf(c.ops, S, R, '0000', '9999') : null; return p ? { l, gain: p.gain, twr: p.twr * 100, tri: p.irrPeriod == null ? null : p.irrPeriod * 100, mis: (p.v0 > 0 ? p.v0 : 0) + p.net, v1: p.v1 } : null; };
+  const idx = (sym, r) => { const a = E.at(S[sym], r.from), b = E.at(S[sym], r.to); return a && b ? b / a - 1 : null; };   // null = cours manquant, jamais 0
   return { all: per('Depuis le début'), per: [per('7 jours', E.addDays(today, -7)), per('Ce mois-ci', E.addDays(today.slice(0, 8) + '01', -1)), per('30 jours', E.addDays(today, -30)), per('Cette année', (+y - 1) + '-12-31' < first ? undefined : (+y - 1) + '-12-31')].filter(Boolean),
-    mois: E.monthly(c.ops, S, { today }).map(r => ({ y: +r.to.slice(0, 4), m: +r.to.slice(5, 7), gain: r.v1 - r.v0 - r.flow, r: r.r, miss: (r.missing || []).length > 0 })) };
+    mois: E.monthly(c.ops, S, { today }).map(r => ({ y: +r.to.slice(0, 4), m: +r.to.slice(5, 7), gain: r.v1 - r.v0 - r.flow, r: r.r, miss: (r.missing || []).length > 0, cac: idx(DIV_CAC, r), spx: idx(DIV_SPX, r) })) };
 }
 function kpiHtml(c, court){
   const p = c.perf; if (!p) return '';
   const per = c.range.label || 'depuis le ' + fmtD(E.addDays(p.rows[0].from, 1));
   // Le chiffre simple (2026-12-16) : argent mis (valeur de départ + versements − retraits) -> valeur aujourd'hui -> gagné.
-  const mis = (p.v0 > 0 ? p.v0 : 0) + p.net, simplePct = mis > 0 ? p.gain / mis * 100 : null;
+  const mis = (p.v0 > 0 ? p.v0 : 0) + p.net, simplePct = p.irrPeriod == null ? null : p.irrPeriod * 100;   // TRI, le seul pourcentage affiché (2026-12-23)
   const fl = E.replay(c.ops).flows;
-  const idxCac = E.sameMoneyIndex(p, fl, S, D.config.cac || 'EURONEXT:PX1'), idxSpx = E.sameMoneyIndex(p, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
+  const idx = indices().map(i => [i.n, E.sameMoneyIndex(p, fl, S, i.s, i.fx)]);
   const k = (label, val, sub, kl) => `<div class="mp-kpi"><span>${label}</span><b class="${kl || ''}">${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   return `<h3 class="mp-h">${court ? 'Face aux indices' : 'Performance'} <small>${per}</small></h3>
   ${court ? '' : `<div class="mp-simple">
@@ -813,18 +846,18 @@ function kpiHtml(c, court){
     <div class="mp-simple-res ${cls(p.gain)}"><span>J'ai gagné</span><b>${sEur(p.gain, 0)}</b><em>${pct(simplePct)}</em></div>
   </div>`}
   <h4 class="mp-h4">Si j'avais mis le même argent, aux mêmes dates, dans un indice</h4>
-  <div class="mp-kpis">${[['CAC 40', idxCac], ['S&P 500 (en €)', idxSpx]].map(([n, x]) => x
-      ? k(n, sEur(x.gain, 0) + ' <small class="mp-kpi-pct">' + pct(x.pct) + '</small>', (p.gain - x.gain >= 0 ? 'je fais mieux de ' : 'je fais moins bien de ') + eur(Math.abs(p.gain - x.gain), 0), cls(x.gain))
+  <div class="mp-kpis">${idx.map(([n, x]) => x
+      ? k(n, sEur(x.gain, 0) + ' <small class="mp-kpi-pct">' + pct(x.tri == null ? null : x.tri * 100) + '</small>', (p.gain - x.gain >= 0 ? 'je fais mieux de ' : 'je fais moins bien de ') + eur(Math.abs(p.gain - x.gain), 0), cls(x.gain))
       : k(n, '—', 'cours indisponible')).join('')}
   </div>`;
 }
 function perfLegendHtml(c){
   if (!c.perf) return '';
   const fl = E.replay(c.ops).flows, me = c.perf.gain;
-  const ic = E.sameMoneyIndex(c.perf, fl, S, D.config.cac || 'EURONEXT:PX1'), is = E.sameMoneyIndex(c.perf, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
+  const [I, J] = indices(), ic = E.sameMoneyIndex(c.perf, fl, S, I.s, I.fx), is = E.sameMoneyIndex(c.perf, fl, S, J.s, J.fx);
   const v = x => x ? `<b class="${cls(x.gain)}">${sEur(x.gain, 0)}</b>` : '<b>—</b>';
-  return `<div class="mp-legend"><span><i style="background:#D9A441"></i>${esc(ACCOUNTS.find(a => a.k === c.acc).label)} <b class="${cls(me)}">${sEur(me, 0)}</b></span>
-    <span><i style="background:#4A9FE0"></i>CAC 40 ${v(ic)}</span><span><i style="background:#E9EBEE"></i>S&P 500 (€) ${v(is)}</span></div>`;
+  return `<div class="mp-legend"><span><i style="background:${COUL_PERF.moi}"></i>${esc(ACCOUNTS.find(a => a.k === c.acc).label)} <b class="${cls(me)}">${sEur(me, 0)}</b></span>
+    <span><i style="background:${COUL_PERF.cac}"></i>${I.n} ${v(ic)}</span><span><i style="background:${COUL_PERF.spx}"></i>${J.n} ${v(is)}</span></div>`;
 }
 function chartCardHtml(c){
   return `<div class="mp-h-row"><h3 class="mp-h">Mon gain face au même argent placé dans les indices <small>${esc(c.range.label || 'depuis le début')}</small></h3>
@@ -832,21 +865,34 @@ function chartCardHtml(c){
     <div class="mp-chart-box"><canvas id="mpChart"></canvas></div>`;
 }
 // Config Chart.js de la courbe de performance (reconstruite à chaque appel : une config ne se partage pas entre 2 instances).
+// Refaite le 2026-12-23 : courbe qui passe par les vrais points, ligne du zéro marquée, résultat écrit au bout de chaque courbe.
+const COUL_PERF = { moi: '#E0AE4A', cac: '#8FB4D9', spx: '#7FC6A4' };
+function boutPlugin(big){   // point final, étiquette du résultat (écartées si elles se touchent) et trait vertical au survol
+  return { id: 'mpBout', afterDatasetsDraw(ch){
+    const g = ch.ctx, a = ch.chartArea, h = big ? 30 : 24; g.save(); g.font = `800 ${big ? 16 : 13}px Manrope, sans-serif`; g.textBaseline = 'middle';
+    const act = ch.tooltip && ch.tooltip.getActiveElements ? ch.tooltip.getActiveElements() : []; if (act.length){ g.strokeStyle = 'rgba(241,239,234,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(act[0].element.x, a.top); g.lineTo(act[0].element.x, a.bottom); g.stroke(); }
+    const L = ch.data.datasets.map((d, i) => { const m = ch.getDatasetMeta(i), p = m.data[m.data.length - 1], v = d.data[d.data.length - 1]; return !m.hidden && p && v != null ? { x: p.x, y0: p.y, y: p.y, c: d.borderColor, t: sEur(v, 0), i } : null; }).filter(Boolean).sort((p, q) => p.y - q.y);
+    for (let i = 1; i < L.length; i++) L[i].y = Math.max(L[i].y, L[i - 1].y + h); for (let i = L.length - 1, lim = a.bottom - h / 2; i >= 0; i--, lim -= h) L[i].y = Math.min(L[i].y, lim);
+    L.forEach(p => { g.fillStyle = '#22272C'; g.beginPath(); g.arc(p.x, p.y0, big ? 8 : 7, 0, 7); g.fill(); g.fillStyle = p.c; g.beginPath(); g.arc(p.x, p.y0, big ? 5.5 : 4.5, 0, 7); g.fill();
+      if (p.i === 0){ const w = g.measureText(p.t).width + 16; g.beginPath(); g.roundRect(p.x + 11, p.y - h / 2 + 1, w, h - 2, 8); g.fill(); g.fillStyle = '#111416'; g.fillText(p.t, p.x + 19, p.y + 1); } else g.fillText(p.t, p.x + 19, p.y + 1); });
+    g.restore(); } };
+}
 function buildPerfConfig(ctx, c, big){
   // Gain en € : moi vs le même argent, aux mêmes dates, dans le CAC 40 / le S&P 500 (même calcul que le bloc Performance).
   const fl = E.replay(c.ops).flows;
-  const gc = E.gainCurves(c.perf, fl, S, D.config.cac || 'EURONEXT:PX1'), gs = E.gainCurves(c.perf, fl, S, D.config.spx || 'SP:SPX', 'FX_IDC:EURUSD');
-  const dates = [E.addDays(c.perf.rows[0].from, 1)].concat(c.perf.rows.map(r => r.to));
-  const labels = c.step === 'month' ? dates.map(d => MOIS[+d.slice(5, 7) - 1].slice(0, 4) + '. ' + d.slice(2, 4)) : dates.map(d => d.slice(8, 10) + '/' + d.slice(5, 7));
-  const grad = ctx.createLinearGradient(0, 0, 0, big ? 620 : 260); grad.addColorStop(0, 'rgba(217,164,65,0.28)'); grad.addColorStop(1, 'rgba(217,164,65,0)');
-  const fs = big ? 14 : 11;
-  return { type: 'line', data: { labels, datasets: [
-    { label: ACCOUNTS.find(a => a.k === c.acc).label, data: gc.me, borderColor: '#D9A441', backgroundColor: grad, fill: true, borderWidth: big ? 3.5 : 2.5, pointRadius: 0, pointHoverRadius: 5, tension: 0.3 },
-    { label: 'Même argent dans le CAC 40', data: gc.idx, borderColor: '#4A9FE0', borderWidth: big ? 2.2 : 1.6, pointRadius: 0, tension: 0.3 },
-    { label: 'Même argent dans le S&P 500 (€)', data: gs.idx, borderColor: 'rgba(233,235,238,0.75)', borderWidth: big ? 2 : 1.4, borderDash: [4, 4], pointRadius: 0, tension: 0.3 } ] },
-    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { display: !!big, position: 'top', labels: { color: '#E9EBEE', usePointStyle: true, font: { size: fs } } }, tooltip: { callbacks: { label: x => ' ' + x.dataset.label + ' : ' + sEur(x.parsed.y, 0) } } },
-      scales: { x: { grid: { display: false }, ticks: { color: '#8B93A0', maxTicksLimit: big ? 14 : 8, font: { size: fs } } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#8B93A0', font: { size: fs }, callback: v => v.toLocaleString('fr-FR') + ' €' } } } } };
+  const [I, J] = indices(), gc = E.gainCurves(c.perf, fl, S, I.s, I.fx), gs = E.gainCurves(c.perf, fl, S, J.s, J.fx);
+  const dates = [E.addDays(c.perf.rows[0].from, 1)].concat(c.perf.rows.map(r => r.to)), jour = (d, o) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', o);
+  const labels = dates.map(d => jour(d, c.step === 'month' ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' }));
+  const grad = ctx.createLinearGradient(0, 0, 0, big ? 620 : 340); grad.addColorStop(0, 'rgba(224,174,74,0.36)'); grad.addColorStop(1, 'rgba(224,174,74,0)');
+  const police = { family: 'Manrope, sans-serif', size: big ? 15 : 13, weight: 600 }, ligne = (label, data, col, w) => ({ label, data, borderColor: col, borderWidth: w, pointRadius: 0, pointHoverRadius: 5, pointHoverBackgroundColor: col, pointHoverBorderColor: '#22272C', cubicInterpolationMode: 'monotone', borderCapStyle: 'round', borderJoinStyle: 'round' });
+  return { type: 'line', plugins: [boutPlugin(big)], data: { labels, datasets: [
+    Object.assign(ligne(ACCOUNTS.find(a => a.k === c.acc).label, gc.me, COUL_PERF.moi, big ? 4 : 3.5), { backgroundColor: grad, fill: 'origin' }),
+    ligne(I.n, gc.idx, COUL_PERF.cac, 2), ligne(J.n, gs.idx, COUL_PERF.spx, 2) ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { top: 14, right: big ? 112 : 92 } },
+      plugins: { legend: { display: false }, tooltip: { backgroundColor: '#343B41', titleColor: '#C9CDCF', bodyColor: '#F1EFEA', padding: 12, cornerRadius: 12, boxPadding: 6, usePointStyle: true, titleFont: police, bodyFont: Object.assign({}, police, { weight: 700 }),
+        callbacks: { title: t => jour(dates[t[0].dataIndex], { day: 'numeric', month: 'long', year: 'numeric' }), labelColor: x => ({ borderColor: x.dataset.borderColor, backgroundColor: x.dataset.borderColor }), label: x => ' ' + x.dataset.label + ' : ' + sEur(x.parsed.y, 0) } } },
+      scales: { x: { border: { display: false }, grid: { display: false }, ticks: { color: '#A3A9AD', maxTicksLimit: big ? 10 : 6, maxRotation: 0, autoSkipPadding: 24, font: police } },
+        y: { border: { display: false }, grid: { color: g => g.tick.value === 0 ? 'rgba(241,239,234,0.38)' : 'rgba(241,239,234,0.07)', lineWidth: g => g.tick.value === 0 ? 1.5 : 1, drawTicks: false }, ticks: { color: '#A3A9AD', padding: 10, maxTicksLimit: 6, font: police, callback: v => v.toLocaleString('fr-FR') + ' €' } } } } };
 }
 function drawPerfChart(c){
   const cv = document.getElementById('mpChart'); if (!cv || !c.perf) return;
@@ -887,7 +933,7 @@ const CASH_LOGO = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg
 function donutData(c){
   // Grandes et petites lignes ALTERNÉES autour de l'anneau : triées par taille, les petites se retrouvaient côte à
   // côte et leurs logos se chevauchaient.
-  const sorted = positionRows(c).filter(r => r.val > 0);
+  const sorted = (c.lignes || positionRows(c)).filter(r => r.val > 0);
   const rows = [];
   for (let i = 0, j = sorted.length - 1; i <= j; i++, j--){ rows.push(sorted[i]); if (i !== j) rows.push(sorted[j]); }
   const labels = rows.map(r => symName(r.sym)).concat(c.now.cash > 0.5 ? ['Liquidités'] : []);
@@ -931,6 +977,15 @@ function drawDonut(c, locked){
   const lg = document.getElementById('mpAllocLegend');
   if (lg) lg.innerHTML = d.labels.map((l, i) => `<div><i style="background:${d.colors[i]}"></i>${d.rows[i] ? logoHtml(d.rows[i].sym, 18) : '<span class="mp-logo mp-logo-txt" style="width:18px;height:18px;font-size:10px">€</span>'}<span>${esc(l)}</span><b>${num(d.vals[i] / c.now.value * 100, 1)} %</b></div>`).join('');
 }
+/* Camembert de l'Accueil (js/cockpit.js) : mêmes couleurs et logos, POURCENTAGES seulement, jamais un montant.
+   L = [{ sym, v }] (positions visibles), cash = liquidités, wolf = loup au centre. Rend { chart, items:[{ nom, sym, coul, logo, pct }] }. */
+function camembert(cv, L, cash, wolf){
+  const lignes = L.filter(l => l.v > 0).map(l => ({ sym: l.sym, val: l.v })).sort((a, b) => b.val - a.val), cs = Math.max(0, cash || 0);
+  const c = { acc: wolf ? 'wolf' : 'perso', lignes, now: { cash: cs, value: lignes.reduce((t, l) => t + l.val, 0) + cs } }, d = donutData(c), cfg = buildDonutConfig(c, true, false);
+  cfg.options.animation = false; cfg.options.layout.padding = 50; cfg.data.datasets[0]._badge = 32;
+  const chart = new Chart(cv.getContext('2d'), cfg); preloadDonutImages(c, chart);
+  return { chart, items: d.labels.map((nom, i) => ({ nom, sym: d.rows[i] ? d.rows[i].sym : null, coul: d.colors[i], logo: d.logos[i], pct: d.vals[i] / c.now.value * 100 })).sort((a, b) => b.pct - a.pct) };
+}
 /* Agrandir (⤢) : fenêtre plein écran avec le même graphique reconstruit en grand. */
 function openZoom(kind){
   const c = cache && cache[ui.acc]; if (!c || !c.perf) return;
@@ -946,7 +1001,7 @@ function openZoom(kind){
   el.innerHTML = `<div class="mp-zoom-panel ${locked ? 'mp-locked' : ''}">
     <div class="mp-modal-head"><div class="mp-zoom-title">${kind === 'donut' && c.acc === 'wolf' ? '<span class="mp-zoom-wolf">🐺</span>' : ''}<h3>${kind === 'donut' ? 'Répartition' : 'Performance face aux indices'} · ${esc(acc.label)}</h3>
       <small>${esc(c.range.label || 'depuis le début')}${locked ? ' · chiffres fictifs' : ''}</small></div><button class="mp-x" data-mp-zoomclose>✕</button></div>
-    ${kind === 'perf' ? `<div class="mp-zoom-periods">${[['1m', '1 mois'], ['3m', '3 mois'], ['6m', '6 mois'], ['ytd', 'Cette année'], ['1y', '1 an'], ['2y', '2 ans'], ['3y', '3 ans'], ['5y', '5 ans'], ['all', 'Depuis le début']].map(([k, l]) => `<button class="${ui.period.k === k ? 'active' : ''}" data-mp-zperiod="${k}">${l}</button>`).join('')}</div>` + perfLegendHtml(c) : ''}
+    ${kind === 'perf' ? `<div class="mp-zoom-periods">${[['7j', '7 jours'], ['1m', '1 mois'], ['3m', '3 mois'], ['6m', '6 mois'], ['ytd', 'Cette année'], ['1y', '1 an'], ['2y', '2 ans'], ['3y', '3 ans'], ['5y', '5 ans'], ['all', 'Depuis le début']].map(([k, l]) => `<button class="${ui.period.k === k ? 'active' : ''}" data-mp-zperiod="${k}">${l}</button>`).join('')}</div>` + perfLegendHtml(c) : ''}
     <div class="mp-zoom-body ${kind === 'donut' ? 'mp-zoom-body-donut' : ''}"><div class="mp-zoom-canvas"><canvas id="mpZoomCanvas"></canvas></div>${side}</div>
     <div class="mp-zoom-foot">Données TradingView · Wolf Analysis${typeof WOLF_LOGO_URL !== 'undefined' ? ` <img src="${esc(WOLF_LOGO_URL)}" alt="">` : ''}</div></div>`;
   document.body.appendChild(el);
@@ -1455,7 +1510,8 @@ function openEdit(id){
     const auto = E.netAmount(o.type, o.qty, o.px, o.fx || 1, o.fee || 0);
     if (Math.abs(Math.abs(auto) - Math.abs(o.eur)) > 0.02) f.amount = s2(Math.abs(o.eur));
     f.amountPrefill = f.amount || null;   // montant repris de l'ancienne opération (voir staleAmount)
-  } else if (o.type !== 'ATTRIB') f.amount = s2(Math.abs(o.eur));
+  } else if (o.type === 'DIV' && o.montantDevise){ f.amount = s2(o.montantDevise); f.fxManuel = true; }
+  else if (o.type !== 'ATTRIB') f.amount = s2(Math.abs(o.eur));
   ui.acc = acc; ui.modal = f; ui.msg = null; render();
 }
 function heldPositions(){ return E.replay(D.accounts[ui.acc].ops.filter(o => !ui.modal || o.id !== ui.modal.editId)).pos; }
@@ -1483,9 +1539,10 @@ function modalHtml(){
       ${trade && f.ccy && f.ccy !== 'EUR' ? fld('fx', 'Taux : 1 ' + esc(f.ccy === 'GBX' ? 'GBP' : f.ccy) + ' = ? €', f.fx) : ''}
       ${trade ? fld('fee', 'Frais (€)', f.fee) : ''}
       ${t === 'BUY' ? sizingBlockHtml() : ''}
-      ${t === 'DIV' ? fld('dps', 'Dividende par action (facultatif)', f.dps) : ''}
+      ${t === 'DIV' ? `<div><label>Devise reçue</label><select data-f="ccy">${CCYS.filter(x => x !== 'GBX').map(x => `<option ${x === (f.ccy || 'EUR') ? 'selected' : ''}>${x}</option>`).join('')}</select></div>` + fld('dps', 'Dividende par action (' + esc(f.ccy || 'EUR') + ', facultatif)', f.dps) : ''}
+      ${t === 'DIV' && f.ccy && f.ccy !== 'EUR' ? fld('fx', 'Taux : 1 ' + esc(f.ccy) + ' = ? €', f.fx, 'data-mp-fxdiv') + `<div class="mp-f-full"><span class="mp-hint" id="mpFxNote">${fxNoteHtml()}</span></div>` : ''}
       ${t === 'INIT' ? fld('pru', 'Prix de revient / action (€)', f.pru) : ''}
-      ${t !== 'ATTRIB' ? fld('amount', trade ? 'Montant net (€) — vide = automatique' : t === 'INIT' ? 'Valeur à cette date (€)' : t === 'DIV' ? 'Montant net reçu (€)' : 'Montant (€)', f.amount, `placeholder="${esc(f.autoAmount || '')}"`) : ''}
+      ${t !== 'ATTRIB' ? fld('amount', trade ? 'Montant net (€) — vide = automatique' : t === 'INIT' ? 'Valeur à cette date (€)' : t === 'DIV' ? 'Montant net reçu (' + esc(f.ccy && f.ccy !== 'EUR' ? f.ccy : '€') + ')' : 'Montant (€)', f.amount, `placeholder="${esc(f.autoAmount || '')}"`) : ''}
       <div class="mp-f-full"><label>Note (facultatif)</label><input data-f="note" value="${esc(f.note || '')}"></div>
     </div></div>
     <div class="mp-modal-recap" id="mpRecap">${recapHtml()}</div></div>
@@ -1509,6 +1566,44 @@ function fxDefault(ccy, date){
   const v = E.at(S['FX_IDC:EUR' + (ccy === 'GBX' ? 'GBP' : ccy)], date || E.isoToday());
   return v ? String(+(1 / v).toFixed(6)).replace('.', ',') : '';
 }
+// Dividende en devise (2026-12-23) : change de clôture TradingView du jour du versement (dernière clôture connue pour un jour sans bourse).
+// Les séries en mémoire commencent à la 1re opération : au-delà de 7 jours d'écart, le taux est relu au lieu d'être approché.
+let fxSeq = 0;
+function fxJour(ccy, date){
+  const s = S['FX_IDC:EUR' + ccy]; if (!s || !s.d.length || !date) return null;
+  // TradingView date une journée de change de son ouverture, la veille à 22 h UTC : la bougie datée du 14 est la séance du 15 (vérifié avec la BCE).
+  const veille = E.addDays(date, -1);
+  let d = null; for (const x of s.d){ if (x > veille) break; d = x; }
+  return d && E.addDays(d, 7) >= veille ? { d: E.addDays(d, 1), v: 1 / E.at(s, d) } : null;
+}
+function fxNoteHtml(){
+  const f = ui.modal; if (!f || f.type !== 'DIV' || !f.ccy || f.ccy === 'EUR') return '';
+  if (f.fxWait) return 'Lecture du taux de change du ' + fmtD(f.date) + '…';
+  if (f.fxErr) return '<span class="neg">' + esc(f.fxErr) + ' Saisis le taux à la main.</span>';
+  if (f.fxManuel) return 'Taux saisi à la main.';
+  return f.fxDate ? (f.fxDate === E.isoToday() ? 'Taux TradingView du jour, encore en mouvement, ' : 'Taux de clôture TradingView du ') + fmtD(f.fxDate) + (f.fxDate !== f.date ? ' (dernier connu à la date choisie)' : '') + '. Ta banque peut appliquer un taux un peu différent : tu peux le corriger.' : '';
+}
+async function majFxDiv(){
+  const f = ui.modal; if (!f || f.type !== 'DIV') return;
+  const n = ++fxSeq; f.fxErr = f.fxDate = null; f.fxManuel = f.fxWait = false; f.fx = '';
+  if (!f.ccy || f.ccy === 'EUR'){ render(); return; }
+  const sym = 'FX_IDC:EUR' + f.ccy, date = f.date, today = E.isoToday();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || date > today){ f.fxErr = 'Choisis une date passée ou celle d’aujourd’hui.'; render(); return; }
+  let r = fxJour(f.ccy, date);
+  if (!r){
+    f.fxWait = true; render();
+    try {
+      const j = await (await fetch('/api/tv/history?symbols=' + encodeURIComponent(sym) + '&from=' + E.addDays(date, -15), { cache: 'no-store' })).json();
+      if (n !== fxSeq || ui.modal !== f) return;
+      const s = j.ok && j.data && j.data[sym] ? E.makeSeries(j.data[sym]) : null;
+      if (s && s.d.length){ if (!S[sym] || s.d[0] < S[sym].d[0]) S[sym] = s; r = fxJour(f.ccy, date); }
+    } catch(e){}
+    if (n !== fxSeq || ui.modal !== f) return;
+    f.fxWait = false;
+  }
+  if (r){ f.fx = String(+r.v.toFixed(6)).replace('.', ','); f.fxDate = r.d; } else f.fxErr = 'Taux de change introuvable pour cette date.';
+  render();
+}
 function formValues(){
   const f = ui.modal, n = k => parseNum(f[k]);
   const qty = n('qty'), px = n('px'), fee = n('fee') || 0;
@@ -1517,7 +1612,7 @@ function formValues(){
   let auto = null;
   if ((f.type === 'BUY' || f.type === 'SELL') && qty && px && fx) auto = E.netAmount(f.type, qty, px, fx, fee);
   if (f.type === 'INIT' && qty && px) auto = qty * px * (fx || 1);
-  if (f.type === 'DIV' && n('dps') && f.symbol && heldPositions()[f.symbol]) auto = n('dps') * heldPositions()[f.symbol].qty;
+  if (f.type === 'DIV' && n('dps') && f.symbol && heldPositions()[f.symbol]) auto = n('dps') * heldPositions()[f.symbol].qty;   // en devise reçue
   return { qty, px, fee, fx, amount: n('amount'), auto };
 }
 // Modification d'un achat / d'une vente : le montant repris de l'ancienne opération ne suit pas tout seul la quantité,
@@ -1533,11 +1628,13 @@ function staleAmount(){
 function recapHtml(){
   const f = ui.modal, v = formValues(), t = f.type;
   const stale = staleAmount();
-  const net = v.amount != null ? Math.abs(v.amount) : v.auto != null ? Math.abs(v.auto) : null;
+  const brut = v.amount != null ? Math.abs(v.amount) : v.auto != null ? Math.abs(v.auto) : null, divDev = t === 'DIV' && f.ccy && f.ccy !== 'EUR';
+  const net = divDev ? (brut != null && v.fx ? brut * v.fx : null) : brut;
   const sign = ['BUY', 'RETRAIT', 'FRAIS'].includes(t) ? -1 : 1;
   const held = f.symbol ? heldPositions()[f.symbol] : null;
   const lines = [];
   if ((t === 'BUY' || t === 'SELL') && v.qty && v.px) lines.push(`<div><span>${num(v.qty, 4)} × ${num(v.px, 4)} ${esc(f.ccy)}${f.ccy !== 'EUR' && v.fx ? ' × ' + num(f.ccy === 'GBX' ? v.fx * 100 : v.fx, 6) : ''}</span><b>${eur(v.qty * v.px * (v.fx || 1))}</b></div>`);
+  if (divDev && brut != null) lines.push(`<div><span>${num(brut, 2)} ${esc(f.ccy)}${v.fx ? ' × ' + num(v.fx, 6) : ''}</span><b>${v.fx ? eur(net) : 'taux manquant'}</b></div>`);
   if (t === 'BUY' || t === 'SELL') lines.push(`<div><span>Frais</span><b>${eur(v.fee || 0)}</b></div>`);
   if (held) lines.push(`<div><span>Détenu sur ce compte</span><b>${num(held.qty, 4)} · PRU ${eur(held.cost / held.qty)}</b></div>`);
   if (t === 'BUY' && v.qty && net) { const q2 = (held ? held.qty : 0) + v.qty; lines.push(`<div><span>Après l'achat</span><b>${num(q2, 4)} titre${q2 > 1 ? 's' : ''}</b></div>`); }
@@ -1654,7 +1751,11 @@ function buildOp(){
   } else {
     const a = v.amount != null ? Math.abs(v.amount) : v.auto != null ? Math.abs(v.auto) : null;
     if (!a) throw new Error('Montant obligatoire.');
-    o.eur = +(f.type === 'DEPOT' || f.type === 'DIV' ? a : -a).toFixed(2);
+    const dev = f.type === 'DIV' && f.ccy && f.ccy !== 'EUR';
+    if (dev && f.fxWait) throw new Error('Le taux de change est en cours de lecture.');
+    if (dev && !(v.fx > 0)) throw new Error('Taux de change obligatoire pour un dividende en ' + f.ccy + '.');
+    o.eur = +(f.type === 'DEPOT' || f.type === 'DIV' ? a * (dev ? v.fx : 1) : -a).toFixed(2);
+    if (dev) Object.assign(o, { ccy: f.ccy, fx: +v.fx.toFixed(8), montantDevise: a });   // eur reste la seule valeur utilisée par les calculs
     if (f.type === 'DIV' && parseNum(f.dps) != null) o.dps = parseNum(f.dps);
   }
   return o;
@@ -1794,8 +1895,8 @@ function wireModal(){
   const m = document.getElementById('mpModal'), f = ui.modal;
   document.getElementById('mpModalBg').addEventListener('mousedown', e => { if (e.target.id === 'mpModalBg'){ ui.modal = null; render(); } });
   m.querySelectorAll('[data-mp-close]').forEach(b => b.addEventListener('click', () => { ui.modal = null; render(); }));
-  m.querySelectorAll('[data-mp-type]').forEach(b => b.addEventListener('click', () => { f.type = b.dataset.mpType; f.error = null; if (['DEPOT', 'RETRAIT', 'FRAIS'].includes(f.type)) f.symbol = null; render(); }));
-  m.querySelectorAll('[data-mp-pick]').forEach(b => b.addEventListener('click', () => { f.symbol = b.dataset.mpPick; f.ccy = symCcy(f.symbol) === 'GBX' ? 'GBX' : symCcy(f.symbol); f.fx = fxDefault(f.ccy, f.date); render(); }));
+  m.querySelectorAll('[data-mp-type]').forEach(b => b.addEventListener('click', () => { f.type = b.dataset.mpType; f.error = null; if (['DEPOT', 'RETRAIT', 'FRAIS'].includes(f.type)) f.symbol = null; if (f.type === 'DIV'){ if (f.ccy === 'GBX') f.ccy = 'GBP'; majFxDiv(); } else { f.fxWait = false; if (f.ccy && f.ccy !== 'EUR' && !f.fx) f.fx = fxDefault(f.ccy, f.date); render(); } }));
+  m.querySelectorAll('[data-mp-pick]').forEach(b => b.addEventListener('click', () => { f.symbol = b.dataset.mpPick; f.ccy = symCcy(f.symbol) === 'GBX' ? 'GBX' : symCcy(f.symbol); if (f.type === 'DIV'){ if (f.ccy === 'GBX') f.ccy = 'GBP'; majFxDiv(); return; } f.fx = fxDefault(f.ccy, f.date); render(); }));
   const un = m.querySelector('[data-mp-unpick]'); if (un) un.addEventListener('click', () => { f.symbol = null; f.symName = null; render(); setTimeout(() => { const s = m.ownerDocument.querySelector('#mpModal [data-f="symbol-search"]'); if (s) s.focus(); }, 20); });
   const sa = m.querySelector('[data-mp-sellall]'); if (sa) sa.addEventListener('click', () => { f.qty = String(heldPositions()[f.symbol].qty).replace('.', ','); render(); });
   m.querySelector('[data-mp-submit]').addEventListener('click', submit);
@@ -1812,6 +1913,8 @@ function wireModal(){
         clearTimeout(searchTimer); if (el.value.trim().length >= 2) searchTimer = setTimeout(() => searchSymbols(el.value.trim()), 280);
         return;
       }
+      if (f.type === 'DIV' && (k === 'ccy' || k === 'date')){ majFxDiv(); return; }
+      if (f.type === 'DIV' && k === 'fx'){ f.fxManuel = true; f.fxErr = null; f.fxDate = null; const nt = document.getElementById('mpFxNote'); if (nt) nt.innerHTML = fxNoteHtml(); }
       if (k === 'ccy'){ f.fx = fxDefault(f.ccy, f.date); render(); return; }
       refreshModalBits();
     });
@@ -1894,6 +1997,7 @@ function wire(){
   page.querySelectorAll('[data-mp-add]').forEach(b => b.addEventListener('click', () => openModal(b.dataset.mpAdd)));
   const rf = page.querySelector('[data-mp-refresh]'); if (rf) rf.addEventListener('click', forceRefresh);
   const cfb = page.querySelector('[data-mp-coffre]'); if (cfb) cfb.addEventListener('click', openCoffre);
+  const bib = page.querySelector('[data-mp-bilan]'); if (bib) bib.addEventListener('click', () => BILAN_ANNEE.ouvrir(ui.acc));
   const szb = page.querySelector('[data-mp-sizing]'); if (szb) szb.addEventListener('click', openSizing);
   const mx = page.querySelector('[data-mp-msgx]'); if (mx) mx.addEventListener('click', () => { ui.msg = null; render(); });
   const lk = page.querySelector('#mpLockBtn');
@@ -2056,7 +2160,14 @@ function buildPublic(D){
   const hist = {}; [...syms].forEach(s => { if (rawHist[s]) hist[s] = rawHist[s]; });
   const ops = wolf.ops.map(o => { const c = Object.assign({}, o); delete c.linkedTo; delete c.note; return c; });
   return { version: 1, at: new Date().toISOString(), hist,
-    D: { version: 1, revision: 0, config: D.config, symbols, accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: wolf.label || 'Wolf Portfolio', ops, public: true } }, trash: [] } };
+    D: { version: 1, revision: 0, config: Object.assign({}, D.config, { wolfRatio: undefined }), symbols, accounts: { pea: { label: 'PEA', ops: [] }, cto: { label: 'CTO', ops: [] }, wolf: { label: wolf.label || 'Wolf Portfolio', ops, public: true } }, trash: [] } };
 }
-window.MP_UI = { onShow, preload, render, publicSnapshot, publicSnapshotQuiet, persoSnapshotQuiet, isRO: () => RO, reload: async () => { await load(); await loadHistory(); }, ready: ensureLoaded, _state: () => ({ D, S, histErr, ui, histAt, histStaleAt, histLoading }) };
+// Tournage (js/parcours-video.js, 2026-12-23) : la vraie page, réglée sur le Wolf Portfolio PUBLIC, sans les cartes du patrimoine, ni saisie, ni
+// journal. MP_UI.video(true) avant de l'amener à l'écran, video(false) en partant : les réglages d'avant reviennent.
+let avantVideo = null;
+function video(on){
+  if (on && !avantVideo){ avantVideo = Object.assign({}, ui); Object.assign(ui, { video: true, acc: 'wolf', period: { k: '1m' }, more: false, modal: null, epargne: false, scpi: false, msg: null }); }
+  else if (!on && avantVideo){ closeZoom(); ui = Object.assign({}, avantVideo, { video: false }); avantVideo = null; }
+}
+window.MP_UI = { _indices: indices, _logo: logoUrl, _nom: symName, video, camembert, onShow, preload, render, publicSnapshot, publicSnapshotQuiet, persoSnapshotQuiet, isRO: () => RO, reload: async () => { await load(); await loadHistory(); }, ready: ensureLoaded, _state: () => ({ D, S, histErr, ui, histAt, histStaleAt, histLoading }) };
 })();

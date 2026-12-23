@@ -24,23 +24,27 @@ const put = (k, v) => { try { localStorage.setItem(k, v); } catch(e){} };
 
 /* ======================= MENU ======================= */
 const IC = {
+  graphique: 'M7 4v3M7 15v4M5 7h4v8H5zM16 5v4M16 16v3M14 9h4v7h-4z',
   accueil: 'M4 11.5 12 5l8 6.5V20H4zM10 20v-5h4v5', entreprises: 'M4 20V9h6v11M10 20V4h10v16M13.5 8h3M13.5 12h3M13.5 16h3M4 20h16',
   portefeuille: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16', marche: 'M4 18l5-6 4 3 7-9M15 6h5v5', studio: 'M4 7h11v10H4zM15 11l5-3v8l-5-3',
-  live: 'M9 5h6v9H9zM6 12a6 6 0 0 0 12 0M12 18v3', publications: 'M5 5h14v14H5zM8 15l3-4 2 2 3-4', tier: 'M5 6h14M5 12h10M5 18h6', reserve: 'M4 6h16v4H4zM5.5 10v9h13v-9M10 13.5h4',
-  prix: 'M4 12V4h8l8 8-8 8zM8 8h.01', univers: 'M4 4h9v9H4zM15 4h5v5h-5zM15 11h5v9h-5zM4 15h9v5H4z', theses: 'M6 4h9l4 4v12H6zM9 12h7M9 16h5', classement: 'M4 20v-7h5v7M9.5 20V5h5v15M15 20v-9h5v9' };
+  video: 'M4 5h16v14H4zM10 9v6l5-3z', live: 'M9 5h6v9H9zM6 12a6 6 0 0 0 12 0M12 18v3', publications: 'M5 5h14v14H5zM8 15l3-4 2 2 3-4', tier: 'M5 6h14M5 12h10M5 18h6', reserve: 'M4 6h16v4H4zM5.5 10v9h13v-9M10 13.5h4',
+  pubs: 'M4 10v4h4l8 4V6l-8 4zM19 9.5a4 4 0 0 1 0 5', prix: 'M4 12V4h8l8 8-8 8zM8 8h.01', univers: 'M4 4h9v9H4zM15 4h5v5h-5zM15 11h5v9h-5zM4 15h9v5H4z', theses: 'M6 4h9l4 4v12H6zM9 12h7M9 16h5', classement: 'M4 20v-7h5v7M9.5 20V5h5v15M15 20v-9h5v9' };
 const ic = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[k]}"/></svg>`;
 const COCKPITS = {
   investir: [
     { page: PAGE, label: 'Accueil', ic: 'accueil', pages: [PAGE] },
     { page: 'pageEntreprises', label: 'Entreprises', ic: 'entreprises', pages: ['pageEntreprises', 'pageComparaison', 'pageAtelier', 'pageSecteur', 'pageWatchlist', 'pageTvListes'] },
+    { page: 'pageGraphique', label: 'Graphique', ic: 'graphique', sub: true, pages: ['pageGraphique'] },
     { page: 'pagePrix', label: 'Prix par secteur', ic: 'prix', sub: true, pages: ['pagePrix'] },
     { page: 'pageUnivers', label: 'Wolf Univers', ic: 'univers', sub: true, pages: ['pageUnivers'] },
     { page: 'pageClassement', label: 'Classement', ic: 'classement', sub: true, pages: ['pageClassement'] },
     { page: 'pageMesPortefeuilles', label: 'Portefeuille', ic: 'portefeuille', pages: ['pageMesPortefeuilles', 'pageDividende', 'pagePortefeuilleIA', 'pageConstruction', 'pagePortfolio', 'pagePerso'] },
     { page: 'pageTheses', label: 'Mes thèses', ic: 'theses', sub: true, pages: ['pageTheses'] },
-    { page: 'pageMacroSecteur', label: 'Marché', ic: 'marche', pages: ['pageMacroSecteur', 'pageMacroCredit', 'pageMacroEco', 'pageMacroCycleRead'] } ],
+    { page: 'pageMacroSecteur', label: 'Marché', ic: 'marche', pages: ['pageMacroSecteur', 'pageMacroCredit', 'pageMacroEco', 'pageMacroCycleRead', 'pageMacroTaux'] } ],
   youtube: [
     { page: 'pageYoutube', label: 'Planning', ic: 'accueil', pages: ['pageYoutube'] },
+    { page: 'pageVideo', label: 'Ma vidéo', ic: 'video', pages: ['pageVideo'] },
+    { page: 'pagePubs', label: 'Mes pubs', ic: 'pubs', pages: ['pagePubs'] },
     { page: 'pageStudio', label: 'Studio', ic: 'studio', pages: ['pageStudio'] },
     { page: 'pagePublications', label: 'Publications', ic: 'publications', pages: ['pagePublications'] },
     { page: 'pageTierList', label: 'Tier List', ic: 'tier', pages: ['pageTierList'] } ] };
@@ -76,6 +80,11 @@ function onPage(p){
   renderMenu();
   if (p === PAGE) onShow();
   if (p === 'pageEntreprises' && window.ENTREPRISES_UI) ENTREPRISES_UI.onShow();
+  if (p === 'pageGraphique' && window.GRAPHIQUE_UI) GRAPHIQUE_UI.onShow();
+  if (p === 'pageMacroTaux' && window.TAUX_UI) TAUX_UI.onShow();
+  if (p === 'pageVideo' && window.VIDEO_UI) VIDEO_UI.onShow();
+  if (p === 'pagePubs' && window.PUBS) PUBS.onShow();
+  if (p === 'pageDividende' && window.DIVIDENDES) DIVIDENDES.onShow();
   if (p === 'pageTheses' && window.THESES_UI) THESES_UI.onShow();
   if (window.BLOCS) BLOCS.onPage(p);
 }
@@ -170,19 +179,18 @@ function account(){
 const PF = { key: null, v: [] };
 function portfolio(){
   const a = account(); if (!a || !a.ops.length || !Object.keys(a.S).length) return a ? { a, empty: !a.ops.length } : null;
-  const E = MP_ENGINE, today = E.isoToday(), y = st.per ? E.addDays(today, -st.per) : undefined, w = E.addDays(today, -7), cacS = a.D.config.cac || 'EURONEXT:PX1';
+  const E = MP_ENGINE, today = E.isoToday(), y = st.per ? E.addDays(today, -st.per) : undefined, w = E.addDays(today, -7), [IC, IS] = MP_UI._indices();   // mêmes indices et même calcul (TRI) que Portefeuille et le Bilan de l'année
   const rows = E.periodRows(a.ops, a.S, { today, from: y, step: st.per === 30 ? 'day' : 'week' }), wk = E.periodRows(a.ops, a.S, { today, from: w, step: 'day' });
-  const cum = rs => { let c = 1; return [0].concat(rs.map(r => { c *= 1 + r.r; return (c - 1) * 100; })); };
-  const now = E.valueAt(a.ops, a.S, today), lk = a.acc === 'perso' && !persoOpen(), shown = lk ? E.valueAt((a.D.accounts.wolf || { ops: [] }).ops, a.S, today) : now;   // verrouillé : le vent reste sur le Wolf Portfolio, aucune position perso nommée
+  const cum = (rs, x) => E.triCurve(a.ops, a.S, rs, x && x.s, x && x.fx), fin = (rs, x) => { const c = cum(rs, x); return c ? c[c.length - 1] : null; };
+  const now = E.valueAt(a.ops, a.S, today), lk = a.acc === 'perso' && !persoOpen(), shown = lk ? E.valueAt((a.D.accounts.wolf || { ops: [] }).ops, a.S, today) : now;   // verrouillé : aucune position perso nommée
   const lines = Object.keys(shown.state.pos).map(sym => { const p = E.priceEur(a.S, sym, today); return { sym, v: p == null ? null : shown.state.pos[sym].qty * p, nom: (a.D.symbols[sym] && a.D.symbols[sym].nom) || (a.S[sym] && a.S[sym].name) || sym }; });
-  const bench = E.at(a.S[cacS], today) != null, spxS = a.D.config.spx || 'SP:SPX', FX = 'FX_IDC:EURUSD', sp = E.at(a.S[spxS], today) != null && E.at(a.S[FX], today) != null;
   // Le résultat de chaque durée, calculé une fois par lecture des cours : les quatre chiffres restent affichés ensemble.
   const ms = window.MP_UI._state(), key = [a.acc, a.D.revision, +ms.histAt, today].join('|');
   if (PF.key !== key){ PF.key = key; PF.v = PER.map(([d, l]) => {
-    const from = d ? E.addDays(today, -d) : undefined, rs = E.periodRows(a.ops, a.S, { today, from, step: d === 30 ? 'day' : 'week' }), end = c => { const x = cum(c); return x[x.length - 1]; };
-    return { d, l, me: rs.length ? end(rs) : null, cac: bench && rs.length ? end(E.benchRows(rs, a.S, cacS)) : null, spx: sp && rs.length ? end(E.benchRows(rs, a.S, spxS, FX)) : null, late: d && rs.length && rs[0].from > E.addDays(from, 7) ? rs[0].from : null }; }); }
-  return { a, perfs: PF.v, stale: ms.histStaleAt, loading: ms.histLoading, value: now.value, missing: [...new Set(now.missing.concat(...rows.map(r => r.missing || [])))], lines, me: cum(rows), cac: bench ? cum(E.benchRows(rows, a.S, cacS)) : null, spx: sp ? cum(E.benchRows(rows, a.S, spxS, FX)) : null, wkSpx: sp && wk.length ? E.chain(E.benchRows(wk, a.S, spxS, FX)) * 100 : null,
-    wk: wk.length ? E.chain(wk) * 100 : null, wkCac: bench && wk.length ? E.chain(E.benchRows(wk, a.S, cacS)) * 100 : null, from: rows.length ? rows[0].from : null };
+    const from = d ? E.addDays(today, -d) : undefined, rs = E.periodRows(a.ops, a.S, { today, from, step: d === 30 ? 'day' : 'week' });
+    return { d, l, me: fin(rs), cac: fin(rs, IC), spx: fin(rs, IS), late: d && rs.length && rs[0].from > E.addDays(from, 7) ? rs[0].from : null }; }); }
+  return { a, perfs: PF.v, stale: ms.histStaleAt, loading: ms.histLoading, value: now.value, cash: now.cash, missing: [...new Set(now.missing.concat(...rows.map(r => r.missing || [])))], lines, me: cum(rows) || [0], cac: cum(rows, IC), spx: cum(rows, IS), sansDiv: !!IS.fx, wkSpx: fin(wk, IS),
+    wk: fin(wk), wkCac: fin(wk, IC), from: rows.length ? rows[0].from : null, dates: rows.length ? [rows[0].from].concat(rows.map(r => r.to)) : [] };
 }
 function heldSyms(){ return heldAll(); }
 const uInfo = () => { const s = window.UNIVERS_UI && UNIVERS_UI._state(); return s && s.D && Object.keys(s.quotes).length ? s.D.familles.flatMap(f => f.symbols).map(x => UNIVERS_UI._info(x)) : []; };
@@ -242,12 +250,28 @@ function toWatch(){
 const wait = t => `<p class="ck-note" role="status">${t}</p>`;
 const bad = (t, e) => `<p class="ck-note err">${t} (${esc(e)}). <button type="button" class="ck-link" data-act="again">Réessayer</button></p>`;
 const PER = [[30, '1 mois'], [182, '6 mois'], [365, '1 an'], [0, 'Depuis le début']];
-function curve(P){
-  const W = 1000, H = 260, L = [['Portefeuille', P.me, '#E0AE4A', 3.5], ['CAC 40', P.cac, '#8FB4D9', 2], ['S&amp;P 500', P.spx, '#7FC6A4', 2]].filter(x => x[1]), v = L.flatMap(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), sp = (hi - lo) || 1;
-  const pt = s => s.map((x, i) => (i / Math.max(1, s.length - 1) * W).toFixed(1) + ' ' + (H - 12 - (x - lo) / sp * (H - 24)).toFixed(1)).join(' '), end = s => sg(s[s.length - 1]) + ' %', me = end(P.me);
-  return `<svg class="ck-curve" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Performance : ${L.map(x => x[0] + ' ' + end(x[1])).join(', ')}">
-    <path d="M${pt(P.me)} L${W} ${H} L0 ${H}Z" fill="#E0AE4A" opacity=".1"/>${L.slice().reverse().map(x => `<path d="M${pt(x[1])}" fill="none" stroke="${x[2]}" stroke-width="${x[3]}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
-    <div class="ck-leg">${L.map(x => `<span><i style="background:${x[2]}"></i>${x[0]} <b>${end(x[1])}</b></span>`).join('')}${!P.cac ? '<span class="dim">CAC 40 indisponible</span>' : ''}${!P.spx ? '<span class="dim">S&amp;P 500 indisponible</span>' : ''}<span class="dim">depuis le ${new Date(P.from + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}, sans l’effet des versements, S&amp;P 500 en euros</span></div>`;
+// Courbe douce qui ne dépasse jamais les vrais points (pentes monotones de Fritsch et Carlson).
+function douce(p){
+  const n = p.length; if (n < 3) return 'M' + p.map(q => q.map(v => v.toFixed(1)).join(' ')).join(' L');
+  const d = [], m = []; for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / (p[i + 1][0] - p[i][0]));
+  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]));
+  let s = 'M' + p[0][0].toFixed(1) + ' ' + p[0][1].toFixed(1);
+  for (let i = 0; i < n - 1; i++){ const h = (p[i + 1][0] - p[i][0]) / 3; s += 'C' + [p[i][0] + h, p[i][1] + m[i] * h, p[i + 1][0] - h, p[i + 1][1] - m[i + 1] * h, p[i + 1][0], p[i + 1][1]].map(v => v.toFixed(1)).join(' '); }
+  return s;
+}
+function curve(P){   // échelle à gauche, dates en bas, résultat au bout de chaque courbe (refait le 2026-12-23)
+  const W = 1000, H = 300, L = [['Portefeuille', P.me, '#E0AE4A', 4], ['CAC 40', P.cac, '#8FB4D9', 2], ['S&amp;P 500', P.spx, '#7FC6A4', 2]].filter(x => x[1]), v = L.flatMap(x => x[1]).concat(0), mn = Math.min(...v), mx = Math.max(...v), e = Math.max(mx - mn, 0.4);
+  const brut = e / 4, dix = Math.pow(10, Math.floor(Math.log10(brut))), pas = [1, 2, 2.5, 5, 10].map(k => k * dix).find(k => k >= brut), lo = mn - e * 0.06, hi = mx + e * 0.08, y = x => (hi - x) / (hi - lo) * 100, G = []; for (let g = Math.ceil(lo / pas) * pas; g <= hi; g += pas) G.push(Math.abs(g) < pas / 1e3 ? 0 : g);
+  const pt = s => s.map((x, i) => [i / Math.max(1, s.length - 1) * W, y(x) * H / 100]), end = s => sg(s[s.length - 1]) + '\u00a0%', d = douce(pt(P.me));
+  const B = L.map(x => ({ c: x[2], t: end(x[1]), y: y(x[1][x[1].length - 1]), y0: y(x[1][x[1].length - 1]) })).sort((a, b) => a.y - b.y); for (let i = 1; i < B.length; i++) if (B[i].y - B[i - 1].y < 10) B[i].y = B[i - 1].y + 10;
+  const trop = B[B.length - 1].y - 97; if (trop > 0) for (let i = B.length - 1, lim = 97; i >= 0; i--, lim -= 10) B[i].y = Math.min(B[i].y, lim);   // étiquettes écartées, jamais sorties du cadre
+  const D = P.dates || [], n = Math.min(5, D.length), J = n > 2 ? Array.from({ length: n }, (_, i) => Math.round(i * (D.length - 1) / (n - 1))) : [], court = D.length && (new Date(D[D.length - 1]) - new Date(D[0])) / 864e5 < 200;
+  return `<div class="ck-cv"><div class="ck-cvb" role="img" aria-label="Performance : ${L.map(x => x[0] + ' ' + end(x[1])).join(', ')}">${G.map(g => `<i class="${g === 0 ? 'z' : ''}" style="top:${y(g).toFixed(1)}%"><span>${g > 0 ? '+' : g < 0 ? '−' : ''}${Math.abs(g).toLocaleString('fr-FR', { maximumFractionDigits: pas < 1 ? 1 : pas === 2.5 ? 1 : 0 })}\u00a0%</span></i>`).join('')}
+      <svg class="ck-curve" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="ckGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0AE4A" stop-opacity=".34"/><stop offset="1" stop-color="#E0AE4A" stop-opacity="0"/></linearGradient></defs>
+      <path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#ckGrad)"/>${L.slice().reverse().map(x => `<path d="${x[1] === P.me ? d : douce(pt(x[1]))}" fill="none" stroke="${x[2]}" stroke-width="${x[3]}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+      ${B.map(b => `<u style="top:${b.y0.toFixed(1)}%;background:${b.c}"></u><b style="top:${b.y.toFixed(1)}%;color:${b.c}">${b.t}</b>`).join('')}</div>
+      ${J.length ? `<div class="ck-gx">${J.map(i => `<span>${new Date(D[i] + 'T12:00:00').toLocaleDateString('fr-FR', court ? { day: 'numeric', month: 'short' } : { month: 'short', year: '2-digit' })}</span>`).join('')}</div>` : ''}</div>
+    <div class="ck-leg">${L.map(x => `<span><i style="background:${x[2]}"></i>${x[0]}</span>`).join('')}${!P.cac ? '<span class="dim">CAC 40 indisponible</span>' : ''}${!P.spx ? '<span class="dim">S&amp;P 500 indisponible</span>' : ''}<span class="dim">depuis le ${new Date(P.from + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}. Rendement de mon argent (TRI) ; indices avec le même argent aux mêmes dates, dividendes ${P.sansDiv ? 'non compris' : 'compris'}, S&amp;P 500 en euros</span></div>`;
 }
 function cardPortfolio(P){
   const a = P && P.a, perso = a && a.acc === 'perso', title = perso ? 'Portefeuille perso (PEA + CTO), en pourcentage seulement' : 'Wolf Portfolio';
@@ -263,25 +287,26 @@ function cardPortfolio(P){
     ${P.missing.length ? `<p class="ck-note err">⚠ ${perso ? P.missing.length + ' cours manquant' + (P.missing.length > 1 ? 's' : '') : 'Cours manquant : ' + esc(P.missing.join(', '))}. Le résultat affiché est incomplet.</p>` : ''}${P.me.length > 2 ? curve(P) : ''}<div class="ck-perf" role="group" aria-label="Performance par durée">${P.perfs.map(x => `<button type="button" data-per="${x.d}" aria-pressed="${st.per === x.d}"><span>${x.l}</span><b class="${x.me >= 0 ? 'pos' : 'neg'}">${isNum(x.me) ? sg(x.me) + '\u00a0%' : '—'}</b><small>CAC 40 ${isNum(x.cac) ? sg(x.cac) + '\u00a0%' : '—'}<br>S&amp;P 500 ${isNum(x.spx) ? sg(x.spx) + '\u00a0%' : '—'}${x.late ? `<br>depuis le ${new Date(x.late + 'T12:00:00').toLocaleDateString('fr-FR')}` : ''}</small></button>`).join('')}</div>`; }
   return `<section class="ck-card ck-w2"><div class="ck-top"><span class="dim">${title}</span>${tog}</div>${body}</section>`;
 }
-function cardWind(P){
-  let body, title = 'Le vent sur tes actions';
+// Camembert de ce que je détiens, à la place du vent (demande du 2026-12-22). Suit le bouton Wolf / Perso. PEA et CTO : rien tant que le
+// code n'est pas entré, puis logos et pourcentages, jamais de montant.
+let pie = null;
+function cardPie(P){
+  const perso = P && P.a && P.a.acc === 'perso', page = 'pageMesPortefeuilles', lien = t => `<button type="button" class="ck-link" data-page="${page}">${t}</button>`; let body;
   if (st.mpErr) body = wait('Le portefeuille n’a pas pu être lu.');
-  else if (st.qErr && !st.etf) body = bad('Fonds sectoriels indisponibles', st.qErr);
-  else if (!P || !P.lines || !st.etf || (st.busy && !P.lines.some(l => st.q[l.sym]))) body = P && P.empty ? wait('Aucune position.') : wait('Calcul en cours…');
-  else {
-    const L = P.lines.filter(l => l.v > 0).map(l => Object.assign({ w: windSym(l.sym) }, l)), tot = L.reduce((s, l) => s + l.v, 0);
-    if (!tot) body = wait('Aucune action en portefeuille.');
-    else {
-      const K = [['dos', 'dans le dos', '#7FC6A4'], ['face', 'de face', '#EC9483'], ['neutre', 'neutre', '#A3A9AD'], [null, 'non classé', '#56616A']].map(([k, l, c]) => ({ k, l, c, p: L.filter(x => x.w === k).reduce((s, x) => s + x.v, 0) / tot * 100 })).filter(x => x.p > 0.05);
-      let o = 0; const R = 72, C = 2 * Math.PI * R, gap = K.length > 1 ? 3 : 0;
-      const arcs = K.map(x => { const len = x.p / 100 * C, s = `<circle cx="90" cy="90" r="${R}" fill="none" stroke="${x.c}" stroke-width="26" stroke-dasharray="${Math.max(1, len - gap).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(-o).toFixed(1)}" transform="rotate(-90 90 90)"/>`; o += len; return s; }).join('');
-      const f = K.find(x => x.k === 'face'), F = L.filter(l => l.w === 'face').sort((a, b) => b.v - a.v);
-      title = f ? `Vent de face pour ${Math.round(f.p)}\u00a0%` : 'Aucune action face au vent';
-      body = `<div class="ck-donut"><svg viewBox="0 0 180 180" role="img" aria-label="${K.map(x => Math.round(x.p) + ' % ' + x.l).join(', ')}">${arcs}</svg><div>${K.map(x => `<b style="color:${x.k ? x.c : '#A3A9AD'}">${Math.round(x.p)}\u00a0% ${x.l}</b>`).join('')}</div></div>
-        ${F.length ? `<p class="dim" style="margin:14px 0 8px">Dans un secteur que l’argent quitte :</p><div class="ck-chips">${F.slice(0, 6).map(l => `<button type="button" class="ck-chip" data-open="${esc(l.sym)}">${logoOf(l.sym, l.nom, 24)}${esc(nameOf(l.sym, l.nom))}</button>`).join('')}${F.length > 6 ? `<span class="dim">et ${F.length - 6} autres</span>` : ''}</div>` : ''}`;
-    }
-  }
-  return `<section class="ck-card ck-w1"><h2>${title}</h2>${body}</section>`;
+  else if (!P) body = wait('Chargement de tes positions…');
+  else if (P.empty) body = wait('Aucune opération dans ce portefeuille.');
+  else if (perso && !persoOpen()) body = `<p>Tes positions PEA et CTO sont masquées.</p><p class="dim">Entre ton code dans Portefeuille pour voir leur répartition, en pourcentage seulement.</p>${lien('Entrer mon code')}`;
+  else if (!P.lines) body = P.a.err && P.a.err._ ? bad('Cours indisponibles', P.a.err._) : wait('Chargement des cours…');
+  else if (P.lines.some(l => l.v > 0)) body = `<div class="ck-pie"><canvas id="ckPie" role="img" aria-label="Répartition du portefeuille"></canvas></div><div class="ck-pie-l" id="ckPieL"></div>${P.lines.some(l => l.v == null) ? `<p class="ck-note err">Sans ${P.lines.filter(l => l.v == null).length} position dont le cours manque.</p>` : ''}${lien('Voir le portefeuille')}`;
+  else body = P.lines.length ? wait('Chargement des cours…') : wait('Aucune action en portefeuille.');
+  return `<section class="ck-card ck-w1"><h2>${perso ? 'Mon portefeuille perso' : 'Ce que contient le Wolf Portfolio'}</h2>${body}</section>`;
+}
+function drawPie(P){
+  const cv = $('ckPie'); if (!cv) return;
+  if (typeof Chart === 'undefined'){ $('ckPieL').innerHTML = bad('Graphique indisponible', 'module absent'); return; }
+  const r = MP_UI.camembert(cv, P.lines, P.cash, P.a.acc !== 'perso'); pie = r.chart;
+  const L = r.items.slice(0, 6), n = r.items.length - L.length;
+  $('ckPieL').innerHTML = L.map(x => `<${x.sym ? `button type="button" data-open="${esc(x.sym)}"` : 'div'}><i style="background:${x.coul}"></i><span>${esc(x.sym ? UNIVERS_UI.short(x.nom) : x.nom)}</span><b>${nf(x.pct, 1)}\u00a0%</b></${x.sym ? 'button' : 'div'}>`).join('') + (n > 0 ? `<div class="dim"><i></i><span>${n} autre${n > 1 ? 's' : ''}</span><b>${nf(r.items.slice(6).reduce((t, x) => t + x.pct, 0), 1)}\u00a0%</b></div>` : '');
 }
 function watchBlock(){
   if (st.uErr) return `<section class="ck-card">${bad('Wolf Univers indisponible', st.uErr)}</section>`;
@@ -324,7 +349,9 @@ function cardResults(P){
 function render(){
   const el = $(PAGE); if (!el || !el.classList.contains('active')) return;
   let P = null; try { P = portfolio(); } catch(e){ console.error('Accueil, portefeuille', e); st.mpErr = e.message; }
-  el.innerHTML = `<div class="ck-page"><div class="ck-row">${cardPortfolio(P)}${cardWind(P)}</div>${window.PLANNING ? `<div class="ck-row"><div id="plReprise"></div>${PLANNING.cardVisite()}</div>` : ''}<h2 class="ck-h">À regarder cette semaine</h2><p class="dim ck-sub">Choisies parmi mes entreprises qui ont un prix juste : la plus loin sous mon prix avec le vent dans le dos, une position devenue trop chère, une qui repart à la hausse.</p>${watchBlock()}<div class="ck-row">${cardFlows()}${cardResults(P)}</div></div>`;
+  if (pie){ pie.destroy(); pie = null; }
+  el.innerHTML = `<div class="ck-page"><div class="ck-row">${cardPortfolio(P)}${cardPie(P)}</div>${window.PLANNING ? `<div class="ck-row"><div id="plReprise"></div>${PLANNING.cardVisite()}</div>` : ''}<h2 class="ck-h">À regarder cette semaine</h2><p class="dim ck-sub">Choisies parmi mes entreprises qui ont un prix juste : la plus loin sous mon prix avec le vent dans le dos, une position devenue trop chère, une qui repart à la hausse.</p>${watchBlock()}<div class="ck-row">${cardFlows()}${cardResults(P)}</div></div>`;
+  try { if (P) drawPie(P); } catch(e){ console.error('Accueil, camembert', e); const l = $('ckPieL'); if (l) l.innerHTML = bad('Camembert indisponible', e.message); }
   const ph = $('plReprise'); if (ph) PLANNING.monter(ph);
 }
 async function openCompany(sym, target, nom){
@@ -351,5 +378,5 @@ function init(){
 }
 window.addEventListener('wolf:cours', render);   // dernière copie des cours prête : affichée tout de suite
 init();
-window.COCKPIT = { kit: { esc, isNum, nf, sg, px, logo, tvLogo, etfOf, windOf, WIND, ETF, SUB, subOf, ventDe, scan, loadEtf, etf: () => EF.v, heldAll, persoOpen, openCompany, go }, onPage, onCompany, onShow, ready, etfOf, windOf, _st: st, _toWatch: toWatch };
+window.COCKPIT = { kit: { esc, isNum, nf, sg, px, logo, tvLogo, etfOf, windOf, WIND, ETF, SUB, subOf, ventDe, scan, loadEtf, etf: () => EF.v, heldAll, persoOpen, openCompany, go, curve }, onPage, onCompany, onShow, ready, etfOf, windOf, _st: st, _toWatch: toWatch };
 })();

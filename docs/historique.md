@@ -425,3 +425,58 @@ Raison : « c'est un peu 2 fois la même chose ». Remplacée par trois cartes c
   Les tableaux écrivent dans les champs (cachés) des cartes et déclenchent leur `input` : chemin de calcul inchangé (vérifié
   Hermès au centime). Cartes = sections repliées « Détails et réglages » (`vs-collapsed`) : FCF propre, rachats, dette EV, prix
   si le multiple s'appliquait aujourd'hui, petit graphique. Blocs historiques déplacés sous le graphique et les boutons.
+
+## Ancien Portefeuille Dividende (remplacé le 2026-12-23)
+Raison : le bouton d'ajout était dans l'ancien Classement masqué, donc la page restait vide ; écran jugé trop chargé.
+
+#### Onglet Portefeuille Dividende (fait, fonctionnel)
+Portefeuille personnel centré dividende, construit exclusivement depuis la liste
+"Meilleur rendement du dividende" de l'onglet Classement — bouton `+`
+(`classementRowHtml(...,showAddBtn)`, `data-action="dividend-add"`) qui ajoute
+l'entreprise à `dividendPortfolioStore.positions[nom]` (montant investi en €, 1000€
+par défaut, **saisie en montant, pas en nombre d'actions** — décision explicite de
+l'utilisateur). Le bouton devient une coche verte (`.classement-add-btn.active`) une
+fois la position ajoutée. Persistance identique aux autres onglets : `localStorage`
+(`wolfAnalysisDividendPortfolio`) + socle `data/dividende.json` + bouton Exporter
+(JSON). Aucune nouvelle colonne `COL`/nouvel appel réseau : tout dérive de
+`rendementDiv`/`cagrDiv5`/`cagrDiv10`/`cagrDiv20`, déjà mappés.
+- **Résumé** (`renderDividendPortfolio()`, 4 tuiles) : capital investi total,
+  dividendes annuels estimés (`Σ montant × rendementDiv/100`), rendement moyen
+  **pondéré par le capital investi** (pas une simple moyenne des rendements), CAGR
+  dividende moyen à 10 ans pondéré de la même façon (fenêtre 10 ans choisie comme la
+  plus représentative, cohérente avec le reste du site).
+- **Calculateur d'objectif** (`#dividendeGoalInput`/`#dividendeGoalResult`) :
+  `montant nécessaire = objectif € / (rendement moyen pondéré / 100)`, recalcul en
+  direct (`input` event), en gardant la répartition actuelle du portefeuille comme
+  hypothèse (pas de proposition de nouvelle répartition).
+- **Graphique de projection** (`chartDividendeProjection`, Chart.js) : dividende
+  annuel total composé sur 10 ans au CAGR moyen pondéré (`montant × (1+cagr)^n`) — une
+  seule courbe, pas de scénarios multiples (contrairement à l'onglet Valorisation).
+- **Liste des positions** (`#dividendeList`) : logo, montant investi (`<input
+  type=number>`, `change` → recalcul immédiat de tout le module), poids dans le
+  portefeuille, rendement, dividende annuel, CAGR 5/10/20 ans, bouton de retrait
+  (`✕`, `dividende-remove`).
+- **Rafraîchissement** : `renderDividendPortfolio()` est appelé à la fois au
+  chargement initial des données (`handleCsvRows()`, comme `renderClassement()`/
+  `renderWatchlist()`) et immédiatement après un ajout depuis le Classement — les
+  deux sont nécessaires : sans le premier, la page reste vide tant qu'aucune
+  interaction n'a eu lieu après le chargement (les positions dépendent de
+  `companies`, peuplé de façon asynchrone) ; sans le second, ajouter une position
+  depuis le Classement ne se reflète pas tant qu'on n'a pas changé de page et qu'un
+  autre événement n'a pas redéclenché un rendu.
+
+#### Portefeuille Dividende — simulateur de croissance (fait)
+Remplace l'ancien graphique de projection fixe (10 ans, capital = somme des positions
+réelles) par un simulateur interactif : capital de départ, versement mensuel, rendement
+moyen et croissance du dividende sont 4 champs éditables (`#dividendeSimCapital/
+-Monthly/-Yield/-Cagr`), pré-remplis une seule fois depuis les positions réelles puis
+laissés libres (`dividendSimTouched`, évite qu'un re-rendu du portefeuille n'écrase une
+saisie utilisateur). Horizon 5/10/15/20 ans (`dividendSimHorizon`). Modèle
+(`computeDividendSimSeries()`) : `capital(t) = capital0 + versementMensuel×12×t`
+(accumulation simple, aucune hypothèse de plus-value boursière) ; `dividende(t) =
+capital(t) × rendement% × (1+croissance%)^t`. Mise en page 2 colonnes
+(`.dividende-main-row` : positions à gauche, simulateur à droite — demande explicite),
+zoom dédié (`openDividendeSimZoom()`/`#dividendeSimZoomModal`, même pattern de
+déplacement de nœud DOM que `openScenarioZoom()`) affichant les mêmes contrôles +
+résultats (montant investi/dividendes/croissance à l'horizon choisi) en plein écran.
+

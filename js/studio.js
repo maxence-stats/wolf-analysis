@@ -718,7 +718,7 @@ function thumbView(){
         <div class="sd-actions">
           <label class="sd-tog"><input type="checkbox" id="sdZone"> Zone de la durée</label>
           <label class="sd-f sd-title">Nom dans ta bibliothèque<input id="sdItemTitle" value="${esc(ui.itemId && D && D.items[ui.itemId] ? D.items[ui.itemId].title : '')}" placeholder="Ex. Analyse hebdo 46"></label>
-          ${window.PLANNING && !PHONE ? `<label class="sd-f">Date de publication (facultatif)<input type="date" id="sdItemDate" value="${esc(ui.itemId ? PLANNING.dateMini(ui.itemId) : '')}"></label><p id="sdPlan" class="sd-sub" role="status">${esc(ui.plan || '')}</p>` : ''}
+          ${window.PLANNING && !PHONE ? `<label class="sd-f">Date de publication (facultatif)<input type="date" id="sdItemDate" value="${esc(ui.itemId ? PLANNING.dateMini(ui.itemId) : ui.datePub || '')}"></label><p id="sdPlan" class="sd-sub" role="status">${esc(ui.plan || '')}</p>` : ''}
           <div class="sd-btns"><button type="button" class="sd-main" data-sd-act="save">💾 ${ui.itemId ? 'Mettre à jour' : 'Enregistrer'}</button>${ui.itemId ? '<button type="button" data-sd-act="saveas">＋ Enregistrer une copie</button>' : ''}<button type="button" data-sd-act="png">⬇ Télécharger le PNG</button>${ui.itemId ? '<button type="button" data-sd-act="parc">🎞 Parcours vidéo</button>' : ''}</div>
         </div>
       </div>
@@ -812,7 +812,7 @@ function saveItem(asNew){
   const id = (!asNew && ui.itemId) || ('m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const prev = D.items[id] || {};
   D.items[id] = { tpl: T[ui.cur].id, state: JSON.parse(JSON.stringify(ui.st)), title: ($('sdItemTitle') && $('sdItemTitle').value.trim()) || prev.title || T[ui.cur].name, preview: previewJpeg(), createdAt: prev.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
-  const dt = $('sdItemDate'); ui.plan = dt && window.PLANNING ? PLANNING.lierMini(id, D.items[id].title, dt.value) : '';
+  const dt = $('sdItemDate'); ui.datePub = ''; ui.plan = dt && window.PLANNING ? PLANNING.lierMini(id, D.items[id].title, dt.value) : '';
   ui.itemId = id; markDirty(); thumbView(); ui.plan = '';
 }
 function alertMsg(m){ const w = $('sdWarn'); if (w) w.textContent = '⚠ ' + m; }
@@ -2177,13 +2177,13 @@ const PROG = (() => {
     const im = it.logoid ? imgNow(tvLogo(it.logoid)) : null; x2.save(); R(Xx + s * 0.08, Yy + s * 0.08, s * 0.84, s * 0.84, s * 0.16); x2.clip();
     if (im) x2.drawImage(im, Xx + s * 0.08, Yy + s * 0.08, s * 0.84, s * 0.84); else { x2.fillStyle = '#20252C'; x2.fillRect(Xx, Yy, s, s); T(up(it.name || '?').slice(0, 2), Xx + s / 2, Yy + s * 0.64, s * 0.42, '#F2B33D', 'center'); }
     x2.restore(); }
-  function box(items, Xx, Yy, W, H, label, colors, bg, stroke, th, light){
+  function box(items, Xx, Yy, W, H, label, colors, bg, stroke, th, light, smax = 190){
     x2.save(); R(Xx, Yy, W, H, 40); x2.fillStyle = bg; x2.fill(); if (stroke && stroke !== 'rgba(0,0,0,0)'){ x2.lineWidth = 2; x2.strokeStyle = stroke; x2.stroke(); } x2.restore();
     chip(up(label), Xx + 36, Yy + 30, 40, colors[0], colors[1]);
     const ink = light ? (th.ink2 || '#fff') : th.ink, n = items.length;
     if (!n){ T('Aucune entreprise', Xx + W / 2, Yy + H / 2 + 10, 34, th.dim, 'center', BF, 700); return; }
     const cols = n <= 2 ? n : n <= 6 ? 3 : n <= 8 ? 4 : 5, rows = Math.ceil(n / cols), gx = 26, top = Yy + 120, aw = W - 72, ah = H - 150;
-    const s = Math.min(190, (aw - gx * (cols - 1)) / cols * 0.78, (ah - rows * 86) / rows), cw = aw / cols, rh = ah / rows;
+    const s = Math.min(smax, (aw - gx * (cols - 1)) / cols * 0.78, (ah - rows * 86) / rows), cw = aw / cols, rh = ah / rows;
     items.forEach((it, i) => { const c = i % cols, r = Math.floor(i / cols), cx = Xx + 36 + cw * c + cw / 2, ty = top + rh * r + (rh - s - 80) / 2;
       logoTile(it, cx - s / 2, ty, s); T(it.name || '', cx, ty + s + 38, Math.min(30, s * 0.2), ink, 'center', BF, 800, cw - 16);
       const tg = TAGS[it.tag || '']; if (tg && tg[1]){ x2.font = `800 ${Math.min(20, s * 0.13)}px ${BF}`; const lab = up(tg[0]), w = x2.measureText(lab).width + 20, h = Math.min(30, s * 0.19);
@@ -2192,8 +2192,9 @@ const PROG = (() => {
     x2 = cv.getContext('2d'); x2.setTransform(cv.width / 1920, 0, 0, cv.height / 1080, 0, 0); const th = THM[p.theme] || THM.nuit;
     x2.fillStyle = th.bg; x2.fillRect(0, 0, 1920, 1080); const g = x2.createRadialGradient(1700, -100, 50, 1700, -100, 900); g.addColorStop(0, th.glow); g.addColorStop(1, 'rgba(0,0,0,0)'); x2.fillStyle = g; x2.fillRect(0, 0, 1920, 1080);
     const w = imgNow('data/wolf-tete.png'); if (w) x2.drawImage(w, 90, 62, 110, 110);
-    T('AU PROGRAMME', 222, 140, 86, th.ink); T(up((p.titre || 'Analyse hebdo') + ' · ' + (p.sem || '')), 226, 186, 32, th.gold, 'left', BF, 800, 1200);
+    T('AU PROGRAMME', 222, 140, 86, th.ink); T(up((p.titre || 'Analyse hebdo') + (p.sem ? ' · ' + p.sem : '')), 226, 186, 32, th.gold, 'left', BF, 800, 1200);
     T('Wolf Academy Invest', 1830, 140, 30, th.dim, 'right', BF, 800);
+    if (p.seul) return box(p.watch || [], 90, 240, 1740, 770, p.seul, th.c2, th.b2, th.b2s, th, p.theme !== 'nuit', 230);   // une seule case (js/parcours-video.js, « J'analyse des entreprises »)
     box(p.watch || [], 90, 240, 855, 770, 'Ma watchlist', th.c1, th.b1, th.b1s, th, false);
     box(p.port || [], 975, 240, 855, 770, 'Mon portefeuille', th.c2, th.b2, th.b2s, th, p.theme !== 'nuit');
   }
@@ -2241,6 +2242,10 @@ const PROG = (() => {
     view, render, preload, list: () => list(), get: id => all()[id] || null, TAGS,
     // onglet Analyse hebdo (js/analyse-hebdo.js) : ajouter une entreprise au programme choisi
     addTo(id, col, it){ const q = all()[id]; if (!q || !it || !it.sym) return 'introuvable'; q[col] = q[col] || []; if (q[col].some(z => z.sym === it.sym)) return 'déjà là'; if (q[col].length >= MAXN) return 'plein'; q[col].push(Object.assign({ tag: '' }, it)); touch(q); return 'ok'; },
+    // page « Préparer ma vidéo » (js/parcours-video.js) : retirer une entreprise (renvoyée, pour pouvoir annuler) et ouvrir un sommaire vide, l'ancien reste
+    oter(id, col, sym){ const q = all()[id], i = q && q[col] ? q[col].findIndex(z => z.sym === sym) : -1; if (i < 0) return null; const it = q[col].splice(i, 1)[0]; touch(q); return it; },
+    nouveau(){ if (!D) return null; const p = list()[0], n = { id: 'p' + Date.now().toString(36), titre: (p && p.titre) || 'Analyse hebdo', sem: 'Semaine ' + weekNo(), watch: [], port: [], theme: (p && p.theme) || 'nuit', createdAt: new Date().toISOString() }; all()[n.id] = n; curId = n.id; touch(n); return n; },
+    semaine: () => 'Semaine ' + weekNo(), max: MAXN,
     click(b){ const ds = b.dataset; if (!Object.keys(ds).some(k => k.startsWith('pg'))) return false; const p = cur();
       if (ds.pgTheme){ p.theme = ds.pgTheme; touch(p); view(); return true; }
       if (ds.pgRm){ const [c, i] = ds.pgRm.split('|'); p[c].splice(+i, 1); touch(p); view(); return true; }
@@ -2399,6 +2404,8 @@ async function openShort(fmt, pp){
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('sd-fin')) finOpen = e.target.open; }, true);
 window.STUDIO_UI = { onShow, ensure: async () => { if (!loaded){ loaded = true; await load(); } },   // lecture seule des programmes (page Programme)
    openShort, minis: () => D ? D.items : null, openMini(id){ const it = D && D.items[id], i = it ? T.findIndex(t => t.id === it.tpl) : -1; if (i < 0) return; if (typeof switchPage === 'function') switchPage(PAGE_ID); ui.tab = 'thumb'; ui.cur = i; ui.st = Object.assign(newState(i), JSON.parse(JSON.stringify(it.state))); ui.itemId = id; shell(); window.scrollTo(0, 0); },
+   // depuis « Ma vidéo » : nouvelle miniature, entreprise et date de publication déjà remplies (elle se relie au planning à l'enregistrement)
+   async nouvelleMini(co, date){ if (typeof switchPage === 'function') switchPage(PAGE_ID); if (!loaded){ loaded = true; await load(); } ui.tab = 'thumb'; ui.itemId = null; ui.datePub = date || ''; if (co){ ui.cur = T.findIndex(t => t.id === 'focus'); ui.st = newState(ui.cur); ui.st.logo = [S_(co.sym, co.name, co.logoid)]; ui.st.nom = ''; } shell(); window.scrollTo(0, 0); },
    prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
   // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
   miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };

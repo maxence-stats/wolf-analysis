@@ -702,7 +702,7 @@ function renderRisk(area){
     <div class="tp-faint" style="font-size:12px;margin-top:6px">Cours TradingView en direct${riskLive.at ? ' à ' + new Date(riskLive.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : ''} (relus chaque minute) · stops théoriques, sans glissement ni gap · <span id="tpRiskSave">${esc(riskSave)}</span></div>
   </div>
   ${accs.map(accTbl).join('')}
-  <div class="tp-notice">Le Wolf Portfolio est une copie à 70 % de tes achats : il n'est pas ajouté au total PEA + CTO. Un stop saisi ici vaut pour l'action dans tous tes comptes.</div>`;
+  <div class="tp-notice">Le Wolf Portfolio est une copie de tes achats : il n'est pas ajouté au total PEA + CTO. Un stop saisi ici vaut pour l'action dans tous tes comptes.</div>`;
 }
 function startRiskTimer(){
   clearInterval(riskTimer);

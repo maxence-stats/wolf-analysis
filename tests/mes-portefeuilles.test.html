@@ -81,6 +81,17 @@ t('Vente totale perso -> vente totale Wolf (7 titres)', sellAll && near(sellAll.
 const sellPart = E.mirrorOp({ id: 'p3', date: '2026-04-01', type: 'SELL', symbol: 'X:T', qty: 2, px: 120, fx: 1, fee: 0 }, 0.7, wolfOps, 10);
 t('Vente partielle perso (2) -> 1,4 titre sur le Wolf', sellPart && near(sellPart.qty, 1.4), sellPart);
 
+// Même argent dans l'indice : 1 000 € au départ, +10 %, puis 1 000 € de plus à mi-période, indice plat ensuite (2026-12-23)
+const S9 = { 'I:X': E.makeSeries({ ccy: 'EUR', bars: [['2026-01-01', 100], ['2026-01-31', 110], ['2026-03-02', 110]].map(([d, c]) => [Date.parse(d + 'T12:00:00Z') / 1000, c]) }) };
+const sm = E.sameMoneyIndex({ v0: 1000, rows: [{ from: '2026-01-01', to: '2026-03-02' }] }, [{ date: '2026-01-31', amt: 1000 }], S9, 'I:X');
+t('Indice : +100 € pour 2 000 € mis, soit +5 % simple', sm && near(sm.gain, 100, 1e-6) && near(sm.pct, 5, 1e-6), sm);
+t('Indice : TRI 6,7 %, entre le simple (5 %) et le TWR (10 %)', sm && near(Math.pow(1 + sm.tri, 1) * 1000 + 1000 * Math.pow(1 + sm.tri, 0.5), 2100, 0.01), sm);
+
+// Courbe du TRI : sa fin = le TRI de la période, pour moi comme pour l'indice (2026-12-23)
+const rT = E.monthly(ops3, S3, { today: '2026-02-28' }), cT = E.triCurve(ops3, S3, rT), pT = E.periodPerf(ops3, S3, rT, '0000', '9999');
+t('Courbe du TRI : part de 0 et finit sur le TRI de la période', cT.length === rT.length + 1 && cT[0] === 0 && near(cT[cT.length - 1], pT.irrPeriod * 100, 1e-6), cT);
+t('Courbe du TRI : indice sans cours = null', E.triCurve(ops3, S3, rT, 'ABSENT:X') === null);
+
 document.getElementById('summary').innerHTML = '<b class="' + (fail ? 'ko' : 'ok') + '">' + pass + ' réussis, ' + fail + ' échoués</b>';
 window.__testResult = { pass, fail };
 </script>

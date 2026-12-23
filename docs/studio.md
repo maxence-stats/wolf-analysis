@@ -112,3 +112,33 @@ https://claude.ai/artifact/B4bfYADeVQL6G83Q4kJ6WX (17 modèles, 45 mises en page
 À l'enregistrement d'une miniature, « Date de publication » (facultatif) la place au planning : `PLANNING.lierMini(id, titre, date)`. Elle prend
 l'emplacement libre de ce jour, sinon crée une vidéo. Vider la date délie la miniature sans retirer la vidéo. `STUDIO_UI.minis()` et `openMini(id)`
 servent au calendrier.
+
+## Les écrans du tournage (`js/parcours-video.js`, CSS `.pv-*`, 2026-12-23)
+Page `pageVideo` : la fiche de la vidéo, les genres, les pubs et les chapitres sont dans `docs/pubs-videos.md`. Ici, les écrans.
+- Hebdo : la liste EST le Sommaire hebdo du Studio (`STUDIO_UI.prog` : `list`, `addTo`, `oter`, `nouveau`, `semaine`, `max`). Une entreprise du
+  Wolf Portfolio va dans la colonne « port », les autres dans « watch ». Les autres genres ont leur liste, rangée dans la vidéo.
+- localStorage `wolfVideos` (dans `KEYS`) : `{type, co[], dia[], ordre[], off{}, suite{}}` = type choisi, listes, ordre, séquences retirées,
+  entreprises de la semaine prochaine rangées par sommaire (`suite[idSommaire]`, 6 au plus).
+- « Il manque : … » est calculé par entreprise (prix, thèse, diaporama). Retrait avec « ↶ Annuler ».
+- **Ordre des séquences** (son choix du 2026-12-23) : hebdo = Au programme → Le marché → Les flux → Wolf Univers → Wolf Portfolio → entreprises →
+  Conclusion ; entreprises = Au programme → entreprises → Conclusion ; diaporama = L'accroche → Diaporama → Valorisation → Graphique → Conclusion.
+- **Au programme = l'image du Sommaire du Studio** (`PROG.render` sur un canvas), jamais une autre mise en page. Pour « J'analyse des entreprises » :
+  même image avec une seule grande case (`p.seul`).
+- **Les flux** : écart de chaque fonds sectoriel américain avec le S&P 500 (semaine, 1 mois, 3 mois), grosses barres sur toute la largeur, logos des
+  entreprises de Wolf Univers du secteur. Rien d'autre : « Rotation des flux » et « Les flux de la semaine » retirés de l'écran le 2026-12-23 (« dégueulasse »),
+  ils restent sur la page Secteur. Wolf Univers reprend la phrase (jonction).
+- **Blocs empruntés** : `emprunter(el, hote)` déplace un vrai bloc de l'appli dans l'écran, `rendre()` le remet à sa place. `rendre()` passe
+  AVANT tout changement d'écran, sinon le bloc est détruit avec l'écran.
+- **Wolf Portfolio** : la semaine (7 jours, chaque action en euros, mes mouvements), puis la vraie page Portefeuille (`MP_UI.video(true)`).
+- **Conclusion** : hebdo = seulement les entreprises qu'IL a choisies pour la semaine prochaine, rien par défaut. Entreprises et diaporama = cours,
+  mon prix juste, écart ; jamais de « semaine prochaine », aucun avis inventé.
+- **Rapidité** : `avance()` lit d'avance bougies, marché, fonds et portefeuille dès l'ouverture de la page (graphiques d'abord : le serveur lit
+  les historiques un par un).
+- **Tournage** plein écran (`#pv`) : ← → enchaînent
+  (écran par écran dans une séquence Diaporama), ↑ ↓ changent de valeur dans Le marché, 1 à 5 = Graphique, Chiffres, Prix, Analyse,
+  Diaporama, Échap quitte (ou lâche d'abord l'outil de dessin en cours). En quittant : « Reprendre à… ».
+- Le marché : matières premières et indices de la Liste de surveillance, CAC 40 et S&P 500 toujours là. `FRED:VIXCLS` n'a pas de bougies : `TVC:VIX`.
+- **Wolf Portfolio seulement** : jamais PEA, CTO ni épargne. Les montants du Wolf (public) sont affichés. S&P 500 en euros dans cette comparaison, en points dans Le marché.
+- Réutilise, sans copie : la carte `BOUGIES` (une seule dans l'appli), `ATELIER_UI.presenter(noms, hote)`, `PRIX_UI`, `SOLIDITE`, `GRAPHIQUE_UI.surveillance()`.
+  Analyse = Mes thèses et fiche du loup ; un champ vide s'affiche « À écrire ».
+- Tests : `VIDEO_UI._test`. Sur une instance jetable, « Envoyé au téléphone » s'affiche mais rien ne part (`$testInstance`).

@@ -72,3 +72,6 @@ data/mes-portefeuilles/
 .claude/server-port.txt
 
 _apercus-partage/
+
+# Etats de depart du suivi des entreprises (decisions personnelles) : jamais publies
+data/etats-initiaux.json

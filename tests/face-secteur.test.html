@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tests — face à son secteur</title>
+<style>body{font:14px system-ui,sans-serif;background:#0D1013;color:#E9EBEE;padding:20px}.ok{color:#4FD1A5}.ko{color:#E5636B}</style>
+</head>
+<body>
+<h1>Tests : face à son secteur, classement des familles, climat</h1>
+<p>À ouvrir via le serveur local (http://localhost:&lt;port&gt;/tests/face-secteur.test.html). Chiffres inventés, aucune donnée lue ni écrite.</p>
+<div id="out">…</div>
+<script src="../js/face-secteur.js"></script>
+<script>
+const C = FACE_SECTEUR.calc, res = [], eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('obtenu ' + JSON.stringify(a) + ', attendu ' + JSON.stringify(b)); }, pres = (a, b) => { if (!(Math.abs(a - b) < 1e-6)) throw new Error('obtenu ' + a + ', attendu ' + b); };
+const t = (name, f) => { try { f(); res.push([name]); } catch(e){ res.push([name, e.message]); } }, J = 86400;
+t('Médiane et quartiles, valeurs manquantes ignorées', () => { eq([C.mediane([3, NaN, 1, 2]), C.quantile([1, 2, 3, 4, 5], .25), C.quantile([1, 2, 3, 4, 5], .75)], [2, 2, 4]); });
+t('Semaines : dernière clôture connue, trou de plus de 12 jours refusé', () => { const v = C.semaines([[10 * J, 5], [16 * J, 6], [40 * J, 7]], [9 * J, 17 * J, 24 * J, 31 * J, 41 * J]); eq(v.map(x => isNaN(x) ? null : x), [null, 6, 6, null, 7]); });
+t('Performance', () => pres(C.perf([100, 80, 120], 2), 20));
+t('Rang : première, au milieu, inconnue', () => eq([C.rang(9, [1, 2]), C.rang(2, [1, 3, NaN]), C.rang(NaN, [1])], [1, 2, null]));
+t('Marché selon la cotation', () => eq(['EURONEXT:X', 'OMXSTO:X', 'LSE:X', 'NYSE:X', 'TSX:X', 'TSE:X'].map(s => C.marcheDe(s)[0]), ['TVC:SXXP', 'TVC:SXXP', 'TVC:SXXP', 'SP:SPX', 'SP:SPX', 'SP:SPX']));
+t('Pence ramenés à la livre', () => eq([C.devise('GBX'), C.devise('GBp'), C.devise('USD')], ['GBP', 'GBP', 'USD']));
+t('Écart expliqué par le prix payé, par les bénéfices, par les deux', () => eq([C.explique({ cours: -14, bpa: 6 }, { cours: 15, bpa: 7 }).t, C.explique({ cours: -33, bpa: -24 }, { cours: -16, bpa: -6 }).t, C.explique({ cours: 40, bpa: 20 }, { cours: 10, bpa: 6 }).t], ['Le cours', 'Les bénéfices', 'Les deux']));
+t('Écart de moins de 5 points : rien à expliquer ; bénéfice absent : aucun calcul', () => { eq(C.explique({ cours: 12, bpa: 50 }, { cours: 10, bpa: 1 }).t, 'Pas d’écart net'); eq(C.explique({ cours: 12, bpa: NaN }, { cours: 1, bpa: 1 }), null); });
+const L = x => C.lecture(Object.assign({ a: -20, b: 10, ecart: -15, bpa: 5 }, x))[0];
+t('Les trois lectures', () => eq([L({}), L({ b: -10, bpa: -20 }), L({ a: 20, ecart: 25 })], ['À regarder de près', 'Piège possible', 'Belle dynamique, sans marge de sécurité']));
+t('Sinon rien de net, ou pas de lecture', () => eq([L({ a: -5 }), L({ b: 4 }), L({ ecart: 5 }), L({ ecart: NaN }), L({ bpa: NaN }), L({ a: NaN })], ['Rien de net', 'Rien de net', 'Rien de net', 'Pas encore de lecture', 'Pas encore de lecture', 'Pas encore de lecture']));
+t('Indice équipondéré, saut aberrant ignoré', () => { const i = C.indice([[100, 110, 110], [100, 90, 900]]); pres(i[1], 100); pres(i[2], 100); });
+t('Classement : ordre, écart au marché, places gagnées en un mois', () => { const p = n => Array(31).fill(1).map(n), R = [{ n: 'A', nb: 3, r: p((_, i) => 1) }, { n: 'B', nb: 4, r: p((_, i) => i > 26 ? 1.2 : 1 - i / 1000) }, { n: 'C', nb: 2, r: null }], L = C.classement(R, 13); eq(L.map(x => [x.n, x.rg, x.mv]), [['B', 1, 1], ['A', 2, -1]]); pres(L[1].e, 0); pres(L[0].e, (1.2 / (1 - 17 / 1000) - 1) * 100); });
+t('Climat', () => eq([C.climat(-3, .4), C.climat(3, .4), C.climat(0, 0)], ['Marché défensif, taux en hausse : prudence sur le rythme.', 'Marché offensif, taux en hausse : aucun signal particulier sur le rythme.', 'Marché partagé, taux stables : aucun signal particulier sur le rythme.']));
+document.getElementById('out').innerHTML = `<h2 class="${res.every(r => !r[1]) ? 'ok' : 'ko'}">${res.filter(r => !r[1]).length} réussis sur ${res.length}</h2>` + res.map(r => `<p class="${r[1] ? 'ko' : 'ok'}">${r[1] ? '✗' : '✓'} ${r[0]}${r[1] ? ' : ' + r[1] : ''}</p>`).join('');
+</script>
+</body>
+</html>

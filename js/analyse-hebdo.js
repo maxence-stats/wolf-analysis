@@ -146,11 +146,11 @@ function view(box){
         <div class="hb-btns"><button type="button" data-hb-step="${i}" title="L'écran d'étape à filmer">▦ Étape</button>${x.co ? '' : `<button type="button" data-hb-open="${i}" title="Ouvrir l'écran de l'appli">▶ Ouvrir</button>`}<button type="button" data-hb-up="${i}" title="Avancer">↑</button><button type="button" data-hb-off="${esc(x.key)}" title="${off ? 'Remettre' : 'Retirer de la vidéo'}">${off ? '＋' : '✕'}</button></div></div></div>`; };
   box.innerHTML = `<div class="hb-wrap">
     <div class="sd-card hb-head">
-      <div><h3>🎥 Ma vidéo d'analyse hebdo</h3><p class="sd-sub">Le déroulé se construit à partir de ton sommaire. « ▶ Ouvrir » t'emmène sur le bon écran ; « 🎬 Lancer le tournage » affiche une petite barre pour enchaîner (◀ ▶, ou Alt + flèches).</p></div>
+      <div><h3>🎥 Ma vidéo d'analyse hebdo</h3><p class="sd-sub">Le déroulé se construit à partir de ton sommaire. « ▶ Ouvrir » t'emmène sur le bon écran ; Le nouveau tournage, tout sur un seul écran, est dans « Préparer ma vidéo ». L’ancien affiche une petite barre par-dessus tes onglets.</p></div>
       <div class="hb-ctl"><label class="sd-f">Programme<select data-hb-prog>${P.list().map(q => `<option value="${esc(q.id)}" ${q.id === p.id ? 'selected' : ''}>${esc((q.titre || 'Analyse hebdo') + ' · ' + (q.sem || ''))}</option>`).join('')}</select></label>
         <label class="sd-f">Durée visée<select data-hb-target>${[10, 12, 15, 18, 20].map(m => `<option value="${m}" ${S.target === m ? 'selected' : ''}>${m} min</option>`).join('')}</select></label>
         <div class="hb-total ${tot > S.target + 0.5 ? 'over' : ''}"><b>${mmss(tot * 60)}</b><span>${on.length} séquences · ${nCo} entreprise${nCo > 1 ? 's' : ''}${nCo ? ' · ' + mmss(D0[on.find(x => x.co).key] * 60) + ' chacune' : ''}</span></div>
-        <button type="button" class="sd-main" data-hb="start">🎬 Lancer le tournage</button></div></div>
+        <button type="button" class="sd-main" data-page="pageVideo">Préparer et tourner ma vidéo</button><button type="button" data-hb="start">Ancien tournage</button></div></div>
     <div class="hb-cols"><div class="hb-list">${L.map(row).join('')}</div>
       <aside class="hb-aside">
         <div class="sd-card"><h3>💡 À mettre au programme</h3><div id="hbSugg"><p class="sd-sub">Chargement de Wolf Univers…</p></div></div>

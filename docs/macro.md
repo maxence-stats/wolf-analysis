@@ -2,6 +2,8 @@
 
 > Texte déplacé tel quel depuis CLAUDE.md le 2026-12-22. En cas de contradiction, la note la plus récente gagne, et les règles de CLAUDE.md passent avant tout.
 
+Simulateur « Taux et inflation » : `docs/simulateur-taux.md`.
+
 ### Onglet Macroéconomie (fait, 4/4 sections)
 **PLUS AUCUN GOOGLE SHEET NI RELAIS APPS SCRIPT (2026-12-22)** : fichiers Google fermés, relais retiré de l'appli (il était public et donnait
 l'onglet perso). Ne jamais le remettre. **Séries économiques = FRED d'abord**

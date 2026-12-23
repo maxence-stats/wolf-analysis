@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Tests — portefeuille dividendes</title>
+<style>body{font:14px system-ui,sans-serif;background:#0D1013;color:#E9EBEE;padding:20px}.ok{color:#4FD1A5}.ko{color:#E5636B}</style></head>
+<body><h1>Tests du portefeuille dividendes</h1><p>À ouvrir via le serveur local. Données d'essai uniquement.</p><div id="out">…</div>
+<script src="../js/dividendes.js"></script>
+<script>
+const { simuler, objectif, total } = DIVIDENDES._calc, res = [], pres = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+const t = (name, ok) => res.push({ name, ok: !!ok });
+const E = (x = {}) => [Object.assign({ w: 100, y: 4, p1: 0, p2: 0, g: 0 }, x)], O = (A, B, tax = 0) => ({ C0: 10000, A: Object.assign({ n: 10, m: 0, re: false }, A), B: Object.assign({ n: 0, m: 0, re: false }, B), tax });
+t('rien ajouté, rien réinvesti : 400 € chaque année', simuler(E(), O()).slice(1).every(r => pres(r.div, 400) && pres(r.poche, 400)));
+t('réinvesti à cours stable : 4 % composés', pres(simuler(E(), O({ re: true }))[10].val, 10000 * 1.04 ** 10));
+t('un cours qui monte ne gonfle pas le dividende', pres(simuler(E({ p1: 7, p2: 7 }), O())[10].div, 400));
+t('dividende +5 % par an', pres(simuler(E({ g: 5 }), O())[10].div, 400 * 1.05 ** 9));
+t('cours : prix du scénario à 5 ans, puis sa croissance', pres(simuler(E({ p1: 10, p2: 2 }), O())[8].val, 10000 * 1.1 ** 5 * 1.02 ** 3));
+const D2 = simuler(E(), O({ re: true, m: 100 }, { n: 5 }));
+t('2e période : dividendes en poche, plus de versement', D2.length === 16 && D2[10].poche === 0 && D2[11].re === 0 && D2[15].mis === 22000 && pres(D2[15].cp, 5 * D2[11].div) && pres(D2[15].val, D2[10].val));
+t('bilan : mis + réinvesti + cours = valeur', (r => pres(r.val, r.mis + r.cr))(D2[15]));
+t('impôt retiré du dividende', pres(simuler(E(), O({}, {}, 30))[1].div, 280));
+const X = simuler([{ w: 50, y: 4, p1: 0, p2: 0, g: 0 }, { w: 25, y: 0, p1: 0, p2: 0, g: 0 }], O({ m: 100 }));
+t('parts à 75 % : le reste n’est pas placé, les versements suivent les parts', pres(X[0].val, 7500) && pres(X[2].par[0], (5000 + 800) * .04) && X[2].par[1] === 0);
+const L3 = E({ g: 3, p1: 6, p2: 3 }), o3 = O({ re: true, m: 50 }, { n: 10 }), G = objectif(L3, o3, 3000);
+t('versement trouvé : objectif atteint la 1re année de la 2e période', pres(simuler(L3, O({ re: true, m: G.mois }, { n: 1 }))[11].div, 3000, 1e-4));
+t('objectif jamais atteint : pas d’année inventée', objectif(E(), O({}, { n: 5 }), 1e6).annee === null);
+const T = total([{ pct: 60, an: 240, g5: 10 }, { pct: 20, an: 100, g5: null }, { pct: 10, an: null, g5: 3 }], 10000);
+t('total : part, argent placé, dividende', pres(T.part, 90) && pres(T.place, 9000) && pres(T.an, 340));
+t('rendement pondéré et hausse moyenne sans les inconnues', pres(T.y, 340 / 90) && pres(T.g5, (600 + 30) / 70));
+t('portefeuille vide : pas de rendement inventé', total([], 10000).y === null);
+const ok = res.filter(r => r.ok).length;
+document.getElementById('out').innerHTML = `<h2 class="${ok === res.length ? 'ok' : 'ko'}">${ok}/${res.length} réussis</h2><ul>` + res.map(r => `<li class="${r.ok ? 'ok' : 'ko'}">${r.ok ? '✔' : '✖'} ${r.name}</li>`).join('') + '</ul>';
+window.__result = { ok, total: res.length, ko: res.filter(r => !r.ok).map(r => r.name) };
+</script></body></html>

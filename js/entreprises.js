@@ -1,6 +1,6 @@
 /* ============================================================
    ENTREPRISES (2026-12-22, maquette « Blocs », voir docs/cockpit.md)
-   Une page, trois vues : Ma liste · Par filière · Comparer. Lecture seule, sauf l'ÉTAT choisi à la main
+   Une page, quatre vues : Ma liste · Par filière · Graphiques (js/grille-filiere.js) · Comparer. Lecture seule, sauf l'ÉTAT choisi à la main
    (« En analyse » / « Écartée »), gardé avec les étoiles de Wolf Univers (localStorage `wolfUnivers`, clé `etats`).
    Liste = Wolf Univers + mes positions + les fiches de « Prix par secteur ». Prix justes : ceux de l'utilisateur, jamais estimés ici.
    ============================================================ */
@@ -13,6 +13,7 @@ const { esc, isNum, nf, sg, px, logo, tvLogo, etfOf, windOf } = K;
 const COLS = ['description', 'close', 'currency', 'Perf.W', 'Perf.Y', 'price_52_week_high', 'logoid', 'base-currency-logoid', 'SMA30|1W', 'SMA30[1]|1W', 'net_debt_fq', 'total_shares_outstanding_fundamental',
   'sector', 'industry', 'earnings_release_next_date', 'total_revenue_cagr_5y', 'operating_margin_ttm', 'ebitda_ttm', 'price_free_cash_flow_ttm', 'price_earnings_ttm', 'dividends_yield', 'return_on_invested_capital_fq', 'market_cap_basic'];
 const ETATS = ['En portefeuille', 'Valorisée', 'En analyse', 'Écartée', 'À découvrir'];
+const pipe = () => !!(window.PIPELINE && PIPELINE.actif()), etatsL = () => pipe() ? PIPELINE.ETATS : ETATS;   // états du pipeline (js/pipeline.js) dès qu'il est en place
 const WL = { dos: 'Dans le dos', face: 'De face', neutre: 'Neutre' };
 const ui = { v: 'L', q: '', e: 'Toutes', gold: false, all: false, fam: 0, cmp: null };
 const st = { rows: [], at: 0, busy: false, err: null, mpErr: null, etfErr: null };
@@ -38,12 +39,12 @@ async function load(force){
 }
 function build(syms, Q){   // syms et Q : cours lus par js/blocs.js (fiche, portefeuille, marché)
   if (!syms) return [];
-  const U = UNIVERS_UI._state().U, held = new Set(K.heldAll()), etf = K.etf(), now = Date.now() / 1000 - 43200;
+  const E0 = UNIVERS_UI.etats(), PI = pipe(), ordre = etatsL(), held = new Set(K.heldAll()), etf = K.etf(), now = Date.now() / 1000 - 43200;
   const back = new Set(((UNIVERS_UI.changes() || { list: [] }).list).filter(x => x.to === 'acheter').map(x => x.sym));
   return syms.map(sym => {
-    const q = Q[sym] || {}, i = UNIVERS_UI._info(sym, q), f = i.f, man = (U.etats || {})[sym];
+    const q = Q[sym] || {}, i = UNIVERS_UI._info(sym, q), f = i.f, man = E0[sym];
     const vent = etf && q.sector ? K.ventDe(q, sym) : null, gap = vent ? vent.v : null, w = windOf(gap);   // vent du métier, pas du grand secteur
-    const etat = held.has(sym) ? ETATS[0] : man === 'analyse' ? ETATS[2] : man === 'ecartee' ? ETATS[3] : f ? ETATS[1] : ETATS[4];
+    const etat = PI ? PIPELINE.etat(sym) : held.has(sym) ? ETATS[0] : man === 'analyse' ? ETATS[2] : man === 'ecartee' ? ETATS[3] : f ? ETATS[1] : ETATS[4];
     const k = f && q.currency === 'GBX' && isNum(f.pess) && f.pess * 30 < q.close ? 100 : 1;   // fiche en livres, cours en pence
     const d = q.earnings_release_next_date, res = d > now && d < now + 21 * 86400 ? 'Résultats ' + new Date(d * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : null;
     let sig = ['', ''];
@@ -53,14 +54,16 @@ function build(syms, Q){   // syms et Q : cours lus par js/blocs.js (fiche, port
     else if (i.kase === 'acheter') sig = ['Dans ma zone', 'or'];
     else if (i.kase === 'surveiller') sig = ['Baisse encore', ''];
     else if (i.kase === 'trop') sig = ['Trop chère', 'neg'];
-    else if (!f) sig = [etat === ETATS[4] ? 'Pas encore regardée' : 'Prix juste à faire', '', etat === ETATS[4]];
+    else if (!f) sig = etat === ETATS[4] || etat === 'Univers' ? ['Pas encore regardée', '', true] : ['Prix juste à faire', '', false];
     else sig = ['Rien', ''];
     return { sym, q, nom: UNIVERS_UI.short(i.name), logo: tvLogo(i.logo), f, juste: f ? f.juste : null, ecart: i.ecart, w, gap, vent, etat, man, held: held.has(sym), fam: UNIVERS_UI.famOf(sym), sig,
       pess: f && isNum(f.pess) ? f.pess * k : null, opt: f && isNum(f.opt) ? f.opt * k : null };
-  }).sort((a, b) => (a.ecart ?? 9) - (b.ecart ?? 9) || ETATS.indexOf(a.etat) - ETATS.indexOf(b.etat) || a.nom.localeCompare(b.nom, 'fr'));
+  }).sort((a, b) => (a.ecart ?? 9) - (b.ecart ?? 9) || ordre.indexOf(a.etat) - ordre.indexOf(b.etat) || a.nom.localeCompare(b.nom, 'fr'));
 }
 const isGold = r => isNum(r.ecart) && r.ecart < 0 && r.w === 'dos' && r.etat !== ETATS[3];
 const match = r => !ui.q || plain(r.nom + ' ' + r.sym + ' ' + (r.fam || '')).includes(plain(ui.q));
+
+const lib = e => pipe() ? PIPELINE.lib(e) : e;   // nom de l'état à l'écran
 
 /* ---------- morceaux ---------- */
 const name = (r, sub) => `<div class="en-co">${logo(r.logo, r.nom, 38)}<div><button type="button" class="en-name" data-open="${esc(r.sym)}">${esc(r.nom)}</button><small>${sub}</small></div></div>`;
@@ -71,6 +74,7 @@ function gapBar(r){
   return `<div class="en-gap"><b>${pc(p)}</b><span aria-hidden="true"><i class="${p < 0 ? 'g' : 'c'}" style="left:${p < 0 ? 50 - a : 50}%;width:${a}%"></i><u></u></span></div>`;
 }
 function etatCell(r){
+  if (pipe()) return PIPELINE.select(r.sym);
   if (r.held) return '<span class="nw">En portefeuille</span>';
   const auto = r.f ? 'Valorisée' : 'À découvrir';
   return `<select class="en-sel" data-etat="${esc(r.sym)}" aria-label="État de ${esc(r.nom)}"><option value="">${auto}</option><option value="analyse"${r.man === 'analyse' ? ' selected' : ''}>En analyse</option><option value="ecartee"${r.man === 'ecartee' ? ' selected' : ''}>Écartée</option></select>`;
@@ -80,7 +84,7 @@ function etatCell(r){
 function viewList(){
   const R = st.rows, n = R.filter(isGold).length, cnt = e => e === 'Toutes' ? R.length : R.filter(r => r.etat === e).length;
   return `<button type="button" class="en-gold" data-act="gold" aria-pressed="${ui.gold}"><b>Sous mon prix juste, avec le vent dans le dos</b><span>${ui.gold ? 'Filtre actif, tout revoir' : n ? n + (n > 1 ? ' sociétés, les voir' : ' société, la voir') : 'Aucune en ce moment'}</span></button>
-    <section class="ck-card"><div class="en-chips" role="group" aria-label="État">${['Toutes'].concat(ETATS).map(e => `<button type="button" data-e="${e}" aria-pressed="${ui.e === e}">${e} <span>${cnt(e)}</span></button>`).join('')}</div><div id="enBody">${listBody()}</div></section>`;
+    <section class="ck-card"><div class="en-chips" role="group" aria-label="État">${['Toutes'].concat(etatsL()).map(e => `<button type="button" data-e="${e}" aria-pressed="${ui.e === e}">${lib(e)} <span>${cnt(e)}</span></button>`).join('')}</div><div id="enBody">${listBody()}</div></section>`;
 }
 function listBody(){
   const L = st.rows.filter(r => match(r) && (ui.e === 'Toutes' || r.etat === ui.e) && (!ui.gold || isGold(r))), cut = ui.all ? L : L.slice(0, 40);
@@ -110,7 +114,7 @@ function viewFam(){
       <p class="dim small">Vert : vent dans le dos. Gris : neutre. Corail : vent de face.</p></section>
     <section class="ck-card en-fr"><div class="en-ft"><h2>${esc(x.nom)}</h2>${x.w ? `<span class="en-w ${x.w}">${K.WIND[x.w]}</span>` : ''}</div>
       ${V.length ? `<div class="en-scroll"><table class="en-t" style="min-width:640px"><thead><tr><th scope="col">Entreprise</th><th scope="col">Pessimiste</th><th scope="col">Prix juste</th><th scope="col">Optimiste</th><th scope="col">Cours</th><th scope="col" style="width:24%">Où est le cours</th></tr></thead><tbody>
-        ${V.map(r => `<tr><th scope="row">${name(r, isNum(r.pess) && isNum(r.opt) && r.pess > r.opt ? '<span class="neg">Scénarios inversés, à vérifier</span>' : r.etat)}</th><td class="nw">${P(r.pess, r)}</td><td class="nw"><b class="or">${P(r.juste, r)}</b></td><td class="nw">${P(r.opt, r)}</td><td class="nw">${P(r.q.close, r)}</td><td>${rangeBar(r, max)}</td></tr>`).join('')}</tbody></table></div>
+        ${V.map(r => `<tr><th scope="row">${name(r, isNum(r.pess) && isNum(r.opt) && r.pess > r.opt ? '<span class="neg">Scénarios inversés, à vérifier</span>' : lib(r.etat))}</th><td class="nw">${P(r.pess, r)}</td><td class="nw"><b class="or">${P(r.juste, r)}</b></td><td class="nw">${P(r.opt, r)}</td><td class="nw">${P(r.q.close, r)}</td><td>${rangeBar(r, max)}</td></tr>`).join('')}</tbody></table></div>
         <p class="dim small">Trait or : prix juste. Point blanc : cours. Barre grise : du pessimiste à l’optimiste.</p>` : `<p class="ck-note">Aucun prix juste ${ui.q ? 'ne correspond à ta recherche ' : ''}dans cette filière.</p>`}
       ${rest.length ? `<div class="en-next"><div><b>${rest.length} société${rest.length > 1 ? 's' : ''} sans prix juste</b><div class="en-logos">${rest.slice(0, 14).map(r => `<button type="button" data-open="${esc(r.sym)}" title="${esc(r.nom)}" aria-label="${esc(r.nom)}">${logo(r.logo, r.nom, 34)}</button>`).join('')}</div></div><button type="button" class="en-line" data-valo="${esc(rest[0].sym)}">Valoriser ${esc(rest[0].nom)}</button></div>` : ''}
     </section></div>`;
@@ -148,14 +152,15 @@ function render(){
   let body;
   try {
     st.rows = build(st.syms, st.q); const D = st.syms && UNIVERS_UI._state().D;
-    body = st.rows.length ? (ui.v === 'L' ? viewList() : ui.v === 'F' ? viewFam() : viewCmp()) : st.err ? '' : '<section class="ck-card"><p class="ck-note" role="status">Chargement de tes entreprises et de leurs cours…</p></section>';
+    body = st.rows.length ? (ui.v === 'L' ? viewList() : ui.v === 'F' ? viewFam() : ui.v === 'G' ? '<div id="enGrille"></div>' : viewCmp()) : st.err ? '' : '<section class="ck-card"><p class="ck-note" role="status">Chargement de tes entreprises et de leurs cours…</p></section>';
     const warn = [st.err && 'Entreprises non mises à jour : ' + st.err, st.mpErr && 'Portefeuille illisible, l’état « En portefeuille » peut manquer : ' + st.mpErr, st.etfErr && 'Vent des secteurs indisponible : ' + st.etfErr].filter(Boolean);
     el.innerHTML = `<div class="ck-page"><header class="en-head"><div><h1>Entreprises</h1><p class="dim">${D && st.rows.length ? (() => { const u = new Set(D.familles.flatMap(f => f.symbols)), a = st.rows.filter(r => u.has(r.sym)).length, x = st.rows.filter(r => !u.has(r.sym) && r.f).length, y = st.rows.length - a - x; return `${st.rows.length} valeurs : ${a} de Wolf Univers${x ? `, ${x} ajoutée${x > 1 ? 's' : ''} parce que j’ai déjà un prix juste` : ''}${y ? `, ${y} parce qu’elle${y > 1 ? 's sont' : ' est'} en portefeuille` : ''}`; })() : 'Wolf Univers, mes positions et mes prix'}${st.busy && st.rows.length ? ', mise à jour…' : ''}</p></div>
-        ${ui.v === 'C' ? '' : `<input type="search" id="enSearch" class="en-search" placeholder="Filtrer ma liste" aria-label="Filtrer ma liste" value="${esc(ui.q)}">`}</header>
-      <div class="en-tabs"><div role="group" aria-label="Vue">${[['L', 'Ma liste'], ['F', 'Par filière'], ['C', 'Comparer']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${ui.v === k}">${l}</button>`).join('')}</div>
+        ${ui.v === 'C' || ui.v === 'G' ? '' : `<input type="search" id="enSearch" class="en-search" placeholder="Filtrer ma liste" aria-label="Filtrer ma liste" value="${esc(ui.q)}">`}</header>
+      <div class="en-tabs"><div role="group" aria-label="Vue">${[['L', 'Ma liste'], ['F', 'Par filière'], ['G', 'Graphiques'], ['C', 'Comparer']].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${ui.v === k}">${l}</button>`).join('')}</div>
         <div class="en-tools">${[['pagePrix', 'Saisir mes prix'], ['pageComparaison', 'Graphiques comparés'], ['pageAtelier', 'Atelier']].map(([p, l]) => `<button type="button" class="ck-link" data-page="${p}">${l}</button>`).join('')}</div></div>
       ${warn.map(w => `<p class="ck-note err">${esc(w)}. <button type="button" class="ck-link" data-act="again">Réessayer</button></p>`).join('')}${body}
       ${K.persoOpen() || !st.rows.length ? '' : '<p class="dim small" style="margin:0">PEA et CTO verrouillés : seules les positions du Wolf Portfolio sont marquées « En portefeuille ».</p>'}</div>`;
+    if (ui.v === 'G' && $('enGrille')){ if (window.GRILLE) GRILLE.monter($('enGrille'), fams(), ui.fam, i => { ui.fam = i; }); else $('enGrille').innerHTML = '<p class="ck-note err">Les graphiques n’ont pas pu être chargés. Recharge la page.</p>'; }
     if (ui.v === 'C' && window.BLOCS) BLOCS.courbes($('enCourbes'), (ui.cmp || []).map(row).filter(Boolean));
   } catch(e){ console.error('Entreprises', e); el.innerHTML = `<div class="ck-page"><p class="ck-note err">La page n’a pas pu s’afficher (${esc(e.message)}).</p></div>`; }
 }
@@ -185,6 +190,7 @@ function init(){
     if (ui.v === 'L'){ $('enBody').innerHTML = listBody(); return; }
     const p = e.target.selectionStart; render(); const i = $('enSearch'); if (i){ i.focus(); i.setSelectionRange(p, p); } });
 }
+window.addEventListener('wolf:pipeline', render);
 init();
 window.ENTREPRISES_UI = { COLS, rows: build, gapBar, wind, isGold, onShow, _st: st, _ui: ui };
 })();

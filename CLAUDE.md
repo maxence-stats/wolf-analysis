@@ -80,15 +80,20 @@ fiche du sujet AVANT de toucher au code, et seulement celle-là** (index plus ba
 | Tableau de bord MSTR / Strategy, méthode Bitcoin, mise à jour du mardi | `docs/bitcoin-mstr.md` |
 | Mes portefeuilles, PEA, CTO, épargne, SCPI, taille de position | `docs/portefeuille.md` |
 | Mes thèses (suivi des positions) | `docs/theses.md` |
+| États des entreprises, bandeau Décision, export TradingView | `docs/pipeline.md` |
 | Portefeuille IA (ChatGPT, Claude, Gemini, Grok) | `docs/portefeuille-ia.md` |
 | Atelier d'analyses, import ChatGPT, écrans vidéo | `docs/atelier.md` |
 | Contrat d'échange de l'Atelier (`wolf-atelier/3`) | `docs/contrat-atelier-v3.md` |
 | Studio : miniatures, shorts, sommaire hebdo, parcours | `docs/studio.md` |
+| Ma vidéo (fiche par vidéo), Mes pubs, écrans de pub, chapitres | `docs/pubs-videos.md` |
 | Onglet 🎙 Le Live du mardi | `docs/live.md`, prompts : `docs/prompts-live-chatgpt.md` |
 | Publications (posts), logo de la marque | `docs/publications.md` |
 | Téléphone, site public, coffre chiffré | `docs/telephone.md` |
 | Wolf Univers, classement, tier list, analyse hebdo, watchlists | `docs/screener.md` |
+| Page Graphique, grille des graphiques d'une filière | `docs/graphique.md` |
 | Macroéconomie | `docs/macro.md` |
+| Simulateur taux et inflation | `docs/simulateur-taux.md` |
+| Face à son secteur, comparaison d'entreprises, classement des familles, climat | `docs/face-secteur.md` |
 | Cerveau numérique | `docs/cerveau.md` |
 | Dividende, alertes, idées, revue de la semaine | `docs/autres-onglets.md` |
 | Données TradingView : sources, champs, formules | `docs/donnees-tradingview.md` |

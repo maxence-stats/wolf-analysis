@@ -91,7 +91,7 @@ Code : `js/portefeuille-ia.js` (chargé après `app.js`, expose `window.IA_ENGIN
   validé avant toute écriture). « ✕ » retire un brouillon.
 - **Origine des courbes = lundi de la semaine de la PREMIÈRE transaction** (les 5 portefeuilles), ou lundi
   de la semaine en cours sans transaction (JAMAIS un « aperçu » sur des mois passés : jugé faux).
-- **PERFORMANCE = SUR L'ARGENT INVESTI, JAMAIS SUR LA RÉSERVE DE CASH** (décision de l'utilisateur : sur
+- **(ANCIEN, remplacé le 2026-12-23, voir « CALCUL ACTUEL ») PERFORMANCE = SUR L'ARGENT INVESTI, JAMAIS SUR LA RÉSERVE DE CASH** (décision de l'utilisateur : sur
   12 000 € de réserve, un achat de 100 € donnait des pourcentages absurdes). `config.capitalInitial`
   (défaut 12 000 €) n'est qu'une RÉSERVE qui finance les achats (éditable à tout moment). Formule :
   `perfInv = (valeur des positions + produit net des ventes − argent investi cumulé) / argent investi
@@ -102,6 +102,9 @@ Code : `js/portefeuille-ia.js` (chargé après `app.js`, expose `window.IA_ENGIN
   Défauts pour une NOUVELLE installation : réserve 12 000 €, frais 1 % (`fraisPct`), S&P 1 000 €/mois ;
   un fichier existant garde ses propres valeurs (réglages ⚙, jamais modifiés d'office : les données de
   l'utilisateur ne sont pas réécrites par une mise à jour).
+- **CALCUL ACTUEL (2026-12-23) : performance = gain ÷ capital de départ** (`config.capitalInitial`, 10 000 € par IA, jamais complété : choix de l'utilisateur).
+  Remplace « sur l'argent investi, jamais sur la réserve » décrit ci-dessus : ce pourcentage-là baissait à chaque achat. Vaut pour `metrics.perf`, les
+  courbes, le classement, la miniature et l'image. Un TWR ajouté le même jour a été retiré. Contrôle : ChatGPT 417 € = +4,17 %, S&P 500 +1,31 %.
 - **Miniature YouTube** (bouton « 🖼 Miniature YouTube », `buildThumbnail(dark)`/`exportThumbnail()`) : visuel COMPACT
   2000x1200 à poser dans un COIN d'une miniature (décision de l'utilisateur : il ne prend pas toute la place) — une seule
   courbe (4 IA, pas de S&P), sans axes ni date ni tableau, courbes épaisses + gros logos + gros pourcentages lisibles réduits.

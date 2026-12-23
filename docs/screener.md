@@ -12,7 +12,9 @@ Une ligne par filière, 4 cases dans l'ordre voulu : À acheter (sous mon prix j
 secteur (`PRIX_UI.pubItems`, réaliste) puis Valorisation (`objectifsFile.courant`, base × multiple réaliste, − dette nette en EV/EBITDA) ;
 sans prix juste = bande « À valoriser » de la filière. Tendance = cours vs `SMA30|1W` et pente (`SMA30[1]|1W`) du scanner public.
 TradingView sert seulement aux cours, logos, semaine (`Perf.W`), 1 an, plus haut 52 sem. Clic sur un logo = fiche : ★ épingler, case
-forcée à la main (✎), « Ouvrir l'analyse », « Faire / Revoir ma valorisation ». Choix dans localStorage `wolfUnivers` (dans `KEYS`).
+forcée à la main (✎). **Tirer un logo** dans une case, ou sur son en-tête qui reste en haut, fait la même chose (2026-12-22) ; dans « À valoriser », sur
+« rangement automatique » ou dans la case que l'appli aurait choisie, le choix à la main est retiré. Seule porte : `placer`, avec « ↶ Annuler » ;
+l'événement `wolf:univers` prévient les listes À acheter / Juste prix / Je surveille du graphique (`docs/graphique.md`). « Ouvrir l'analyse », « Faire / Revoir ma valorisation ». Choix dans localStorage `wolfUnivers` (dans `KEYS`).
 « Seulement ce qui m'intéresse » = À acheter + Je surveille. Taille des logos selon le nombre par case (l / m / s), 2 colonnes
 sous 1 100 px, 1 sous 600 px.
 **Carte de chaleur** (bouton « 🔥 Carte de chaleur », `U.view`) : filières triées de la plus forte à la plus faible, une case par
@@ -25,7 +27,7 @@ dessinées sur canvas (couverture, les 15 filières, une page par filière : log
 Descriptions des filières : `LEAD_DESC`. Cases mémorisées chaque semaine (`U.hist`, 8 semaines, `recordWeek`) → `UNIVERS_UI.changes()`.
 **Short « 📘 Guide Wolf Univers »** (Studio, `FMT.univers`) : carte de chaleur, liste des filières, pages du guide (dessin de la fiche
 thèse réutilisé) + « lien juste en dessous », « Quelle filière te tente ? ». Lien du guide à coller dans ses réglages (`p.url`).
-**🎥 Studio › Analyse hebdo** (`js/analyse-hebdo.js`, CSS `.hb-*`) : déroulé de la vidéo construit depuis le Sommaire hebdo choisi : sommaire
+**Remplacé le 2026-12-23 par « Préparer ma vidéo » (`docs/studio.md`) ; reste accessible par « Ancien tournage ».** **🎥 Studio › Analyse hebdo** (`js/analyse-hebdo.js`, CSS `.hb-*`) : déroulé de la vidéo construit depuis le Sommaire hebdo choisi : sommaire
 plein écran → Taux et cycle → Rotation sectorielle (celle de l'utilisateur, inchangée) → Wolf Univers (carte de chaleur) → Wolf Portfolio →
 une séquence par entreprise (portefeuille puis watchlist) → conclusion. Durée visée (15 min par défaut), temps restant partagé entre les
 entreprises, ce qu'il y a à dire calculé (Wolf Univers, écart au prix juste), notes. « 🎬 Lancer le tournage » = barre en bas sur tous les
@@ -38,12 +40,23 @@ Secteur, Watchlist et Listes TradingView retirés de la navigation (code gardé)
 
 ### Screener → Classement du Wolf Univers (fait, 2026-12-21)
 `js/classement-univers.js` (`window.CLASSEMENT_UNIVERS`, CSS `.clu-*`, racine `#cluRoot`, relu par `switchPage`). Limité aux entreprises de
-`data/tv-univers.json` ; l'ancien Classement (~2 600 du scanner) est MASQUÉ (`hidden`), code gardé. Deux cartes :
+`data/tv-univers.json` ; l'ancien Classement (~2 600 du scanner) est MASQUÉ (`hidden`), code gardé. Deux vues, en cartes (`.cl-*` dans
+cockpit.css, 2026-12-22, le tableau faisait brouillon), 24 cartes puis « Voir les autres » :
 - **Dividendes** (scanner public TradingView) : rendement, croissance du dividende 5 ans (`dps_common_stock_prim_issue_fy_h`), hausses
-  d'affilée (`continuous_dividend_growth`), part du bénéfice versée (12 mois, sinon exercice, sinon rendement × PER ; « perte » si PER ≤ 0),
+  d'affilée (`continuous_dividend_growth`), **payout ratio** (nom demandé par l'utilisateur, « part du bénéfice versée » dessous ; 12 mois, sinon exercice, sinon rendement × PER ; « perte » si PER ≤ 0),
   verdict Solide (≤ 70 % versé, ≥ +3 %/an sur 5 ans, ≥ 5 hausses) / Fragile (> 90 % versé ou dividende en baisse) / À surveiller. Foncières
   (`industry` REIT) : part versée non jugée. Tri Rendement / Croissance / Hausses, filtre Tous / ≥ 2 % / Solides, filière.
-- **Valorisation** = cours face aux OBJECTIFS DE PRIX de l'onglet Valorisation (choix de l'utilisateur, PAS les fiches thèse) : réglages
+  Filtre Les deux / PEA / CTO seulement (2026-12-23, `S.cpte`, `peaOk`) : pays du siège TradingView (`country_code_fund`) dans `PEA_ELIGIBLE_COUNTRIES` (app.js), hors foncières ; approximation signalée à l'écran. Ne lit jamais les positions de l'utilisateur.
+  **Wolf Univers / Tout le marché (2026-12-23, `S.src`, `loadMarche`)** : le 2e ajoute les grandes entreprises à dividende « historique » (UE/EEE ≥ 5 Md€ ; US, GB, CH, CA, JP, AU ≥ 10 Md€ ;
+  dividende versé ≥ 8 des 10 derniers exercices), lues au clic sur le scanner TradingView ; filtre par secteur au lieu de la filière. Wolf Univers n'est pas modifié ; ses entreprises y sont toutes, marquées ★, et toutes les cartes s'affichent d'un coup (24 en vue Wolf Univers).
+  « À vérifier » (`alerte`) : rendement 12 mois > 1,25 × celui du dernier exercice (ex. Crédit Agricole 11 % contre 7,2 %), ou dernier dividende > 1,5 × la médiane des 3 d'avant ; jamais « Solide » dans ce cas.
+  Cartes allégées le 2026-12-23 (`.cl-d`, « trop lourd » pour les vidéos) : grand logo, rendement en gros, payout ratio en simple pourcentage ; barre du payout,
+  petites barres des hausses et sous-titre retirés (explications au survol et dans la phrase du haut).
+  Bouton « + Ajouter au portefeuille » sous chaque carte (2026-12-23) : voir Portefeuille dividendes, `docs/autres-onglets.md`.
+- **Face à mes prix : DÉPLACÉE dans Wolf Univers le 2026-12-23** (3e bouton de vue, `U.view = 'prix'`, `#unPrix`, dessinée par `CLASSEMENT_UNIVERS.monterPrix`) ;
+  Classement ne garde que les dividendes. « Seulement ce qui m'intéresse » = au départ, masque ici les trop chères (> +10 %). Filtre par filière. Une ligne avec les logos (milieu = mon prix juste, bornée à ±60 %, `ligneDesPrix`), puis les cartes. Depuis le 2026-12-22,
+  la fiche de Prix par secteur passe d'abord (`fichePrix`, mêmes chiffres que Wolf Univers, 3 scénarios et prix max) ; sinon les OBJECTIFS DE PRIX
+  de l'onglet Valorisation (PAS les fiches thèse) : réglages
   en cours (`objectifsFile.courant`, méthode la plus récente), sinon dernier objectif enregistré ; scénario réaliste, prix juste = base ×
   multiple ; base corrigée par l'utilisateur (`r.fcf`, `valorisationFcfOverrides`), sinon déduite du ratio du jour (FCF/action = cours ÷ P/FCF,
   vérifié LVMH 30,43 € → 548 €) ; EV/EBITDA en rapports (sans souci de devise). Sous le prix juste en ROUGE, au-dessus en VERT (convention
@@ -88,3 +101,9 @@ entreprise sans scroller.
 - Logos cliquables → ramènent sur l'onglet Analyse avec l'entreprise sélectionnée
   (délégation d'événements sur `data-nom`, pas d'attribut `onclick` inline — voir
   "Bugs corrigés" ci-dessous)
+
+## Ouverture rapide de Wolf Univers (2026-12-23)
+- Wolf Univers et « Face à mes prix » / Classement affichent d'abord la **dernière copie** des cours, avec sa date et « mise à jour en cours », puis TradingView la remplace.
+- `WOLF_COPIE` (`js/univers.js`) : Cache du navigateur, pas `localStorage` (place réservée à ses données). Recalculable, jamais sauvegardée.
+- Une copie ne sert jamais à un export ni à la mémoire des semaines (`vieux`). TradingView en panne : la copie reste, avec sa date et l'erreur.
+- Cours relus au bout d'1 minute (cases, chaleur) ou de 5 minutes (Face à mes prix, Classement), seulement quand on ouvre la page.

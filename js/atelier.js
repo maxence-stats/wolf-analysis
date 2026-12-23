@@ -2053,7 +2053,7 @@ const DOCU = {
         const ys = tags.map(t => t.ty).filter(y => y >= y1 - 1 && y <= y2 + 1).sort((a, b) => a - b); let best = (y1 + y2) / 2, gap = -1;
         for (let i = 1; i < ys.length; i++) if (ys[i] - ys[i - 1] > gap){ gap = ys[i] - ys[i - 1]; best = (ys[i] + ys[i - 1]) / 2; }
         side += '<div class="dk-brk ' + (up ? 'up' : 'down') + ' dk-pop" style="top:' + y1.toFixed(1) + 'px;height:' + Math.max(4, y2 - y1).toFixed(1) + 'px;animation-delay:3.2s"></div>' +
-          (gap >= 44 || ys.length < 2 ? '<div class="dk-ec ' + (up ? 'up' : 'down') + ' dk-pop" style="top:' + best.toFixed(1) + 'px;animation-delay:3.3s">' + (up ? '−' : '+') + dkT(o.V.ecart) + '</div>' : '');
+          (tags.every(t => Math.abs(t.ty - best) >= 46) ? '<div class="dk-ec ' + (up ? 'up' : 'down') + ' dk-pop" style="top:' + best.toFixed(1) + 'px;animation-delay:3.3s">' + (up ? '−' : '+') + dkT(o.V.ecart) + '</div>' : '');
       }
     }
     const up = o.ecart != null && o.ecart < 0;
@@ -2167,7 +2167,7 @@ function scrGo(k){
   const list = ecranList(); if (!ui.scr || k < 0 || k >= list.length) return;
   ui.scr.i = k;
   const st = $('awEcrStage');
-  if (document.fullscreenElement && st){ st.innerHTML = scrBox(list[k], 'stage fs'); fitScreens(st); updatePrompteur(); const host = pres ? pres.box : $('awBody'); const nav = host && host.querySelector('.aw-tour-nav .at-faint'); if (nav) nav.textContent = 'Écran ' + (k + 1) + ' sur ' + list.length; return; }
+  if (st && document.fullscreenElement === st){ st.innerHTML = scrBox(list[k], 'stage fs'); fitScreens(st); updatePrompteur(); const host = pres ? pres.box : $('awBody'); const nav = host && host.querySelector('.aw-tour-nav .at-faint'); if (nav) nav.textContent = 'Écran ' + (k + 1) + ' sur ' + list.length; return; }
   renderEcrans(pres ? pres.box : $('awBody'));
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement){ const st = $('awEcrStage'); if (st){ const b = st.querySelector('.aw-scrbox'); if (b){ b.classList.remove('fs'); b.style.height = ''; const s = b.firstElementChild; if (s){ s.style.left = ''; s.style.top = ''; } } setTimeout(() => fitScreens(), 60); } } });
@@ -3067,18 +3067,21 @@ async function snapshot(){
 /* DIAPORAMA SEUL (2026-12-22, « l'Atelier, je l'aime pas ; le diaporama, je le veux pour tout ») : les écrans du dossier s'ouvrent
    par-dessus la page, sans passer par l'Atelier. Échap ou « Fermer » : retour exact là où on était. */
 let pres = null;
-async function presenter(noms){
-  if (!D) await load(); if (!D || pres) return;
-  const N = [].concat(noms).map(norm), d = Object.values(D.docs).find(x => x.type === 'entreprise' && N.includes(norm(x.titre)) && ecranList(ver(x)).length); if (!d) return;
+async function presenter(noms, hote){   // hote : les écrans s'affichent dans cette case (parcours vidéo), sans barre ni fenêtre par-dessus ; renvoie false s'il n'y a pas de diaporama
+  if (!D) await load(); if (!D || pres) return false;
+  const N = [].concat(noms).map(norm), d = Object.values(D.docs).find(x => x.type === 'entreprise' && N.includes(norm(x.titre)) && ecranList(ver(x)).length); if (!d) return false;
+  if (hote){ const w = document.createElement('div'), box = document.createElement('div'); w.className = 'dp-in at-root'; w.append(box); hote.replaceChildren(w); pres = { box, w, dans: true, view: ui.view, docId: ui.docId, scr: ui.scr }; ui.docId = d.id; ui.view = 'ecrans'; ui.scr = null; renderEcrans(box); return true; }
   const box = document.createElement('div'), bar = document.createElement('div'), w = document.createElement('div'); w.className = 'dp-over at-root'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Diaporama de ' + d.titre);
   bar.className = 'dp-bar'; bar.innerHTML = '<b>' + esc(d.titre) + '</b><button type="button" data-dp="notes">Mes notes à dire</button><button type="button" data-dp="x">Fermer</button>';
   pres = { box, w, view: ui.view, docId: ui.docId, scr: ui.scr, focus: document.activeElement }; ui.docId = d.id; ui.view = 'ecrans'; ui.scr = null;
   w.append(bar, box); document.body.append(w); document.documentElement.classList.add('dp-on');
   bar.onclick = e => { const k = e.target.dataset.dp; if (k === 'x') fermer(); else if (k === 'notes') openPrompteur(); };
-  renderEcrans(box); bar.querySelector('[data-dp=x]').focus();
+  renderEcrans(box); bar.querySelector('[data-dp=x]').focus(); return true;
 }
-function fermer(){ if (!pres) return; const p = pres; pres = null; if (document.fullscreenElement) document.exitFullscreen(); p.w.remove(); document.documentElement.classList.remove('dp-on'); ui.docId = p.docId; ui.view = p.view; ui.scr = p.scr; if (p.focus && p.focus.isConnected) p.focus.focus(); }
-document.addEventListener('keydown', e => { if (pres && e.key === 'Escape' && !document.fullscreenElement && !ui.edit) fermer(); });
+// Parcours vidéo : avance d'un écran, faux quand on est au bout
+function pas(d){ const n = pres && ui.scr ? ui.scr.i + d : -1; if (n < 0 || n >= ecranList().length) return false; scrGo(n); return true; }
+function fermer(){ if (!pres) return; const p = pres; pres = null; if (!p.dans){ if (document.fullscreenElement) document.exitFullscreen(); document.documentElement.classList.remove('dp-on'); } p.w.remove(); ui.docId = p.docId; ui.view = p.view; ui.scr = p.scr; if (p.focus && p.focus.isConnected) p.focus.focus(); }
+document.addEventListener('keydown', e => { if (pres && !pres.dans && e.key === 'Escape' && !document.fullscreenElement && !ui.edit) fermer(); });
 let ensureP = null;   // lecture des dossiers sans ouvrir l'onglet (fiche entreprise : « dossier ouvert ? »)
-window.ATELIER_UI = { ensure: () => D ? Promise.resolve() : (ensureP = ensureP || load().finally(() => { ensureP = null; })), onShow, openFor, presenter, snapshot, tvRowsFor, addYearEndPrices, hasDoc: name => !!(D && Object.values(D.docs).some(x => x.type === 'entreprise' && norm(x.titre) === norm(name))), hasEcrans: name => { const d = D && Object.values(D.docs).find(x => x.type === 'entreprise' && norm(x.titre) === norm(name)); return !!(d && ecranList(ver(d)).length); }, _state: () => ({ D, ui, RO }), _test: { migrateVersion, resolveBind, seriesData, keyFigure, addCard, openBig, valoRes, coursNow, importCreate, renderImport, ecranList, scrGo, fitScreens } };
+window.ATELIER_UI = { ensure: () => D ? Promise.resolve() : (ensureP = ensureP || load().finally(() => { ensureP = null; })), onShow, openFor, presenter, pas, fermer, ou: () => pres && ui.scr ? [ui.scr.i + 1, ecranList().length] : null, snapshot, tvRowsFor, addYearEndPrices, hasDoc: name => !!(D && Object.values(D.docs).some(x => x.type === 'entreprise' && norm(x.titre) === norm(name))), hasEcrans: name => { const d = D && Object.values(D.docs).find(x => x.type === 'entreprise' && norm(x.titre) === norm(name)); return !!(d && ecranList(ver(d)).length); }, _state: () => ({ D, ui, RO }), _test: { migrateVersion, resolveBind, seriesData, keyFigure, addCard, openBig, valoRes, coursNow, importCreate, renderImport, ecranList, scrGo, fitScreens } };
 })();

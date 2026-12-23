@@ -65,7 +65,7 @@
     if (!principale){
       return `<div class="ft-old">${p1 ? `<a href="${pdf || p1}" target="_blank" rel="noopener"><img src="${p1}" alt=""></a>` : ''}
         <div class="ft-old-txt"><b>${esc(fdate(f.date))}</b><span class="ft-pill" style="--c:${v[1]}">${esc(v[0])}</span>
-        <span>cours ${esc(money(f.cours, f.devise))} · réaliste ${esc(money(j.real, f.devise))}</span></div>
+        <span>cours ${esc(money(f.cours, f.devise))} · ${f.prix_max ? 'prix max ' : ''}réaliste ${esc(money(j.real, f.devise))}</span></div>
         <div class="ft-old-act">${pdf ? `<a class="ft-btn" href="${pdf}" target="_blank" rel="noopener">📄 PDF</a>` : ''}${del}</div></div>`;
     }
     return `<div class="ft-main">
@@ -73,7 +73,7 @@
       <div class="ft-info">
         <div class="ft-date">Fiche thèse du ${esc(fdate(f.date))}</div>
         <div class="ft-verdict"><span class="ft-pill big" style="--c:${v[1]}">${esc(v[0])}</span>
-          <span>cours ${esc(money(f.cours, f.devise))}${ec ? ` · <b>${esc(ec)}</b> vs mon prix juste réaliste` : ''}</span></div>
+          <span>cours ${esc(money(f.cours, f.devise))}${ec ? ` · <b>${esc(ec)}</b> vs mon ${f.prix_max ? `prix max réaliste (${Number(f.prix_max).toLocaleString('fr-FR')} %/an)` : 'prix juste réaliste'}` : ''}</span></div>
         <div class="ft-justes">
           <span style="--c:#F08488">Pessimiste <b>${esc(money(j.pess, f.devise))}</b></span>
           <span style="--c:#F2C43D">Réaliste <b>${esc(money(j.real, f.devise))}</b></span>

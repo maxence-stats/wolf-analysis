@@ -335,7 +335,7 @@ function computeMetrics(model, cfg, now, series){
     total: now.total, gainEur: gain, gainPct: cfg.capitalInitial > EPS ? gain / cfg.capitalInitial * 100 : 0,
     cash: now.cash, cashPct: now.total > EPS ? now.cash / now.total * 100 : 0,
     invested: now.invested, unrealized: now.unrealized, realized: model.realizedTotal, dividends: model.dividendsTotal, fees: model.feesTotal || 0,
-    investedTotal, proceeds, gainInv, positionsValue: now.positionsValue, perfInv: investedTotal > EPS ? gainInv / investedTotal * 100 : null,
+    investedTotal, proceeds, gainInv, positionsValue: now.positionsValue, perf: investedTotal > EPS && cfg.capitalInitial > EPS ? gainInv / cfg.capitalInitial * 100 : null,
     nPositions: now.positions.length, nTrades: model.active.length,
     winners: withPnl.filter(p => p.pnlEur > 0).length, withPnl: withPnl.length, best, worst,
     maxDrawdown: series && series.length ? maxDrawdownPct(series) : 0
@@ -819,10 +819,11 @@ async function recompute(){
     const built = buildSeries(model, ctx, dates);
     const series = built.map((v, i) => i < startIdx ? null : v);
     if (series.length) series[series.length - 1] = now.total;
-    // Performance sur l'ARGENT INVESTI (et non sur la réserve de cash) : (positions + produit des ventes - investi) / investi
+    // Performance sur le CAPITAL DE DÉPART (10 000 € par IA, jamais complété, 2026-12-23) : (positions + produit des ventes - investi) / capital.
+    // L'argent pas encore placé compte : acheter de plus en plus ne fait plus bouger le pourcentage.
     const posS = built.pos.slice();
     if (posS.length) posS[posS.length - 1] = now.positionsValue;
-    const perf = dates.map((d, i) => built.inv[i] > EPS ? (posS[i] + built.proc[i] - built.inv[i]) / built.inv[i] * 100 : null);
+    const perf = dates.map((d, i) => built.inv[i] > EPS ? (posS[i] + built.proc[i] - built.inv[i]) / c.capitalInitial * 100 : null);
     byKey[k] = { model, now, series, perf, metrics: computeMetrics(model, c, now, series.slice(startIdx)), analysis: analyzePurchases(model, ctx, now, dates, benchVals) };
     model.errors.forEach(e => warnings.push(AI_INFO[k].label + ' : ' + e));
     model.warnings.forEach(e => warnings.push(AI_INFO[k].label + ' : ' + e));
@@ -1174,7 +1175,7 @@ function tilesHtml(key){
   const tile = (k, v, sub, c) => `<div class="ratio-card"><div class="k">${k}</div><div class="v ${c || ''}">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
   return `<div class="portfolio-summary ia-tiles">
     ${tile('Argent investi', eur(m.investedTotal, 0), 'cumulé, frais inclus · ' + nBuys + ' achat' + (nBuys > 1 ? 's' : ''))}
-    ${tile('Performance', m.perfInv == null ? 'N/D' : pct(m.perfInv, 2), 'gain ÷ argent investi', cls(m.gainInv))}
+    ${tile('Performance', m.perf == null ? 'N/D' : pct(m.perf, 2), 'gain ÷ ' + eur(cfg().capitalInitial, 0) + ' de départ', cls(m.gainInv))}
     ${tile('Gain total', signedEur(m.gainInv, 2), 'latent + réalisé, frais déduits', cls(m.gainInv))}
     ${tile('Valeur des positions', eur(m.positionsValue, 0), m.nPositions + ' position' + (m.nPositions > 1 ? 's' : ''))}
     ${tile('Cash de réserve', eur(m.cash, 0), 'sur ' + eur(cfg().capitalInitial, 0))}
@@ -1339,7 +1340,7 @@ function compareHtml(){
     return `<div class="ia-rank${isRef ? ' ia-rank-ref' : ''}">
       <div class="ia-rank-n">${isRef ? '—' : i + 1}</div>${aiLogoHtml(key, 40)}
       <div class="ia-rank-name"><b>${esc(label)}</b><span class="ia-dim">${esc(sub)}</span></div>
-      <div class="ia-rank-val"><b class="${cls(m.gainInv)}">${m.perfInv == null ? 'N/D' : pct(m.perfInv, 2)}</b><span class="${cls(m.gainInv)}">${m.investedTotal > 0 ? signedEur(m.gainInv, 2) + ' sur ' + eur(m.investedTotal, 0) + ' investis' : 'rien investi pour l\'instant'}</span></div>
+      <div class="ia-rank-val"><b class="${cls(m.gainInv)}">${m.perf == null ? 'N/D' : pct(m.perf, 2)}</b><span class="${cls(m.gainInv)}">${m.investedTotal > 0 ? signedEur(m.gainInv, 2) + ' sur ' + eur(c.capitalInitial, 0) + ' de départ' : 'rien investi pour l\'instant'}</span></div>
       ${extra}
       <div class="ia-rank-meta"><span>${m.nPositions} position${m.nPositions > 1 ? 's' : ''} · ${eur(m.positionsValue, 0)}</span><span>cash ${eur(m.cash, 0)}</span><span>${m.nTrades} opération${m.nTrades > 1 ? 's' : ''}</span></div>
       ${tail}
@@ -1348,7 +1349,7 @@ function compareHtml(){
     </div>`;
   };
   const rows = AI_KEYS.slice().sort((a, b) => {
-    const pa = computed.byKey[a].metrics.perfInv, pb = computed.byKey[b].metrics.perfInv;
+    const pa = computed.byKey[a].metrics.perf, pb = computed.byKey[b].metrics.perf;
     return (pb == null ? -Infinity : pb) - (pa == null ? -Infinity : pa);
   });
   const rank = rows.map((k, i) => rankRow(k, i, false)).join('') + rankRow(SP_KEY, 0, true);
@@ -1366,11 +1367,11 @@ function compareHtml(){
   return `<div class="ia-week"><b>Cette semaine (${cur}) :</b> ${pills} <span class="ia-dim">·</span> ${spPill}</div>
     <div class="ia-ranking">${rank}</div>
     <div class="chart-card ia-chart-card">
-      <div class="chart-card-head"><div><h3>Performance de l'argent investi</h3><p>${preview ? 'Aucune transaction pour l\'instant : les courbes démarrent au premier achat.' : 'Gain ÷ argent réellement investi (frais inclus), cumulé depuis le début. Le cash de réserve n\'entre pas dans le calcul.'}</p></div>
+      <div class="chart-card-head"><div><h3>Performance depuis le départ</h3><p>${preview ? 'Aucune transaction pour l\'instant : les courbes démarrent au premier achat.' : 'Gain ÷ ' + eur(c.capitalInitial, 0) + ' de départ, frais inclus. L\'argent pas encore placé compte aussi.'}</p></div>
         <div class="ia-ranges">${ranges.map(([k, l]) => `<button type="button" class="${range === k ? 'active' : ''}" data-ia-action="range" data-r="${k}">${l}</button>`).join('')}</div></div>
       <div class="chart-holder" style="height:420px;"><canvas id="iaCompareChart"></canvas></div>
     </div>
-    <p class="ia-foot">Performance = (valeur des positions + produit des ventes − argent investi) ÷ argent investi, frais inclus, sans dividendes. Le portefeuille « S&amp;P 500 » est un ETF distribuant (dividendes non comptés) alimenté à la main, comme les IA. « pt / achat vs S&amp;P » = performance moyenne de chaque achat moins celle du même montant placé dans l'indice S&amp;P 500 le même jour.</p>`;
+    <p class="ia-foot">Performance = gain ÷ ${eur(c.capitalInitial, 0)} de départ, frais inclus, sans dividendes : l’argent pas encore placé compte, donc un nouvel achat ne change pas le pourcentage. Le portefeuille « S&amp;P 500 » est un ETF distribuant (dividendes non comptés) alimenté à la main, comme les IA. « pt / achat vs S&amp;P » = performance moyenne de chaque achat moins celle du même montant placé dans l'indice S&amp;P 500 le même jour.</p>`;
 }
 function aiHtml(key){
   const p = S.portfolios[key];
@@ -1427,7 +1428,7 @@ function settingsHtml(){
       <label class="ia-field"><span>Frais fixes par transaction (€)</span><input type="text" inputmode="decimal" id="iaSetFeeFix" value="${esc(String(c.fraisFixes || 0))}"></label>
       <label class="ia-field"><span>Frais proportionnels (% du montant)</span><input type="text" inputmode="decimal" id="iaSetFeePct" value="${esc(String(c.fraisPct || 0))}"></label>
     </div>
-    <div class="ia-form-hint">La réserve sert uniquement à financer les achats : la performance est calculée sur l'argent réellement investi, jamais sur la réserve.${locked ? ' La date de départ est verrouillée dès qu\'une opération existe.' : ''}</div>
+    <div class="ia-form-hint">C'est le capital de départ de chaque IA : la performance = gain ÷ ce montant. Le changer change donc tous les pourcentages.${locked ? ' La date de départ est verrouillée dès qu\'une opération existe.' : ''}</div>
     <div class="ia-form-grid">${AI_KEYS.map(k => `<label class="ia-field"><span>Modèle — ${esc(AI_INFO[k].label)}</span><input type="text" data-set-model="${k}" value="${esc(S.portfolios[k].modele || '')}" placeholder="ex. GPT-5"></label>`).join('')}</div>
     <label class="ia-field ia-field-wide"><span>Stratégie donnée aux 4 IA (mémo)</span><textarea id="iaSetStrat" rows="3" placeholder="Le texte de stratégie que tu donnes à chaque IA…">${esc(c.strategie || '')}</textarea></label>
     <div class="ia-form-hint">Hypothèses de calcul : frais selon tes réglages (0 par défaut, modifiables à chaque opération), dividendes non comptés (ni pour les IA, ni pour le S&P 500 pris en indice de cours), actions fractionnées possibles, aucun versement après le départ. Données : <code>data/portefeuille-ia/portefeuilles.json</code> (copies datées dans <code>backups/</code>).</div>
@@ -1727,8 +1728,8 @@ async function exportImage(){
   c.fillStyle = '#0D1013'; c.fillRect(0, 0, W, H);
   c.fillStyle = '#E9EBEE'; c.font = `700 34px ${font}`; c.fillText('Portefeuille IA — qui investit le mieux ?', 50, 66);
   c.fillStyle = '#8B93A0'; c.font = `500 18px ${font}`;
-  c.fillText(`${fmtDate(cfg().dateDepart)} → ${fmtDate(isoToday())} · performance de l'argent investi, frais inclus, en euros`, 50, 98);
-  const rows = PF_KEYS.map(k => ({ k, m: computed.byKey[k].metrics })).sort((a, b) => (b.m.perfInv == null ? -Infinity : b.m.perfInv) - (a.m.perfInv == null ? -Infinity : a.m.perfInv));
+  c.fillText(`${fmtDate(cfg().dateDepart)} → ${fmtDate(isoToday())} · gain sur ${eur(cfg().capitalInitial, 0)} de départ, frais inclus, en euros`, 50, 98);
+  const rows = PF_KEYS.map(k => ({ k, m: computed.byKey[k].metrics })).sort((a, b) => (b.m.perf == null ? -Infinity : b.m.perf) - (a.m.perf == null ? -Infinity : a.m.perf));
   const imgs = await Promise.all(rows.map(r => loadImg(AI_INFO[r.k].logo)));
   rows.forEach((r, i) => {
     const y = 130 + i * 74;
@@ -1739,7 +1740,7 @@ async function exportImage(){
     c.fillStyle = '#E9EBEE'; c.font = `700 24px ${font}`; c.fillText(S.portfolios[r.k].label || AI_INFO[r.k].label, 190, y + 40);
     c.textAlign = 'right';
     c.font = `700 26px ${font}`; c.fillStyle = '#E9EBEE'; c.fillText(r.m.investedTotal > 0 ? eur(r.m.investedTotal, 0) + ' investis' : 'rien investi', 1010, y + 41);
-    c.fillStyle = (r.m.gainInv || 0) >= 0 ? '#4FD1A5' : '#E5636B'; c.fillText(r.m.perfInv == null ? 'N/D' : pct(r.m.perfInv, 2), 1190, y + 41);
+    c.fillStyle = (r.m.gainInv || 0) >= 0 ? '#4FD1A5' : '#E5636B'; c.fillText(r.m.perf == null ? 'N/D' : pct(r.m.perf, 2), 1190, y + 41);
     c.font = `500 18px ${font}`; c.fillStyle = '#8B93A0'; c.fillText(r.m.nPositions + ' pos.', 1330, y + 40);
     c.textAlign = 'left';
   });

@@ -3902,8 +3902,8 @@ function portfolioSegmentLogosPlugin(){
       const dataset = chart.data.datasets[0];
       const total = dataset.data.reduce((a, b) => a + b, 0);
       const ctx = chart.ctx;
-      const badgeSize = 44; // agrandi (34→44), demande explicite — layout.padding recalculé en conséquence sur les 2 configs qui utilisent ce plugin (voir ci-dessous)
-      const lineGap = 6, lineLen = 22;
+      const badgeSize = dataset._badge || 44; // _badge : pastilles plus petites (camembert de l'Accueil) ; agrandi (34→44), demande explicite — layout.padding recalculé en conséquence sur les 2 configs qui utilisent ce plugin (voir ci-dessous)
+      const lineGap = dataset._badge ? 4 : 6, lineLen = dataset._badge ? 10 : 22;
       meta.data.forEach((arc, i) => {
         const pct = total ? dataset.data[i] / total : 0;
         if (pct < 0.02) return; // segment trop fin pour un callout lisible
@@ -5771,14 +5771,16 @@ const DIVIDEND_BASELINE_URL = 'data/dividende.json';
 // de `totalCapital`, pour ne pas perturber migrateDividendPortfolioToPercent().
 // growthCustom[nom] : % de croissance saisi librement par l'utilisateur (voir champ
 // "Perso" de growthWindowBadgesHtml()), utilisé quand growthWindows[nom] === 'custom'.
-let dividendPortfolioStore = { positions: {}, totalCapital: 0, growthWindows: {}, growthCustom: {} };
+// syms[nom] : symbole TradingView. egal : parts égales tant qu'aucune part n'est réglée à la main. sim : réglages de la projection.
+// v: 2 = positions en % (jamais reconverties). growthWindows / growthCustom : anciens réglages, gardés mais plus utilisés.
+let dividendPortfolioStore = { v: 0, positions: {}, syms: {}, egal: true, sim: {}, totalCapital: 0, growthWindows: {}, growthCustom: {} };
 
 // Migration : les stores existants (créés avant ce changement) ont positions[nom] en €
 // bruts — reconvertit en % du total (déduit de la somme existante) une seule fois, sans
 // perte de répartition relative. Détectée par l'absence de totalCapital > 0.
 function migrateDividendPortfolioToPercent(){
   const noms = Object.keys(dividendPortfolioStore.positions);
-  if (!noms.length || dividendPortfolioStore.totalCapital) return;
+  if (dividendPortfolioStore.v === 2 || !noms.length || dividendPortfolioStore.totalCapital) return;
   const sum = noms.reduce((s, n) => s + (dividendPortfolioStore.positions[n] || 0), 0);
   if (!sum) return;
   dividendPortfolioStore.totalCapital = sum;
@@ -5786,14 +5788,30 @@ function migrateDividendPortfolioToPercent(){
   persistDividendPortfolioLocal();
 }
 
-function addDividendPosition(nom){
-  if (dividendPortfolioStore.positions[nom] != null) return;
-  dividendPortfolioStore.positions[nom] = 10;
+// Parts égales, au dixième ; le reste de l'arrondi va aux premières lignes pour faire 100 pile.
+function dividendPartsEgales(){
+  const P = dividendPortfolioStore.positions, noms = Object.keys(P), n = noms.length; if (!n) return;
+  const base = Math.floor(1000 / n), reste = 1000 - base * n;
+  noms.forEach((x, i) => { P[x] = (base + (i < reste ? 1 : 0)) / 10; });
+}
+// Parts égales au départ ; dès qu'une part est réglée à la main, une nouvelle entreprise prend ce qui reste (10 % au plus) sans toucher aux autres.
+function addDividendPosition(nom, sym){
+  const S = dividendPortfolioStore, P = S.positions;
+  if (P[nom] != null){ if (!sym || !S.syms[nom] || S.syms[nom] === sym) return; nom += ' (' + sym.split(':').pop() + ')'; if (P[nom] != null) return; }
+  if (!Object.keys(P).length){ S.egal = true; if (!(S.totalCapital > 0)) S.totalCapital = 10000; }
+  const place = Object.values(P).reduce((t, v) => t + (v || 0), 0);
+  P[nom] = Math.round(Math.max(0, Math.min(10, 100 - place)) * 10) / 10; if (sym) S.syms[nom] = sym;
+  if (S.egal) dividendPartsEgales();
   persistDividendPortfolioLocal();
 }
 
 function mergeDividendPortfolio(extra){
   if (!extra || !extra.positions) return;
+  const vide = !Object.keys(dividendPortfolioStore.positions).length;
+  if (extra.v === 2) dividendPortfolioStore.v = 2;
+  if (vide) dividendPortfolioStore.egal = extra.egal === true || !Object.keys(extra.positions).length;   // anciennes données : parts réglées à la main
+  dividendPortfolioStore.syms = Object.assign({}, extra.syms, dividendPortfolioStore.syms);
+  dividendPortfolioStore.sim = Object.assign({}, extra.sim, dividendPortfolioStore.sim);
   Object.keys(extra.positions).forEach(k => {
     if (dividendPortfolioStore.positions[k] == null) dividendPortfolioStore.positions[k] = extra.positions[k];
   });
@@ -5810,24 +5828,24 @@ function mergeDividendPortfolio(extra){
   }
 }
 
+// Le navigateur est lu tout de suite : une entreprise ajoutée pendant le démarrage ne peut pas écraser la liste enregistrée.
+try{
+  const raw = localStorage.getItem(DIVIDEND_LS_KEY);
+  if (raw) mergeDividendPortfolio(JSON.parse(raw));
+}catch(e){ console.error('Portefeuille dividendes illisible dans le navigateur', e); }
 async function loadDividendPortfolioBaseline(){
   try{
     const res = await fetch(DIVIDEND_BASELINE_URL, { cache:'no-store' });
-    if (res.ok){
-      const json = await res.json();
-      if (json && typeof json === 'object') mergeDividendPortfolio(json);
-    }
+    // socle du fichier seulement si rien n'est enregistré : sinon une entreprise retirée reviendrait à chaque démarrage
+    if (res.ok && localStorage.getItem(DIVIDEND_LS_KEY) == null){ const json = await res.json(); if (json && typeof json === 'object') mergeDividendPortfolio(json); }
   }catch(e){ /* fichier absent ou fetch bloqué (ex. file://) — non bloquant */ }
-  try{
-    const raw = localStorage.getItem(DIVIDEND_LS_KEY);
-    if (raw) mergeDividendPortfolio(JSON.parse(raw));
-  }catch(e){ /* localStorage indisponible ou JSON corrompu */ }
   migrateDividendPortfolioToPercent();
   renderDividendPortfolio();
 }
 
 function persistDividendPortfolioLocal(){
-  try{ localStorage.setItem(DIVIDEND_LS_KEY, JSON.stringify(dividendPortfolioStore)); }catch(e){ /* quota / navigateur privé */ }
+  dividendPortfolioStore.v = 2;
+  try{ localStorage.setItem(DIVIDEND_LS_KEY, JSON.stringify(dividendPortfolioStore)); return true; }catch(e){ return false; }   // quota ou navigation privée : la page le dit
 }
 
 function exportDividendPortfolio(){
@@ -5841,8 +5859,6 @@ function exportDividendPortfolio(){
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
-
-let dividendProjectionChart = null;
 
 // 3 badges cliquables affichant TOUJOURS les 3 fenêtres (5a/10a/20a), au lieu d'un
 // <select> qui cachait les valeurs derrière un menu déroulant — retour explicite de
@@ -5872,345 +5888,8 @@ function growthWindowBadgesHtml(nom, current, medians, customVal){
   return presets + customField;
 }
 
-function dividendPositionMetrics(nom, pct, totalCapital){
-  const hist = companies[nom];
-  if (!hist) return null;
-  const latest = hist[hist.length - 1];
-  const rendement = latest.rendementDiv;
-  const montant = totalCapital * pct / 100;
-  const dividendeAnnuel = (rendement != null) ? montant * rendement / 100 : null;
-  const growthWindow = dividendPortfolioStore.growthWindows[nom] || 'off';
-  const growthCustom = dividendPortfolioStore.growthCustom[nom];
-  const medianReturns = { '5': medianAnnualReturn(nom, 5), '10': medianAnnualReturn(nom, 10), '20': medianAnnualReturn(nom, 20) };
-  const selectedMedian = growthWindow === 'custom' ? (growthCustom != null ? growthCustom : null) : (growthWindow !== 'off' ? medianReturns[growthWindow] : null);
-  return {
-    nom, pct, montant, logo: latest.lienImage,
-    rendement, dividendeAnnuel,
-    cagr5: latest.cagrDiv5, cagr10: latest.cagrDiv10, cagr20: latest.cagrDiv20,
-    growthWindow, medianReturns, growthCustom, selectedMedian
-  };
-}
-
-function renderDividendPortfolio(){
-  const summaryBox = document.getElementById('dividendeSummary');
-  const listBox = document.getElementById('dividendeList');
-  if (!summaryBox || !listBox) return;
-
-  const totalCapitalInput = document.getElementById('dividendeTotalCapital');
-  if (totalCapitalInput && document.activeElement !== totalCapitalInput) totalCapitalInput.value = dividendPortfolioStore.totalCapital || '';
-  const totalCapital = dividendPortfolioStore.totalCapital || 0;
-
-  const noms = Object.keys(dividendPortfolioStore.positions);
-  const rows = noms.map(nom => dividendPositionMetrics(nom, dividendPortfolioStore.positions[nom], totalCapital)).filter(Boolean);
-
-  const pctAlloue = rows.reduce((s, r) => s + r.pct, 0);
-  const capitalInvesti = rows.reduce((s, r) => s + r.montant, 0);
-  const dividendeAnnuelTotal = rows.reduce((s, r) => s + (r.dividendeAnnuel || 0), 0);
-  const rendementMoyen = capitalInvesti ? (dividendeAnnuelTotal / capitalInvesti * 100) : null;
-  // CAGR moyen pondéré par le poids (%) de chaque position (10 ans, fenêtre la plus
-  // représentative — même horizon que le reste du site), utilisé pour la projection.
-  const cagrPondereSum = rows.reduce((s, r) => s + (r.cagr10 != null ? r.cagr10 * r.pct : 0), 0);
-  const cagrPondereWeight = rows.reduce((s, r) => s + (r.cagr10 != null ? r.pct : 0), 0);
-  const cagrMoyen = cagrPondereWeight ? (cagrPondereSum / cagrPondereWeight) : null;
-
-  // Croissance du capital (plus-value) : moyenne pondérée par le poids (%) des seules
-  // positions où l'utilisateur a choisi une fenêtre de médiane (voir growthWindow, défaut
-  // 'off' = exclue) — 0% si aucune position n'en a une, comportement du simulateur
-  // inchangé par rapport à avant cette fonctionnalité (voir computeDividendSimSeries()).
-  const growthRows = rows.filter(r => r.growthWindow !== 'off' && r.selectedMedian != null);
-  const growthWeight = growthRows.reduce((s, r) => s + r.pct, 0);
-  dividendCapitalGrowthPct = growthWeight ? growthRows.reduce((s, r) => s + r.selectedMedian * r.pct, 0) / growthWeight : 0;
-
-  summaryBox.innerHTML = `
-    <div class="ratio-card"><div class="k">Capital investi</div><div class="v">${fmtEUR(capitalInvesti, 0)}</div><div class="sub">${rows.length} position${rows.length > 1 ? 's' : ''}</div></div>
-    <div class="ratio-card"><div class="k">Alloué</div><div class="v${Math.round(pctAlloue) === 100 ? '' : ' warn'}">${pctAlloue.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})}%</div><div class="sub">${Math.round(pctAlloue) === 100 ? 'du capital total' : 'sur 100% du capital total'}</div></div>
-    <div class="ratio-card"><div class="k">Dividendes annuels estimés</div><div class="v">${fmtEUR(dividendeAnnuelTotal, 0)}</div><div class="sub">au rendement actuel</div></div>
-    <div class="ratio-card"><div class="k">Rendement moyen pondéré</div><div class="v">${rendementMoyen != null ? fmtPct(rendementMoyen) : 'N/D'}</div><div class="sub">sur capital investi</div></div>`;
-
-  listBox.innerHTML = rows.length ? rows.map(r => {
-    const safe = r.nom.replace(/"/g,'&quot;');
-    return `<div class="dividende-row" data-nom="${safe}">
-      <div class="dividende-row-logo"><img src="${r.logo || ''}" alt=""></div>
-      <div class="dividende-row-name">${r.nom}</div>
-      <div class="dividende-row-field"><label>Poids (%)</label><input type="number" class="dividende-amount-input" data-nom="${safe}" value="${r.pct.toLocaleString('fr-FR',{maximumFractionDigits:2})}" min="0" max="100" step="0.5"></div>
-      <div class="dividende-row-field"><label>Montant</label><span>${fmtEUR(r.montant, 0)}</span></div>
-      <div class="dividende-row-field"><label>Rendement</label><span>${r.rendement != null ? fmtPct(r.rendement) : 'N/D'}</span></div>
-      <div class="dividende-row-field"><label>Div. annuel</label><span>${r.dividendeAnnuel != null ? fmtEUR(r.dividendeAnnuel, 0) : 'N/D'}</span></div>
-      <div class="dividende-row-field"><label>CAGR 5/10/20a</label><span>${fmtPct(r.cagr5)} / ${fmtPct(r.cagr10)} / ${fmtPct(r.cagr20)}</span></div>
-      <div class="dividende-row-field dividende-row-field-wide"><label>Médiane perf./an (clic = activer, ou tape ton propre % dans « Perso »)</label><div class="dividende-growth-badges">${growthWindowBadgesHtml(safe, r.growthWindow, r.medianReturns, r.growthCustom)}</div></div>
-      <button class="cec-remove" data-action="dividende-remove" data-nom="${safe}" title="Retirer">✕</button>
-    </div>`;
-  }).join('') : '<div class="objectifs-empty">Aucune position — ajoute des entreprises depuis l\'onglet Classement (liste "Meilleur rendement du dividende").</div>';
-
-  wireDividendRows();
-  updateDividendSimDefaults(capitalInvesti, rendementMoyen, cagrMoyen);
-  computeDividendSimChart();
-}
-
-function wireDividendRows(){
-  const totalCapitalInput = document.getElementById('dividendeTotalCapital');
-  if (totalCapitalInput && !totalCapitalInput.dataset.wired){
-    totalCapitalInput.dataset.wired = '1';
-    totalCapitalInput.addEventListener('change', () => {
-      const val = parseFloat(totalCapitalInput.value);
-      dividendPortfolioStore.totalCapital = isNaN(val) ? 0 : val;
-      persistDividendPortfolioLocal();
-      renderDividendPortfolio();
-    });
-  }
-  document.querySelectorAll('.dividende-amount-input').forEach(input => {
-    input.addEventListener('change', () => {
-      const val = parseFloat(input.value);
-      dividendPortfolioStore.positions[input.dataset.nom] = isNaN(val) ? 0 : val;
-      persistDividendPortfolioLocal();
-      renderDividendPortfolio();
-    });
-  });
-  document.querySelectorAll('[data-action="dividende-remove"]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      delete dividendPortfolioStore.positions[btn.dataset.nom];
-      delete dividendPortfolioStore.growthWindows[btn.dataset.nom];
-      delete dividendPortfolioStore.growthCustom[btn.dataset.nom];
-      persistDividendPortfolioLocal();
-      renderDividendPortfolio();
-    });
-  });
-  document.querySelectorAll('.dividende-growth-badge').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const current = dividendPortfolioStore.growthWindows[btn.dataset.nom] || 'off';
-      dividendPortfolioStore.growthWindows[btn.dataset.nom] = current === btn.dataset.window ? 'off' : btn.dataset.window;
-      persistDividendPortfolioLocal();
-      renderDividendPortfolio();
-    });
-  });
-  document.querySelectorAll('.dividende-growth-custom-input').forEach(input => {
-    input.addEventListener('change', () => {
-      const val = parseFloat(input.value);
-      if (isNaN(val)){
-        delete dividendPortfolioStore.growthCustom[input.dataset.nom];
-        if (dividendPortfolioStore.growthWindows[input.dataset.nom] === 'custom') dividendPortfolioStore.growthWindows[input.dataset.nom] = 'off';
-      } else {
-        dividendPortfolioStore.growthCustom[input.dataset.nom] = val;
-        dividendPortfolioStore.growthWindows[input.dataset.nom] = 'custom';
-      }
-      persistDividendPortfolioLocal();
-      renderDividendPortfolio();
-    });
-  });
-}
-
-// ============================================================
-// SIMULATEUR DE CROISSANCE — capital de départ + versement mensuel + rendement +
-// croissance du dividende, composé sur un horizon choisi (5/10/15/20 ans). Distinct du
-// résumé "positions réelles" au-dessus : demande explicite de l'utilisateur ("mettre un
-// capital investi, combien on rajoute chaque mois, un rendement... que ça génère dans le
-// graphique"), les 3 premiers champs sont pré-remplis depuis les positions réelles au
-// premier rendu puis restent librement éditables (dividendSimTouched évite d'écraser une
-// saisie utilisateur à chaque re-rendu du portefeuille).
-// Modèle année par année (boucle, pas de formule fermée — nécessaire dès qu'on
-// réinvestit, le capital de l'année t dépend du dividende de l'année t-1) :
-// capital(t) = capital(t-1) + versementMensuel×12 [+ dividende(t-1) si réinvestissement
-// actif cette année-là] ; rendementSurCout(t) = rendementSurCout(t-1) × (1+croissance%)
-// (le rendement sur le coût de base augmente avec la croissance du dividende, modèle
-// "yield on cost") ; dividende(t) = capital(t) × rendementSurCout(t).
-// Réinvestissement optionnel (retour utilisateur explicite : "pendant vingt ans je les
-// réinvestis, ensuite je les prends") — désactivable, et désactivable À PARTIR d'une
-// année donnée (dividendeSimStopYear) tout en gardant les années précédentes composées.
-let dividendSimTouched = false;
-let dividendSimHorizon = 10;
-// Croissance annuelle du CAPITAL (plus-value, pas le dividende) — moyenne pondérée des
-// médianes de performance sur 1 an choisies par position (voir renderDividendPortfolio()
-// et medianAnnualReturn()). 0 tant qu'aucune position n'a de fenêtre activée, pour ne
-// jamais changer le comportement du simulateur sans action explicite de l'utilisateur.
-let dividendCapitalGrowthPct = 0;
-function updateDividendSimDefaults(capitalTotal, rendementMoyen, cagrMoyen){
-  if (dividendSimTouched) return;
-  const capitalEl = document.getElementById('dividendeSimCapital');
-  const yieldEl = document.getElementById('dividendeSimYield');
-  const cagrEl = document.getElementById('dividendeSimCagr');
-  if (capitalEl) capitalEl.value = Math.round(capitalTotal || 0);
-  if (yieldEl) yieldEl.value = rendementMoyen != null ? rendementMoyen.toFixed(1) : '';
-  if (cagrEl) cagrEl.value = cagrMoyen != null ? cagrMoyen.toFixed(1) : '';
-}
-function dividendSimInputs(){
-  const num = id => { const v = parseFloat(document.getElementById(id)?.value); return isNaN(v) ? 0 : v; };
-  const stopYearRaw = document.getElementById('dividendeSimStopYear')?.value;
-  return {
-    capital0: num('dividendeSimCapital'),
-    monthly: num('dividendeSimMonthly'),
-    yieldPct: num('dividendeSimYield'),
-    cagr: num('dividendeSimCagr'),
-    horizon: dividendSimHorizon,
-    reinvest: !!document.getElementById('dividendeSimReinvest')?.checked,
-    stopYear: stopYearRaw ? parseInt(stopYearRaw, 10) : null
-  };
-}
-// overrides optionnel : {capital0, monthly} pour la recherche binaire de l'objectif,
-// sans dépendre des valeurs actuellement affichées dans les champs.
-function computeDividendSimSeries(overrides){
-  const base = dividendSimInputs();
-  const { yieldPct, cagr, horizon, reinvest, stopYear } = base;
-  const capital0 = overrides && overrides.capital0 != null ? overrides.capital0 : base.capital0;
-  const monthly = overrides && overrides.monthly != null ? overrides.monthly : base.monthly;
-  const years = [0];
-  const capital = [capital0];
-  const dividende = [capital0 * (yieldPct / 100)];
-  let yieldOnCost = yieldPct;
-  for (let t = 1; t <= horizon; t++){
-    const reinvestThisYear = reinvest && (stopYear == null || t <= stopYear);
-    let cap = capital[t - 1] * (1 + dividendCapitalGrowthPct / 100) + monthly * 12;
-    if (reinvestThisYear) cap += dividende[t - 1];
-    yieldOnCost *= (1 + cagr / 100);
-    years.push(t);
-    capital.push(cap);
-    dividende.push(cap * (yieldOnCost / 100));
-  }
-  return { years, capital, dividende };
-}
-function computeDividendSimChart(){
-  const canvas = document.getElementById('chartDividendeProjection');
-  const resultsBox = document.getElementById('dividendeSimResults');
-  if (!canvas) return;
-  const { years, capital, dividende } = computeDividendSimSeries();
-  if (dividendProjectionChart) dividendProjectionChart.destroy();
-  dividendProjectionChart = new Chart(canvas.getContext('2d'), {
-    type:'line',
-    data:{ labels: years.map(t => 'Année ' + t), datasets:[
-      { label:'Dividendes annuels (€)', data: dividende.map(v => Math.round(v)), borderColor:THEME.gold, backgroundColor:'rgba(217,164,65,0.12)', fill:true, tension:0.3, pointRadius:3 }
-    ] },
-    options:{ responsive:true, maintainAspectRatio:false,
-      plugins:{ legend:{ display:false } },
-      scales:{ x:{ grid:{ display:false }, ticks:{ color:THEME.dim } }, y:{ grid:baseGrid, ticks:{ color:THEME.dim, callback:v=>v.toLocaleString('fr-FR')+' €' } } }
-    }
-  });
-  if (resultsBox){
-    const n = years.length - 1;
-    resultsBox.innerHTML = `
-      <div><div class="k">Montant investi (année ${n})</div><div class="v">${fmtEUR(capital[n], 0)}</div></div>
-      <div><div class="k">Dividendes annuels (année ${n})</div><div class="v">${fmtEUR(dividende[n], 0)}</div></div>
-      <div><div class="k">Croissance div. moyenne</div><div class="v">${dividendSimInputs().cagr.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})}%/an</div></div>
-      <div><div class="k">Croissance capital (médiane)</div><div class="v">${dividendCapitalGrowthPct ? dividendCapitalGrowthPct.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1}) + '%/an' : 'Off'}</div></div>`;
-  }
-  solveDividendGoal();
-}
-
-// Objectif inversé, intégré au simulateur (retour utilisateur explicite : "que ça fasse
-// partie du simulateur", pas un widget séparé déconnecté du réinvestissement) : "si je
-// veux X€/mois à l'horizon choisi, combien dois-je mettre" — résolu par recherche
-// binaire sur computeDividendSimSeries() (le modèle composé, avec réinvestissement,
-// n'a pas de formule fermée simple à inverser), en ajustant soit le capital de départ
-// soit le versement mensuel au choix, l'autre restant fixé à sa valeur actuelle.
-function solveDividendGoal(){
-  const goalInput = document.getElementById('dividendeGoalInput');
-  const result = document.getElementById('dividendeGoalResult');
-  if (!goalInput || !result) return;
-  const goalRaw = parseFloat(goalInput.value);
-  if (!goalRaw){ result.textContent = '—'; return; }
-  const period = document.getElementById('dividendeGoalPeriod')?.value || 'month';
-  const goalAnnual = period === 'month' ? goalRaw * 12 : goalRaw;
-  const lever = document.getElementById('dividendeGoalLever')?.value || 'capital0';
-  const horizon = dividendSimHorizon;
-
-  const dividendeAtHorizon = overrides => computeDividendSimSeries(overrides).dividende[horizon];
-
-  let lo = 0, hi = 10000000;
-  if (dividendeAtHorizon({ [lever]: hi }) < goalAnnual){
-    result.textContent = "Objectif hors de portée à cet horizon, même avec un montant très élevé — augmente le rendement, la croissance ou l'horizon.";
-    return;
-  }
-  for (let i = 0; i < 60; i++){
-    const mid = (lo + hi) / 2;
-    if (dividendeAtHorizon({ [lever]: mid }) < goalAnnual) lo = mid; else hi = mid;
-  }
-  const leverLabel = lever === 'capital0' ? 'de capital de départ' : 'de versement mensuel';
-  result.textContent = `≈ ${fmtEUR(hi, 0)} ${leverLabel} pour atteindre ${fmtEUR(goalAnnual, 0)}/an de dividendes en année ${horizon} (réinvestissement ${dividendSimInputs().reinvest ? 'activé' : 'désactivé'}).`;
-}
-
-function openDividendeSimZoom(){
-  const card = document.getElementById('dividendeSimCard');
-  const body = document.getElementById('dividendeSimZoomBody');
-  if (!card || !body) return;
-  card._zoomHome = { parent: card.parentNode, next: card.nextSibling };
-  body.appendChild(card);
-  document.getElementById('dividendeSimZoomModal').style.display = 'flex';
-  requestAnimationFrame(() => { if (dividendProjectionChart) dividendProjectionChart.resize(); });
-}
-function closeDividendeSimZoom(){
-  const body = document.getElementById('dividendeSimZoomBody');
-  const card = body.firstElementChild;
-  if (card && card._zoomHome){
-    const { parent, next } = card._zoomHome;
-    try{
-      if (next && next.parentNode === parent) parent.insertBefore(card, next);
-      else parent.appendChild(card);
-    }catch(e){ parent.appendChild(card); }
-    requestAnimationFrame(() => { if (dividendProjectionChart) dividendProjectionChart.resize(); });
-  }
-  document.getElementById('dividendeSimZoomModal').style.display = 'none';
-}
-
-function initDividendPortfolio(){
-  const addInput = document.getElementById('dividendeAddSearch');
-  const addBox = document.getElementById('dividendeAddSuggestions');
-  if (addInput && addBox){
-    const pickCompany = nom => {
-      addDividendPosition(nom);
-      renderDividendPortfolio();
-      addInput.value = '';
-      addBox.classList.remove('open');
-      addBox.innerHTML = '';
-    };
-    addInput.addEventListener('input', () => {
-      const q = addInput.value.trim().toLowerCase();
-      if (!q){ addBox.classList.remove('open'); addBox.innerHTML = ''; return; }
-      const matches = Object.keys(companies).filter(n => n.toLowerCase().includes(q)).slice(0, 8);
-      addBox.innerHTML = matches.length
-        ? matches.map(n => `<div class="search-suggestion" data-name="${n.replace(/"/g,'&quot;')}">${n}${dividendPortfolioStore.positions[n] != null ? ' <span style="color:var(--text-faint);">(déjà ajoutée)</span>' : ''}</div>`).join('')
-        : '<div class="search-suggestion" style="color:var(--text-faint);cursor:default;">Aucun résultat</div>';
-      addBox.classList.add('open');
-    });
-    addBox.addEventListener('click', e => {
-      const item = e.target.closest('.search-suggestion[data-name]');
-      if (item) pickCompany(item.dataset.name);
-    });
-    document.addEventListener('click', e => {
-      if (!e.target.closest('#dividendeAddSearch') && !e.target.closest('#dividendeAddSuggestions')) addBox.classList.remove('open');
-    });
-    addInput.addEventListener('keydown', e => {
-      if (e.key === 'Escape'){ addBox.classList.remove('open'); addInput.blur(); }
-      if (e.key === 'Enter'){
-        const first = addBox.querySelector('.search-suggestion[data-name]');
-        if (first) pickCompany(first.dataset.name);
-      }
-    });
-  }
-
-  const exportBtn = document.getElementById('dividendeExportBtn');
-  if (exportBtn) exportBtn.addEventListener('click', exportDividendPortfolio);
-
-  ['dividendeSimCapital', 'dividendeSimMonthly', 'dividendeSimYield', 'dividendeSimCagr', 'dividendeSimStopYear'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', () => { dividendSimTouched = true; computeDividendSimChart(); });
-  });
-  const reinvestBox = document.getElementById('dividendeSimReinvest');
-  if (reinvestBox) reinvestBox.addEventListener('change', () => { dividendSimTouched = true; computeDividendSimChart(); });
-  ['dividendeGoalInput', 'dividendeGoalPeriod', 'dividendeGoalLever'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', solveDividendGoal);
-  });
-  const horizonRow = document.getElementById('dividendeSimHorizonButtons');
-  if (horizonRow){
-    horizonRow.addEventListener('click', e => {
-      const btn = e.target.closest('button[data-horizon]');
-      if (!btn) return;
-      dividendSimHorizon = parseInt(btn.dataset.horizon, 10);
-      horizonRow.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
-      computeDividendSimChart();
-    });
-  }
-  const zoomBtn = document.getElementById('dividendeSimZoomBtn');
-  if (zoomBtn) zoomBtn.addEventListener('click', openDividendeSimZoom);
-}
+// La page est dessinée par js/dividendes.js (2026-12-23) ; ici, seulement les données et leur enregistrement.
+function renderDividendPortfolio(){ if (window.DIVIDENDES) DIVIDENDES.render(); }
 
 // ============================================================
 // CONSTRUCTION DE PORTEFEUILLE — sélection libre d'entreprises suivies (pas limité à la
@@ -6570,7 +6249,7 @@ const SCREENER_GROUP_PAGES = ['pageSecteur', 'pageClassement', 'pageWatchlist', 
 // Macroéconomie éclatée en 3 sous-onglets (même pattern) — demande explicite : la page
 // mélangeait Crédit, cycle sectoriel et indicateurs macro US sur un seul écran de plus
 // en plus long à mesure que le Crédit s'étoffait.
-const MACRO_GROUP_PAGES = ['pageMacroCredit', 'pageMacroSecteur', 'pageMacroEco', 'pageMacroCycleRead'];
+const MACRO_GROUP_PAGES = ['pageMacroCredit', 'pageMacroSecteur', 'pageMacroEco', 'pageMacroCycleRead', 'pageMacroTaux'];
 const NAV_GROUPS = [
   { key:'portfolio', subnavId:'portfolioSubnav', pages:PORTFOLIO_GROUP_PAGES },
   { key:'screener', subnavId:'screenerSubnav', pages:SCREENER_GROUP_PAGES },
@@ -6599,7 +6278,7 @@ function openFicheIfNeeded(){
 let ficheEnAttente = false;
 const ficheOuverte = () => { const p = document.querySelector('.page.active'); return !!p && ANALYSE_GROUP_PAGES.includes(p.id); };
 function switchPage(pageId){
-  if (MACRO_GROUP_PAGES.includes(pageId)) ensureMacroData();
+  if (MACRO_GROUP_PAGES.includes(pageId) && pageId !== 'pageMacroTaux') ensureMacroData();   // le simulateur (js/simulateur-taux.js) a ses propres séries
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === pageId));
   runDeferredRenders(pageId);
   if (ficheEnAttente && ANALYSE_GROUP_PAGES.includes(pageId)) setTimeout(() => { if (ficheEnAttente && ficheOuverte() && activeCompany && companies[activeCompany]) renderCompany(activeCompany); }, 0);
@@ -6649,6 +6328,7 @@ const MOBILE_NAV_MANIFEST = [   // même ordre que le menu de gauche (js/cockpit
   { group:'Investir', items:[
     { page:'pageAccueil', label:'Accueil' },
     { page:'pageEntreprises', label:'Entreprises' },
+    { page:'pageGraphique', label:'Graphique', indent:true },
     { page:'pageUnivers', label:'Wolf Univers', indent:true },
     { page:'pageClassement', label:'Classement', indent:true },
     { page:'pagePrix', label:'Prix par secteur', indent:true },
@@ -6666,10 +6346,13 @@ const MOBILE_NAV_MANIFEST = [   // même ordre que le menu de gauche (js/cockpit
     { page:'pageMacroSecteur', label:'Marché' },
     { page:'pageMacroCredit', label:'Crédit', indent:true },
     { page:'pageMacroEco', label:'Macroéconomie', indent:true },
-    { page:'pageMacroCycleRead', label:'Lecture du Cycle', indent:true }
+    { page:'pageMacroCycleRead', label:'Lecture du Cycle', indent:true },
+    { page:'pageMacroTaux', label:'Taux et inflation', indent:true }
   ] },
   { group:'YouTube', items:[
     { page:'pageYoutube', label:'Planning' },
+    { page:'pageVideo', label:'Ma vidéo' },
+    { page:'pagePubs', label:'Mes pubs' },
     { page:'pageStudio', label:'Studio (shorts, miniatures)' },
     { page:'pagePublications', label:'Publications' },
     { page:'pageTierList', label:'Tier List' }
@@ -6752,6 +6435,13 @@ async function tvRemoteSuggestions(q, box, input){
   }catch(e){ /* TradingView injoignable : les suggestions locales restent affichées */ }
 }
 
+// Un résultat de la recherche du haut : sur la page Graphique il s'ouvre dans le graphique, ailleurs dans sa fiche.
+function ouvrirResultat(it){
+  const g = document.querySelector('#pageGraphique.active') && window.GRAPHIQUE_UI;
+  if (g){ if (it.dataset.tv) GRAPHIQUE_UI.ouvrir(it.dataset.tv, it.dataset.tvname); else GRAPHIQUE_UI.ouvrirNom(it.dataset.name); return; }
+  openFicheIfNeeded();
+  if (it.dataset.tv) selectTvCompany(it.dataset.tv, it.dataset.tvname); else selectCompany(it.dataset.name);
+}
 function initSearch(){
   const input = document.getElementById('companySearch');
   const box = document.getElementById('searchSuggestions');
@@ -6782,15 +6472,13 @@ function initSearch(){
   box.addEventListener('click', e => {
     const tvItem = e.target.closest('.search-suggestion[data-tv]');
     if (tvItem){
-      openFicheIfNeeded();
-      selectTvCompany(tvItem.dataset.tv, tvItem.dataset.tvname);
+      ouvrirResultat(tvItem);
       input.value = ''; box.classList.remove('open'); box.innerHTML = '';
       return;
     }
     const item = e.target.closest('.search-suggestion[data-name]');
     if (!item) return;
-    openFicheIfNeeded();
-    selectCompany(item.dataset.name);
+    ouvrirResultat(item);
     input.value = '';
     box.classList.remove('open');
     box.innerHTML = '';
@@ -6805,9 +6493,7 @@ function initSearch(){
     if (e.key === 'Enter'){
       const first = box.querySelector('.search-suggestion[data-name]');
       const firstTv = box.querySelector('.search-suggestion[data-tv]');
-      if (first || firstTv) openFicheIfNeeded();
-      if (first){ selectCompany(first.dataset.name); input.value=''; box.classList.remove('open'); box.innerHTML=''; }
-      else if (firstTv){ selectTvCompany(firstTv.dataset.tv, firstTv.dataset.tvname); input.value=''; box.classList.remove('open'); box.innerHTML=''; }
+      if (first || firstTv){ ouvrirResultat(first || firstTv); input.value=''; box.classList.remove('open'); box.innerHTML=''; }
     }
   });
 }
@@ -14119,6 +13805,22 @@ window.valoTargetsFor = function(nomIn){
   });
   if (!out.realiste) return null;
   return { nom, meth, col, at, src, r, marge: mg, sc: out, devise: latest.devise || 'EUR' };
+};
+/* Réglage de Valorisation plus récent que la fiche de Prix par secteur ET différent d'elle : { at, meth }, sinon null. Sert à le DIRE sous
+   « Mon graphique », qui lit seulement Prix par secteur (2026-12-23). fiche = PRIX_UI.achatsMax(nom). Ne modifie rien. */
+window.valoNonEnvoyee = function(nom, fiche){
+  let meth = null, E = null;
+  Object.entries((objectifsFile && objectifsFile.courant[nom]) || {}).forEach(([m, e]) => { const x = e && e.scenarios && e.scenarios.realiste; if (x && isFinite(x.multiple) && isFinite(x.cagr) && (!E || String(e.at || '') > String(E.at || ''))){ meth = m; E = e; } });
+  if (!E || !E.at) return null;
+  const nomM = { fcf: 'FCF', ocf: 'OCF', per: 'PER', ev: 'EV/EBITDA', pb: 'P/B' }[meth] || meth, r = { at: E.at, meth: nomM };
+  if (!fiche || !fiche.sc) return r;
+  if (fiche.maj && E.at <= fiche.maj) return null;
+  if (fiche.source && fiche.source.startsWith('Valorisation') && !fiche.source.endsWith(' ' + nomM)) return r;
+  const S = E.scenarios, R = S.realiste, t = E.trio, mode = t ? trioMode(t) : null, autre = (x, y) => Math.abs((+x || 0) - (+y || 0)) > 0.011;
+  return TRIO_KEYS.some(([k, tk], i) => {
+    const f = fiche.sc[['pess', 'real', 'opt'][i]] || {}; if (k !== 'realiste' && (!mode || (mode !== 'A' && t[tk] == null) || !S[k])) return false;
+    return autre(mode === 'B' ? R.cagr : S[k].cagr, f.cagr) || autre(k === 'realiste' || mode === 'A' ? R.multiple : t[tk], f.mult);
+  }) ? r : null;
 };
 
 function saveObjectif(nom){
@@ -22402,7 +22104,6 @@ document.getElementById('publishCompanyTag').addEventListener('click', () => { i
 cerveauDataReadyPromise = loadCerveauData();
 loadIdeesBaseline();
 loadRevueBaseline();
-initDividendPortfolio();
 initConstruction();
 document.getElementById('portfolioVsSpxZoomBtn').addEventListener('click', openPortfolioVsSpxZoom);
 document.getElementById('portfolioVsSpxMonthlyZoomBtn').addEventListener('click', openPortfolioVsSpxMonthlyZoom);

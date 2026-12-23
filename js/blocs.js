@@ -31,7 +31,7 @@ const btnName = r => `<button type="button" class="en-name" data-open="${esc(r.s
 const co = (r, sub, size = 34) => `<div class="en-co">${logo(r.logo, r.nom, size)}<div>${btnName(r)}${sub ? `<small>${sub}</small>` : ''}</div></div>`;
 
 /* ======================= FICHE ENTREPRISE ======================= */
-let fNom = null, fMode = 'dec', fTok = 0;
+let fNom = null, fMode = 'chi', fTok = 0;
 const symOf = nom => { try { const h = companies[nom], l = h[h.length - 1]; return String(l.ticker || '').includes(':') ? l.ticker : String(l.tvSymbol || '').includes(':') ? l.tvSymbol : null; } catch(e){ return null; } };
 const disp = nom => typeof fmpDisplayName === 'function' ? fmpDisplayName(nom) : nom;
 function setMode(m){
@@ -43,13 +43,14 @@ function setMode(m){
 async function fiche(nom){
   const el = $('ficheTop'); if (!el || !nom) return;
   const change = nom !== fNom, tok = ++fTok; fNom = nom;
-  if (change){ el.innerHTML = `<div class="ck-page"><section class="ck-card"><p class="ck-note" role="status">Lecture de ${esc(disp(nom))}…</p></section></div>`; setMode('dec'); }
+  if (change){ el.innerHTML = `<div class="ck-page"><section class="ck-card"><p class="ck-note" role="status">Lecture de ${esc(disp(nom))}…</p></section></div>`; setMode('chi'); }
   const sym = symOf(nom);
+  if (window.PIPELINE) PIPELINE.bandeau(nom, sym);
   if (!sym){ el.innerHTML = '<div class="ck-page"><section class="ck-card"><p class="ck-note">Symbole TradingView inconnu : la décision ne peut pas être affichée. L’onglet « Chiffres » reste disponible.</p></section></div>'; return; }
   try {
     await base(); const D = UNIVERS_UI._state().D, f = D.familles.find(x => x.symbols.includes(sym));
     await quotes([sym]); const riv = await rivales(sym).catch(e => ({ err: e.message }));
-    await Promise.all([quotes(riv.L || []), perfEtf(), window.FICHES_UI ? FICHES_UI.load().catch(() => {}) : null, window.ATELIER_UI ? ATELIER_UI.ensure().catch(() => {}) : null, MP_UI.preload().catch(() => {})]);
+    await Promise.all([quotes(riv.L || []), window.FICHES_UI ? FICHES_UI.load().catch(() => {}) : null, window.ATELIER_UI ? ATELIER_UI.ensure().catch(() => {}) : null, MP_UI.preload().catch(() => {})]);
     if (tok !== fTok) return;
     if (!Q[sym]) throw new Error('TradingView ne connaît pas ' + sym);
     drawFiche(el, nom, sym, f, riv);
@@ -65,9 +66,10 @@ async function perfEtf(){   // performances des fonds sectoriels et du S&P 500 s
 function steps(r, nom){
   const fs = window.FICHES_UI ? FICHES_UI.fichesDe(disp(nom)).concat(FICHES_UI.fichesDe(nom)) : [], doc = !!(window.ATELIER_UI && (ATELIER_UI.hasDoc(nom) || ATELIER_UI.hasDoc(disp(nom))));
   const ec = window.ATELIER_UI && ATELIER_UI.hasEcrans && (ATELIER_UI.hasEcrans(nom) || ATELIER_UI.hasEcrans(disp(nom))), pdf = fs[0] && fs[0].pdf;
-  if (r.etat !== 'En analyse' && !r.held && !r.f && !doc && !fs.length) return `<section class="ck-card bl-go"><div><h2>Pas encore analysée</h2><p class="dim">Six étapes : présélection, analyse détaillée, mes prix, décision, diaporama, vidéo.</p></div><button type="button" class="bl-main" data-b="go">C’est parti, je l’analyse</button></section>`;
+  const pi = !!(window.PIPELINE && PIPELINE.actif());   // l'état se change alors dans le bandeau Décision
+  if ((pi ? r.etat === 'Univers' : r.etat !== 'En analyse') && !r.held && !r.f && !doc && !fs.length) return `<section class="ck-card bl-go"><div><h2>Pas encore analysée</h2><p class="dim">Six étapes : présélection, analyse détaillée, mes prix, décision, diaporama, vidéo.</p></div><button type="button" class="bl-main" data-b="go">C’est parti, je l’analyse</button></section>`;
   const liens = { v2: [['comptes', 'Lire les comptes']], prix: [['valo', r.f ? 'Revoir mes prix' : 'Faire mes prix']], dec: [['these', fs.length ? 'Voir ma fiche' : 'Voir mes fiches']].concat(pdf ? [['pdf', 'Ouvrir le PDF']] : []), diapo: ec ? [['diapo', 'Lancer le diaporama']] : [] };
-  return `<section class="ck-card"><div class="ck-top"><h2>Mon analyse</h2>${r.held ? '<span class="dim">En portefeuille</span>' : r.etat === 'En analyse' ? `<div class="bl-acts"><button type="button" class="ck-link" data-b="fini">Analyse terminée</button><button type="button" class="ck-link" data-b="ecarter">Écarter</button></div>` : r.etat === 'Écartée' ? '<button type="button" class="ck-link" data-b="go">Reprendre l’analyse</button>' : '<button type="button" class="ck-link" data-b="go">Marquer « En analyse »</button>'}</div>
+  return `<section class="ck-card"><div class="ck-top"><h2>Mon analyse</h2>${pi ? '' : r.held ? '<span class="dim">En portefeuille</span>' : r.etat === 'En analyse' ? `<div class="bl-acts"><button type="button" class="ck-link" data-b="fini">Analyse terminée</button><button type="button" class="ck-link" data-b="ecarter">Écarter</button></div>` : r.etat === 'Écartée' ? '<button type="button" class="ck-link" data-b="go">Reprendre l’analyse</button>' : '<button type="button" class="ck-link" data-b="go">Marquer « En analyse »</button>'}</div>
     ${PLANNING.bloc(r.sym, r.nom, r.logo, liens)}</section>`;
 }
 /* Concurrentes (2026-12-22). Dans l'ordre : mes corrections (`wolfConcurrentes`), puis un groupe de rivales connues (`RIVAUX`), puis même
@@ -75,7 +77,7 @@ function steps(r, nom){
 const RIVAUX = ['EURONEXT:MC EURONEXT:RMS SIX:CFR EURONEXT:KER MIL:MONC MIL:BC LSE:BRBY', 'NYSE:NKE XETR:ADS NYSE:ONON NYSE:DECK XETR:PUM NASDAQ:LULU', 'EURONEXT:AI NASDAQ:LIN NYSE:APD TSE:4091',
   'EURONEXT:OR NYSE:EL XETR:BEI NYSE:PG LSE:ULVR', 'EURONEXT:SU EURONEXT:LR SIX:ABBN XETR:SIE NYSE:ETN NYSE:HUBB', 'MIL:PRY EURONEXT:NEX OMXCOP:NKT', 'SIX:SGSN EURONEXT:BVI LSE:ITRK EURONEXT:ERF',
   'NYSE:SPGI NYSE:MCO NYSE:MSCI NYSE:FICO NASDAQ:VRSK', 'EURONEXT:ENX XETR:DB1 LSE:LSEG NASDAQ:CME NYSE:ICE NASDAQ:NDAQ', 'NYSE:V NYSE:MA NYSE:AXP EURONEXT:ADYEN NASDAQ:PYPL', 'OMXHEX:KNEBV SIX:SCHP NYSE:OTIS',
-  'EURONEXT:ASML EURONEXT:ASM NASDAQ:AMAT NASDAQ:LRCX NASDAQ:KLAC TSE:8035 EURONEXT:BESI', 'EURONEXT:DG EURONEXT:FGR EURONEXT:EN BME:ACS BME:FER', 'EURONEXT:VIE NYSE:WM NYSE:RSG NYSE:WCN', 'NYSE:AJG NYSE:BRO NYSE:AON NYSE:MRSH NASDAQ:WTW'].map(x => x.split(' '));
+  'EURONEXT:ASML EURONEXT:ASM NASDAQ:AMAT NASDAQ:LRCX NASDAQ:KLAC TSE:8035 EURONEXT:BESI', 'EURONEXT:DG EURONEXT:FGR EURONEXT:EN BME:ACS BME:FER', 'EURONEXT:VIE NYSE:WM NYSE:RSG NYSE:WCN', 'NYSE:AJG NYSE:BRO NYSE:AON NYSE:MRSH NASDAQ:WTW', 'EURONEXT:EDEN EURONEXT:PLX NYSE:WEX NYSE:CPAY'].map(x => x.split(' '));
 const RV = {}, PLACES = ['NYSE', 'NASDAQ', 'EURONEXT', 'LSE', 'XETR', 'SIX', 'MIL', 'BME', 'OMXSTO', 'OMXCOP', 'OMXHEX', 'OSL', 'TSX', 'TSE'], FLOU = /miscellaneous|^other |^industrial conglomerates|^finance\/rental/i, LSC = 'wolfConcurrentes';
 const corr = () => { try { return JSON.parse(localStorage.getItem(LSC)) || {}; } catch(e){ return {}; } };
 function corrige(sym, f){ const C = corr(), x = C[sym] = Object.assign({ add: [], del: [] }, C[sym]); f(x); if (!x.add.length && !x.del.length) delete C[sym]; localStorage.setItem(LSC, JSON.stringify(C)); }
@@ -97,29 +99,44 @@ function rivEdit(sym, riv){   // corriger la liste : retirer, ajouter, revenir a
   return `<form class="bl-rv" data-rvform><label>Ajouter une concurrente<input type="search" name="q" placeholder="Nom de l’entreprise" autocomplete="off"></label><button type="submit" class="bl-dark">Chercher</button><button type="button" class="ck-link" data-rv="fin">Terminé</button>${riv.mod ? '<button type="button" class="ck-link" data-rv="auto">Revenir au choix automatique</button>' : ''}</form>
     ${rvErr ? `<p class="ck-note err" role="status">${esc(rvErr)}</p>` : rvHits ? `<div class="bl-acts">${rvHits.map(x => `<button type="button" class="ck-chip" data-rvadd="${esc(x.symbol)}">${esc(x.name || x.symbol)} <small class="dim">${esc(x.symbol.split(':')[0])}</small></button>`).join('') || '<p class="ck-note">Rien trouvé.</p>'}</div>` : ''}`;
 }
+// Cotation principale d'abord (Paris pour Sodexo) : la recherche TradingView, seule, propose surtout des places secondaires.
+async function chercher(q){
+  q = q.trim(); const mots = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), M = mots(q), cle = [...M].sort((a, b) => b.length - a.length)[0]; if (!cle) return [];
+  const S = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ columns: ['description'], range: [0, 60], sort: { sortBy: 'market_cap_basic', sortOrder: 'desc' },
+    filter: [{ left: 'is_primary', operation: 'equal', right: true }, { left: 'type', operation: 'equal', right: 'stock' }, { left: 'name,description', operation: 'match', right: cle }] }) }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const L = ((S && S.data) || []).filter(x => { const W = mots(x.d[0]).concat(mots(x.s.split(':')[1])); return M.every(m => W.some(v => m.length < 3 ? v === m : v.startsWith(m))); }); if (L.length) return L.slice(0, 6).map(x => ({ symbol: x.s, name: x.d[0] }));
+  const r = await fetch('/api/tv/search?q=' + encodeURIComponent(q), { cache: 'no-store' }); if (!r.ok) throw new Error('réponse ' + r.status); const j = await r.json(); return (j.results || j.data || []).slice(0, 6);
+}
 async function rvSearch(q){
   rvErr = null; rvHits = null; if (!q.trim()) return;
-  try { const r = await fetch('/api/tv/search?q=' + encodeURIComponent(q.trim()), { cache: 'no-store' }); if (!r.ok) throw new Error('réponse ' + r.status); const j = await r.json(); rvHits = (j.results || j.data || []).slice(0, 6); } catch(e){ rvErr = 'Recherche impossible : ' + e.message; }
+  try { rvHits = await chercher(q); } catch(e){ rvErr = 'Recherche impossible : ' + e.message; }
 }
+function rivalesHtml(sym, riv){
+  let peers = '';
+  if (riv.L && riv.L.length){
+    const P = rows([sym].concat(riv.L.filter(s => Q[s]))), me = P.find(x => x.sym === sym), rest = riv.L.map(s => P.find(x => x.sym === s)).filter(Boolean);
+    peers = `<div class="en-scroll"><table class="en-t bl-peer"><thead><tr><th scope="col">Entreprise</th><th scope="col">Écart à mon prix</th><th scope="col">P/FCF</th><th scope="col">Marge</th><th scope="col">Croissance</th><th scope="col">Cours, 1 an</th><th scope="col">Graphique</th></tr></thead><tbody>${[me].concat(rest).map(x => `<tr class="${x.sym === sym ? 'me' : ''}"><th scope="row">${co(x, '', 30)}${rvEdit === sym && x.sym !== sym ? `<button type="button" class="en-rm" data-rvdel="${esc(x.sym)}" aria-label="Retirer ${esc(x.nom)}">Retirer</button>` : ''}</th><td>${x.f ? EN.gapBar(x) : '<span class="dim">À faire</span>'}</td><td class="nw">${x.q.price_free_cash_flow_ttm > 0 ? nf(x.q.price_free_cash_flow_ttm, 1) + 'x' : '—'}</td><td class="nw">${isNum(x.q.operating_margin_ttm) ? nf(x.q.operating_margin_ttm, 0) + '\u00a0%' : '—'}</td><td class="nw">${pc(x.q.total_revenue_cagr_5y)}</td><td class="nw">${pc(x.q['Perf.Y'])}</td><td>${x.sym === sym || !window.FACE_SECTEUR ? '' : `<button type="button" class="ck-chip fs-cmp" data-fsc="${esc(x.sym)}" data-mot="1" aria-label="${esc(x.nom)} sur le graphique" aria-pressed="${FACE_SECTEUR.affichee(sym, x.sym)}">${FACE_SECTEUR.affichee(sym, x.sym) ? 'Affichée' : 'Comparer'}</button>`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="dim small">${riv.src === 'groupe' ? 'Rivales directes, choisies à la main dans l’appli.' : 'Même métier selon TradingView, taille proche.'}${riv.mod ? ' Liste corrigée par moi.' : ''} Croissance : ventes par an sur 5 ans.${riv.flou ? ' <b>TradingView range ici des métiers assez différents : compare avec prudence.</b>' : ''}</p>`;
+  } else peers = `<p class="ck-note">${riv.err ? 'Concurrentes indisponibles : ' + esc(riv.err) + '.' : 'Aucune concurrente cotée trouvée.'}</p>`;
+  return `<h2>Face à ses concurrentes</h2>${peers}${rivEdit(sym, riv)}`;
+}
+async function majRivales(){   // la liste seule : le graphique et la page ne bougent pas
+  const sym = symOf(fNom), tok = fTok, riv = await rivales(sym).catch(e => ({ err: e.message })); await quotes(riv.L || []).catch(e => console.warn('Concurrentes', e));
+  if (tok !== fTok || !$('blPeers')) return; $('blPeers').innerHTML = rivalesHtml(sym, riv); if (window.FACE_SECTEUR) FACE_SECTEUR.rivales(sym, riv.L || []);
+}
+function ajouterRivale(sym, s){ corrige(sym, x => { x.del = x.del.filter(y => y !== s); if (s !== sym && !x.add.includes(s)) x.add.push(s); }); return majRivales(); }
 function drawFiche(el, nom, sym, fam, riv){
   const r = rows([sym])[0], q = r.q, c = q.close, up = v => isNum(v) && c > 0 ? (v / c - 1) * 100 : null, e = isNum(r.ecart) ? r.ecart * 100 : null;
   const tag = r.f ? (e < -5 ? ['or', 'Sous mon prix'] : e > 10 ? ['corail', 'Trop chère'] : ['gris', 'Autour de mon prix']) : ['gris', 'Prix juste à faire'];
   const d = q.earnings_release_next_date, dec = `<section class="ck-card gold bl-dec"><h2>Ma décision</h2>${r.f ? `<div class="bl-big">${pc(e)}</div><p>${e < 0 ? 'sous' : 'au-dessus de'} mon prix juste de ${px(r.juste, q.currency)}</p>` : '<p>Tu n’as pas encore de prix juste pour cette entreprise.</p><button type="button" class="bl-dark" data-b="valo">Faire mon prix juste</button>'}
       ${isNum(r.pess) || isNum(r.opt) ? `<dl>${[['Pessimiste', r.pess], ['Réaliste', r.juste], ['Optimiste', r.opt]].filter(x => isNum(x[1])).map(x => `<div><dt>${x[0]}, ${px(x[1], q.currency)}</dt><dd>${pc(up(x[1]))}</dd></div>`).join('')}</dl>${isNum(r.pess) && isNum(r.opt) && r.pess > r.opt ? '<p><b>Scénarios inversés, à vérifier.</b></p>' : ''}` : ''}
       <dl><div><dt>Résultats</dt><dd>${d * 1000 > Date.now() - 864e5 ? new Date(d * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : 'date inconnue'}</dd></div></dl></section>`;
-  let peers = '';
-  if (riv.L && riv.L.length){
-    const P = rows([sym].concat(riv.L.filter(s => Q[s]))), me = P.find(x => x.sym === sym), rest = riv.L.map(s => P.find(x => x.sym === s)).filter(Boolean);
-    peers = `<div class="en-scroll"><table class="en-t bl-peer"><thead><tr><th scope="col">Entreprise</th><th scope="col">Écart à mon prix</th><th scope="col">P/FCF</th><th scope="col">Marge</th><th scope="col">Croissance</th><th scope="col">Cours, 1 an</th></tr></thead><tbody>${[me].concat(rest).map(x => `<tr class="${x.sym === sym ? 'me' : ''}"><th scope="row">${co(x, '', 30)}${rvEdit === sym && x.sym !== sym ? `<button type="button" class="en-rm" data-rvdel="${esc(x.sym)}" aria-label="Retirer ${esc(x.nom)}">Retirer</button>` : ''}</th><td>${x.f ? EN.gapBar(x) : '<span class="dim">À faire</span>'}</td><td class="nw">${x.q.price_free_cash_flow_ttm > 0 ? nf(x.q.price_free_cash_flow_ttm, 1) + 'x' : '—'}</td><td class="nw">${isNum(x.q.operating_margin_ttm) ? nf(x.q.operating_margin_ttm, 0) + '\u00a0%' : '—'}</td><td class="nw">${pc(x.q.total_revenue_cagr_5y)}</td><td class="nw">${pc(x.q['Perf.Y'])}</td></tr>`).join('')}</tbody></table></div>
-      <p class="dim small">${riv.src === 'groupe' ? 'Rivales directes, choisies à la main dans l’appli.' : 'Même métier selon TradingView, taille proche.'}${riv.mod ? ' Liste corrigée par moi.' : ''} Croissance : ventes par an sur 5 ans.${riv.flou ? ' <b>TradingView range ici des métiers assez différents : compare avec prudence.</b>' : ''}</p>`;
-  } else peers = `<p class="ck-note">${riv.err ? 'Concurrentes indisponibles : ' + esc(riv.err) + '.' : 'Aucune concurrente cotée trouvée.'}</p>`;
-  const v0 = K.ventDe(q, sym), t = v0 ? v0.t : null, secL = v0 ? v0.nom : null, vals = [['Perf.1M', '1 mois'], ['Perf.3M', '3 mois'], ['Perf.Y', '1 an']].map(([k, l]) => ({ l, a: q[k], b: t && PE && PE[t] ? PE[t][k] : null })), mx = Math.max(5, ...vals.flatMap(v => [v.a, v.b]).filter(isNum).map(Math.abs));
-  const bar = (v, k, n) => `<div class="bl-hb"><span>${n}</span><i><u class="${k}" style="left:${v < 0 ? 50 - Math.abs(v) / mx * 50 : 50}%;width:${isNum(v) ? Math.abs(v) / mx * 50 : 0}%"></u></i><b>${pc(v)}</b></div>`;
-  const y = vals[2], ph = isNum(y.a) && isNum(y.b) ? (y.a - y.b > 5 ? 'Elle fait mieux que son métier sur un an.' : y.a - y.b < -5 ? 'Elle fait moins bien que son métier sur un an. À comprendre avant d’acheter.' : 'Elle suit son métier sur un an.') : '';
-  el.innerHTML = `<div class="ck-page"><div class="bl-fh"><span class="ck-tag ${tag[0]}">${tag[1]}</span>${r.w ? `<span class="en-w ${r.w}">${K.WIND[r.w]}</span>` : ''}<span class="dim">${esc(fam ? fam.court : 'Hors Wolf Univers')}, ${r.etat.toLowerCase()}</span></div>
-    ${steps(r, nom)}<div class="ck-row">${dec}<section class="ck-card bl-p2"><h2>Face à ses concurrentes</h2>${peers}${rivEdit(sym, riv)}</section></div><div id="bgSlot"></div>
-    <section class="ck-card"><h2>Face à son métier${secL ? ' : ' + esc(secL) : ''}</h2><div class="bl-sec">${vals.map(v => `<div><h3>${v.l}</h3>${bar(v.a, 'g', esc(r.nom))}${bar(v.b, 's', 'Fonds du métier')}</div>`).join('')}</div><p class="dim small">${ph} Fonds américain spécialisé, en dollars.</p></section></div>`;
-  if (window.BOUGIES) BOUGIES.monter($('bgSlot'), { sym, dev: q.currency, pess: r.pess, juste: r.juste, opt: r.opt });
+  // Ordre voulu (2026-12-23) : mon graphique, la comparaison, les concurrentes, puis régression, valorisation et tous les chiffres (index.html). La décision a son onglet.
+  el.innerHTML = `<div class="ck-page"><div class="bl-vc"><div class="bl-fh"><span class="ck-tag ${tag[0]}">${tag[1]}</span>${r.f ? `<span>Prix juste <b>${px(r.juste, q.currency)}</b>, cours <b class="${e < 0 ? 'pos' : 'neg'}">${pc(e)}</b></span>` : '<button type="button" class="ck-link" data-b="valo">Faire mon prix juste</button>'}${r.w ? `<span class="en-w ${r.w}">${K.WIND[r.w]}</span>` : ''}<span class="dim">${esc(fam ? fam.court : 'Hors Wolf Univers')}, ${r.etat.toLowerCase()}${d * 1000 > Date.now() - 864e5 ? ', résultats le ' + new Date(d * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : ''}</span><button type="button" class="ck-link" data-f="dec">Voir ma décision</button></div>
+    <div id="bgSlot"></div><div id="fsSlot" class="fs"></div><section class="ck-card" id="blPeers">${rivalesHtml(sym, riv)}</section></div>
+    <div class="bl-vd">${steps(r, nom)}${dec}</div></div>`;
+  if (window.BOUGIES) BOUGIES.monter($('bgSlot'), { sym, nom, logo: r.logo, dev: q.currency, pess: r.pess, juste: r.juste, opt: r.opt });
+  if (window.FACE_SECTEUR) FACE_SECTEUR.monter($('fsSlot'), { sym, nom, fam, r, riv: riv.L || [] });
 }
 function ficheClick(b){
   const sym = symOf(fNom), k = b.dataset.b;
@@ -140,7 +157,9 @@ let pfSort = 'gain';
 const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'], seur = v => (v >= 0 ? '+' : '−') + eur(Math.abs(v));
 function calendrier(G){   // une ligne par année, un mois par colonne : janvier se compare au janvier d'avant
   const Y = [...new Set(G.mois.map(x => x.y))].sort((a, b) => b - a), mx = Math.max(1, ...G.mois.map(x => Math.abs(x.r)).filter(isFinite)), cel = (g, r, miss, t) => `<td class="${cl(g)}" style="background:rgba(${g >= 0 ? '127,198,164' : '236,148,131'},${(0.08 + Math.min(1, Math.abs(r) / mx) * 0.3).toFixed(2)})"${miss ? ' title="Cours manquant : incomplet"' : ''}><b>${seur(g)}${miss ? ' ⚠' : ''}</b><small>${pc(r * 100, 1)}</small></td>`;
-  return `<section class="ck-card"><h2>Mes gains, mois par mois</h2><div class="en-scroll"><table class="bl-cal"><thead><tr><th scope="col">Année</th>${MOIS.map(m => `<th scope="col">${m}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>${Y.map(y => { const L = G.mois.filter(x => x.y === y); return `<tr><th scope="row">${y}</th>${MOIS.map((_, i) => { const x = L.find(z => z.m === i + 1); return x ? cel(x.gain, x.r, x.miss) : '<td></td>'; }).join('')}${cel(L.reduce((s, x) => s + x.gain, 0), L.reduce((s, x) => s * (1 + x.r), 1) - 1, L.some(x => x.miss))}</tr>`; }).join('')}</tbody></table></div><p class="dim small">Gain ou perte du mois en euros, puis en pourcentage, sans compter l’argent versé ou retiré.</p></section>`;
+  // Une ligne par indice sous chaque année ; masquée si l'indice n'est pas chargé du tout (téléphone).
+  const ind = (L, k, l) => { if (!L.some(x => isNum(x[k]))) return ''; const c = v => `<td>${isNum(v) ? pc(v * 100, 1) : '—'}</td>`; return `<tr class="bl-idx"><th scope="row">${l}</th>${MOIS.map((_, i) => { const x = L.find(z => z.m === i + 1); return x ? c(x[k]) : '<td></td>'; }).join('')}${c(L.every(x => isNum(x[k])) ? L.reduce((s, x) => s * (1 + x[k]), 1) - 1 : null)}</tr>`; };
+  return `<section class="ck-card"><h2>Mes gains, mois par mois</h2><div class="en-scroll"><table class="bl-cal"><thead><tr><th scope="col">Année</th>${MOIS.map(m => `<th scope="col">${m}</th>`).join('')}<th scope="col">Total</th></tr></thead><tbody>${Y.map(y => { const L = G.mois.filter(x => x.y === y); return `<tr><th scope="row">${y}</th>${MOIS.map((_, i) => { const x = L.find(z => z.m === i + 1); return x ? cel(x.gain, x.r, x.miss) : '<td></td>'; }).join('')}${cel(L.reduce((s, x) => s + x.gain, 0), L.reduce((s, x) => s * (1 + x.r), 1) - 1, L.some(x => x.miss))}</tr>${ind(L, 'cac', 'CAC 40')}${ind(L, 'spx', 'S&amp;P 500')}`; }).join('')}</tbody></table></div><p class="dim small">Gain ou perte du mois en euros, puis en pourcentage, sans compter l’argent versé ou retiré.${G.mois.some(x => isNum(x.cac) || isNum(x.spx)) ? ' Les indices comptent les dividendes, comme mon portefeuille. S&amp;P 500 en euros, suivi par le fonds BNP Paribas Easy (ESE).' : ''}</p></section>`;
 }
 function portefeuille(c, P, cash, pie, G){   // P = positionRows() ; renvoie '' tant que rien n'est prêt côté cours
   const syms = P.map(p => p.sym), ready = syms.every(s => Q[s]) && K.etf() && UNIVERS_UI._state().D;
@@ -153,8 +172,9 @@ function portefeuille(c, P, cash, pie, G){   // P = positionRows() ; renvoie '' 
   const nom = p => (R[p.sym] && R[p.sym].q.close ? R[p.sym].nom : p.nom);
   const wait = pfErr ? `<p class="ck-note err">Indisponible : ${esc(pfErr)}. <button type="button" class="ck-link" data-b="pf">Réessayer</button></p>` : '<p class="ck-note" role="status">Calcul en cours…</p>';
   const A = G.all, pos = P.slice().sort((a, b) => pfSort === 'gain' ? (b.pv ?? -1e12) - (a.pv ?? -1e12) : (b.val || 0) - (a.val || 0));
-  return `<div class="ck-page bl-pf"><div class="bl-top"><section class="ck-card bl-pie">${pie}</section><div class="bl-side"><section class="ck-card bl-c1"><h2>Valeur</h2><div class="bl-big">${eur(tot)}</div>${A ? `<dl class="bl-mis"><div><dt>J’ai mis</dt><dd>${eur(A.mis)}</dd></div><div><dt>J’ai gagné</dt><dd class="${cl(A.gain)}">${seur(A.gain)}${A.mis > 0 ? ' <small>' + pc(A.gain / A.mis * 100, 1) + '</small>' : ''}</dd></div><div><dt>Dont positions actuelles</dt><dd class="${cl(gain)}">${seur(gain)}</dd></div><div><dt>Liquidités</dt><dd>${eur(cash)}</dd></div></dl>` : ''}</section>
-    <section class="ck-card bl-c1"><h2>Gagné ou perdu</h2><dl class="bl-mis">${G.per.map(x => `<div><dt>${x.l}</dt><dd class="${cl(x.gain)}">${seur(x.gain)} <small>${pc(x.pct, 1)}</small></dd></div>`).join('')}</dl></section>
+  return `<div class="ck-page bl-pf"><div class="bl-top"><section class="ck-card bl-pie">${pie}</section><div class="bl-side"><section class="ck-card bl-c1"><h2>Valeur</h2><div class="bl-big">${eur(tot)}</div>${A ? `<dl class="bl-mis"><div><dt>J’ai mis</dt><dd>${eur(A.mis)}</dd></div><div><dt>J’ai gagné</dt><dd class="${cl(A.gain)}">${seur(A.gain)}${isNum(A.tri) ? ' <small>' + pc(A.tri, 1) + '</small>' : ''}</dd></div><div><dt>Dont positions actuelles</dt><dd class="${cl(gain)}">${seur(gain)}</dd></div><div><dt>Liquidités</dt><dd>${eur(cash)}</dd></div></dl>` : ''}</section>
+    <section class="ck-card bl-c1"><h2>Gagné ou perdu</h2><table class="bl-perf"><thead><tr><th scope="col"><span class="sr">Période</span></th><th scope="col">Gain</th><th scope="col">Rendement</th></tr></thead><tbody>${G.per.map(x => `<tr><th scope="row">${x.l}</th><td class="${cl(x.gain)}">${seur(x.gain)}</td><td>${isNum(x.tri) ? pc(x.tri, 1) : '—'}</td></tr>`).join('')}</tbody></table>
+      <p class="dim bl-perf-n">Rendement de mon argent, compté depuis le jour de chaque versement (TRI).</p></section>
     <section class="ck-card bl-c2"><h2>D’où vient le vent</h2>${ready ? `<div class="bl-wind">${W.map(x => `<div style="flex:${Math.max(x.p, 14)} 1 0"><i class="${x.k}"></i><b>${Math.round(x.p)}\u00a0%</b><span>${wl[x.k]}</span><div>${x.L.slice(0, 6).map(p => logo(R[p.sym].logo, nom(p), 26)).join('')}</div></div>`).join('')}</div>` : wait}</section></div></div>
     <div class="ck-top"><h2 class="ck-h">${P.length > 1 ? 'Mes ' + P.length + ' positions' : 'Ma position'}</h2><div class="ck-seg" role="group" aria-label="Trier les positions">${[['gain', 'Par gain'], ['poids', 'Par poids']].map(([k, l]) => `<button type="button" data-pfs="${k}" aria-pressed="${pfSort === k}">${l}</button>`).join('')}</div></div>
     <div class="bl-cards">${pos.map(p => { const r = R[p.sym], ok = isNum(p.pv); return `<section class="ck-card bl-pc ${ok ? cl(p.pv) + '-bg' : ''}"><div class="en-co">${logo((r && r.logo) || p.logo, nom(p), 44)}<div><button type="button" class="en-name" data-open="${esc(p.sym)}">${esc(nom(p))}</button><small>${nf(p.p.qty, p.p.qty % 1 ? 2 : 0)} titre${p.p.qty > 1 ? 's' : ''}, payé ${p.p.qty ? nf(p.p.cost / p.p.qty, 2) + '\u00a0€' : '—'}${p.acc ? ', ' + p.acc : ''}</small></div></div>
@@ -179,7 +199,7 @@ function drawMarche(){
   const held = K.heldAll().filter(s => Q[s]), H = held.length ? rows(held) : [], bySec = {}; H.forEach(r => { const t = r.vent ? r.vent.t : K.etfOf(r.q.sector, r.q.industry); if (t) (bySec[t] = bySec[t] || []).push(r); });
   const LE = { XLK: 'la technologie', XLV: 'la santé', XLP: 'la conso. de base', XLY: 'la conso. et les loisirs', XLF: 'la finance', XLI: 'l’industrie', XLE: 'l’énergie', XLB: 'les matériaux', XLU: 'les services publics', XLRE: 'l’immobilier', XLC: 'la communication' }, n = s => LE[s.t], topS = S.filter(s => s.v > 1).slice(0, 2), low = S.filter(s => s.v < -1).slice(-2).reverse();
   const face = H.filter(r => r.w === 'face'), D = UNIVERS_UI._state().D, sold = D ? rows(D.familles.flatMap(f => f.symbols).filter(s => Q[s])).filter(EN.isGold).slice(0, 5) : [];
-  el.innerHTML = `<div class="ck-page"><header><h1 class="bl-h1">${topS.length ? 'L’argent va vers ' + topS.map(n).join(' et ') : 'Aucun secteur ne se détache'}</h1><p class="dim" style="margin:6px 0 0">${low.length ? 'Il quitte ' + low.map(n).join(' et ') + '. ' : ''}Sur ${PER[mPer]}, face au S&amp;P 500 (${pc(PE.SPY[mPer], 1)}).</p></header>${mErr ? bad('Données incomplètes : ' + mErr, 'marche') : ''}
+  el.innerHTML = `<div class="ck-page"><header><h1 class="bl-h1">${topS.length ? 'L’argent va vers ' + topS.map(n).join(' et ') : 'Aucun secteur ne se détache'}</h1><p class="dim" style="margin:6px 0 0">${low.length ? 'Il quitte ' + low.map(n).join(' et ') + '. ' : ''}Sur ${PER[mPer]}, face au S&amp;P 500 (${pc(PE.SPY[mPer], 1)}).</p></header><div class="fs-climat ck-card"></div>${mErr ? bad('Données incomplètes : ' + mErr, 'marche') : ''}
     <div class="ck-row"><section class="ck-card bl-m1"><div class="ck-top"><h2>Où va l’argent</h2><div class="ck-seg" role="group" aria-label="Période">${Object.entries(PER).map(([k, l]) => `<button type="button" data-per="${k}" aria-pressed="${k === mPer}">${l}</button>`).join('')}</div></div>
       ${S.map(s => { const kids = Object.keys(K.SUB).filter(k => K.SUB[k][2] === s.t && PE[k] && isNum(PE[k][mPer])).map(k => ({ t: k, v: PE[k][mPer] - PE.SPY[mPer] })).sort((a, b) => b.v - a.v), held = kids.some(k => bySec[k.t]), open = mOpen[s.t] != null ? mOpen[s.t] : held;
         const line = (x, nom, sub) => `<div class="bl-row${sub ? ' sub' : ''}"><span>${sub || !kids.length ? nom : `<button type="button" class="bl-car" data-sec="${s.t}" aria-expanded="${open}">${nom}</button>`}</span><i><u class="${windOf(x.v) || 'neutre'}" style="left:${x.v < 0 ? 50 - Math.min(50, Math.abs(x.v) / mx * 50) : 50}%;width:${Math.min(50, Math.abs(x.v || 0) / mx * 50)}%"></u></i><b>${sg(x.v)}</b><em>${(bySec[x.t] || []).slice(0, 5).map(r => `<button type="button" data-open="${esc(r.sym)}" title="${esc(r.nom)}" aria-label="${esc(r.nom)}">${logo(r.logo, r.nom, 28)}</button>`).join('')}</em></div>`;
@@ -187,7 +207,8 @@ function drawMarche(){
       <p class="dim small">Écart de chaque fonds sectoriel américain avec le marché, en points. Gris : moins d’un point. Un clic sur un secteur ouvre ses métiers. Les logos sont mes positions, rangées dans leur métier.</p></section>
     <div class="bl-m2"><section class="ck-card"><h2>${face.length ? 'Chez toi, vent de face' : 'Aucune position face au vent'}</h2>${face.map(r => `<div class="bl-li">${co(r, isNum(r.q['Perf.3M']) ? 'Elle : ' + pc(r.q['Perf.3M']) + ' sur 3 mois' : '')}<span class="en-w face">${esc(r.vent.nom)}</span></div>`).join('')}<button type="button" class="ck-ask" data-page="pageMesPortefeuilles">Voir mes positions</button><p class="dim small">Le vent est celui du métier, sur 3 mois. Une entreprise peut monter malgré un vent de face.</p></section>
       <section class="ck-card"><h2>Sous mon prix, vent dans le dos</h2>${sold.length ? sold.map(r => `<div class="bl-li">${co(r, '')}<b class="pos">${pc(r.ecart * 100)}</b></div>`).join('') : '<p class="ck-note">Aucune en ce moment.</p>'}<button type="button" class="ck-ask" data-page="pageEntreprises">Voir les entreprises</button></section></div></div>
-    <h2 class="ck-h">Pour aller plus loin</h2></div>`;
+    <div id="fsRot" class="fs"></div><h2 class="ck-h">Pour aller plus loin</h2></div>`;
+  if (window.FACE_SECTEUR) FACE_SECTEUR.rotation();
 }
 
 /* ======================= YOUTUBE ======================= */
@@ -203,7 +224,7 @@ async function youtube(){
   const L = x => { const q = Q[x.sym]; return logo(q && (q.logoid || q['base-currency-logoid']) ? K.tvLogo(q.logoid || q['base-currency-logoid']) : x.logo && /^https?:|^\/|^data:/.test(x.logo) ? x.logo : null, x.name || x.nom, 40); };
   const go = [['pageStudio', 'Studio', 'Miniatures, shorts, analyse hebdo'], ['pagePublications', 'Publications', 'Posts et images'], ['pageTierList', 'Tier List', 'Classer et exporter']];
   el.innerHTML = `<div class="ck-page">${yErr.map(e => bad(e, 'yt')).join('')}
-    <div class="ck-row"><section class="ck-card ck-w2"><div class="ck-top"><h2>Analyse hebdo du samedi</h2><button type="button" class="ck-link" data-yt="hebdo">Ouvrir l’analyse hebdo</button></div>${items.length ? `<div class="bl-prog">${items.map(x => `<div>${L(x)}<div><b>${esc(x.name || x.sym)}</b><small>${x.k}</small></div></div>`).join('')}</div>` : '<p class="ck-note">Choisis tes entreprises dans le Sommaire hebdo.</p>'}<button type="button" class="ck-ask" data-yt="prog">Modifier le sommaire</button></section></div>
+    <div class="ck-row"><section class="ck-card ck-w2"><div class="ck-top"><h2>Analyse hebdo du samedi</h2><button type="button" class="ck-link" data-page="pageVideo">Préparer ma vidéo</button></div>${items.length ? `<div class="bl-prog">${items.map(x => `<div>${L(x)}<div><b>${esc(x.name || x.sym)}</b><small>${x.k}</small></div></div>`).join('')}</div>` : '<p class="ck-note">Choisis tes entreprises dans « Préparer ma vidéo ».</p>'}<button type="button" class="ck-ask" data-page="pageVideo">Modifier le sommaire</button></section></div>
     <div class="bl-go4">${go.map(g => `<button type="button" class="ck-card" data-page="${g[0]}"><b>${g[1]}</b><span>${g[2]}</span></button>`).join('')}</div>
     ${mv.length ? `<section class="ck-card"><h2>Ce qui a bougé cette semaine, pour tes idées de vidéo</h2><div class="bl-mv">${mv.map(r => `<div class="bl-li">${co(r, esc(r.fam || ''))}<b class="${cl(r.q['Perf.W'])}">${pc(r.q['Perf.W'], 1)}</b></div>`).join('')}</div></section>` : ''}</div>`;
 }
@@ -270,7 +291,7 @@ document.addEventListener('click', e => {
   if (d.rv || d.rvadd || d.rvdel){ const s = symOf(fNom);
     if (d.rv === 'edit'){ rvEdit = s; rvHits = rvErr = null; } else if (d.rv === 'fin') rvEdit = null; else if (d.rv === 'auto') corrige(s, x => { x.add = []; x.del = []; });
     else if (d.rvadd){ corrige(s, x => { x.del = x.del.filter(y => y !== d.rvadd); if (d.rvadd !== s && !x.add.includes(d.rvadd)) x.add.push(d.rvadd); }); rvHits = null; } else corrige(s, x => { x.add = x.add.filter(y => y !== d.rvdel); if (!x.del.includes(d.rvdel)) x.del.push(d.rvdel); });
-    fiche(fNom); return; }
+    majRivales(); return; }
   if (d.pfs){ pfSort = d.pfs; MP_UI.render(); const n = document.querySelector('[data-pfs="' + pfSort + '"]'); if (n) n.focus(); return; }
   if (d.per){ mPer = d.per; drawMarche(); return; }
   if (d.sec){ mOpen[d.sec] = b.getAttribute('aria-expanded') !== 'true'; drawMarche(); const n = document.querySelector('[data-sec="' + d.sec + '"]'); if (n) n.focus(); return; }
@@ -288,7 +309,7 @@ document.addEventListener('click', e => {
   e.stopImmediatePropagation(); e.preventDefault(); setMode('chi'); setTimeout(() => exportAnalyseFullAsPdf(), 900);
 }, true);
 function onPage(p){ if (p === 'pageMacroSecteur') marche(); else if (p === 'pageYoutube') youtube(); else if (p === 'pageAnalyse' && fNom) fiche(fNom); }
-setMode('dec');
-document.addEventListener('submit', e => { const f = e.target.closest && e.target.closest('[data-rvform]'); if (!f) return; e.preventDefault(); const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Recherche…'; rvSearch(f.elements.q.value).then(() => fiche(fNom)); });
-window.BLOCS = { _base: base, _quotes: quotes, _rows: rows, comptes, fiche, portefeuille, courbes, onPage, setMode, _Q: Q };
+setMode('chi');
+document.addEventListener('submit', e => { const f = e.target.closest && e.target.closest('[data-rvform]'); if (!f) return; e.preventDefault(); const b = f.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Recherche…'; rvSearch(f.elements.q.value).then(majRivales); });
+window.BLOCS = { _base: base, _quotes: quotes, _rows: rows, comptes, fiche, portefeuille, courbes, onPage, setMode, ajouterRivale, chercher, _Q: Q };
 })();

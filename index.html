@@ -15,10 +15,10 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Anton&family=Manrope:wght@400;500;600;700;800&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 <link rel="stylesheet" href="css/style.css?v=20261222b">
-<link rel="stylesheet" href="css/cockpit.css?v=20261222zd">
+<link rel="stylesheet" href="css/cockpit.css?v=20261223sty1">
 </head>
 <body>
 <!-- Menu à gauche (Investir / YouTube / Réserve) : rempli par js/cockpit.js -->
@@ -78,7 +78,7 @@
       <!-- 2026-11-08 : les anciennes pages « Wolf Portfolio » et « Perso (PEA/CTO) » (lues dans le Google Sheet) sont retirées
            de la navigation : tout passe par « Mes portefeuilles » (fichier sur disque). Leur code reste en place, inactif. -->
       <button class="page-subnav-btn active" data-page="pageMesPortefeuilles">📒 Mes portefeuilles</button>
-      <button class="page-subnav-btn" data-page="pageDividende">Dividende</button>
+      <button class="page-subnav-btn" data-page="pageDividende">Dividendes</button>
       <button class="page-subnav-btn" data-page="pagePortefeuilleIA">Portefeuille IA</button>
       <button class="page-subnav-btn" data-page="pageConstruction">Construction de portefeuille</button>
     </div>
@@ -106,14 +106,21 @@
       <button class="page-subnav-btn" data-page="pageMacroCredit">Crédit</button>
       <button class="page-subnav-btn" data-page="pageMacroEco">Macroéconomie</button>
       <button class="page-subnav-btn" data-page="pageMacroCycleRead">Lecture du Cycle</button>
+      <button class="page-subnav-btn" data-page="pageMacroTaux">Taux et inflation</button>
     </div>
 
     <!-- Accueil du cockpit Investir : js/cockpit.js -->
     <div id="pageAccueil" class="page active"></div>
     <!-- Entreprises (ma liste, par filière, comparer) : js/entreprises.js -->
     <div id="pageEntreprises" class="page"></div>
+    <!-- Grand graphique avec la liste de valeurs : js/graphique.js -->
+    <div id="pageGraphique" class="page"></div>
+    <!-- Simulateur « et si les taux ou l’inflation bougent ? » : js/simulateur-taux.js -->
+    <div id="pageMacroTaux" class="page"></div>
     <!-- Programme YouTube : js/blocs.js -->
     <div id="pageYoutube" class="page"><div id="plPlan"></div><div id="plIdees"></div><div id="ytReste"></div></div>
+    <div id="pageVideo" class="page"></div>
+    <div id="pagePubs" class="page"></div>
 
     <div id="pageAnalyse" class="page">
     <div class="header">
@@ -138,9 +145,24 @@
       </div>
     </div>
 
-    <!-- Fiche : décision en haut, chiffres détaillés au clic (js/blocs.js) -->
-    <div class="en-tabs bl-tabs" id="ficheTabs"><div role="group" aria-label="Vue"><button type="button" data-f="dec" aria-pressed="true">Décision</button><button type="button" data-f="chi" aria-pressed="false">Tous les chiffres</button></div></div>
+    <!-- Bandeau Décision, dans la vue « Ma décision » (js/pipeline.js) -->
+    <div id="pipeBandeau"></div>
+    <!-- Fiche : le graphique et les chiffres d'abord, la décision au clic (js/blocs.js) -->
+    <div class="en-tabs bl-tabs" id="ficheTabs"><div role="group" aria-label="Vue"><button type="button" data-f="chi" aria-pressed="true">Graphique et chiffres</button><button type="button" data-f="dec" aria-pressed="false">Ma décision</button></div></div>
     <div id="ficheTop"></div>
+
+    <div class="av3-charts" id="av3Charts">
+      <div class="av3-card">
+        <div class="av3-head"><h2 class="av3-title">Cours &amp; régression linéaire</h2><span id="av3RegBadge"></span><span class="av3-tools" id="av3RegTools"></span></div>
+        <div class="av3-holder"><canvas id="av3RegCanvas" role="img" aria-label="Cours hebdomadaire avec droite de régression et bandes à un et deux écarts-types"></canvas><div class="av3-empty" id="av3RegEmpty">Chargement du cours TradingView…</div></div>
+        <div class="av3-legend"><span><i style="background:#F2C43D"></i>Cours</span><span><i style="background:#E9EBEE"></i>Régression</span><span><i class="dash" style="border-color:#4A9FE0"></i>±1σ</span><span><i class="dash" style="border-color:#E5636B"></i>±2σ</span><span class="av3-note">Régression calculée sur la période affichée · clôtures hebdo TradingView</span></div>
+      </div>
+      <div class="av3-card">
+        <div class="av3-head"><h2 class="av3-title">Valorisation</h2><span id="av3ValoBadge"></span><span class="av3-tools" id="av3ValoTools"></span></div>
+        <div class="av3-holder"><canvas id="av3ValoCanvas" role="img" aria-label="Cours face aux scénarios pessimiste, réaliste et optimiste"></canvas><div class="av3-empty" id="av3ValoEmpty">Chargement du cours TradingView…</div></div>
+        <div class="av3-legend"><span class="av3-note" id="av3ValoNote"></span></div>
+      </div>
+    </div>
 
     <!-- Jauge remplacée par le graphique « Valorisation » (refonte v3) : masquée, gardée pour les exports PDF / panier -->
     <div class="gauge-card" style="display:none;">
@@ -175,19 +197,6 @@
     <div class="chart-card solid-hist" id="solidHist" style="display:none"></div>
 
     <!-- Refonte v3 (maquette validée 2026-11-13) : deux graphiques séparés, voir js/analyse-v3.js -->
-    <div class="av3-charts" id="av3Charts">
-      <div class="av3-card">
-        <div class="av3-head"><h2 class="av3-title">Cours &amp; régression linéaire</h2><span id="av3RegBadge"></span><span class="av3-tools" id="av3RegTools"></span></div>
-        <div class="av3-holder"><canvas id="av3RegCanvas" role="img" aria-label="Cours hebdomadaire avec droite de régression et bandes à un et deux écarts-types"></canvas><div class="av3-empty" id="av3RegEmpty">Chargement du cours TradingView…</div></div>
-        <div class="av3-legend"><span><i style="background:#F2C43D"></i>Cours</span><span><i style="background:#E9EBEE"></i>Régression</span><span><i class="dash" style="border-color:#4A9FE0"></i>±1σ</span><span><i class="dash" style="border-color:#E5636B"></i>±2σ</span><span class="av3-note">Régression calculée sur la période affichée · clôtures hebdo TradingView</span></div>
-      </div>
-      <div class="av3-card">
-        <div class="av3-head"><h2 class="av3-title">Valorisation</h2><span id="av3ValoBadge"></span><span class="av3-tools" id="av3ValoTools"></span></div>
-        <div class="av3-holder"><canvas id="av3ValoCanvas" role="img" aria-label="Cours face aux scénarios pessimiste, réaliste et optimiste"></canvas><div class="av3-empty" id="av3ValoEmpty">Chargement du cours TradingView…</div></div>
-        <div class="av3-legend"><span class="av3-note" id="av3ValoNote"></span></div>
-      </div>
-    </div>
-
     <!-- Fiches thèse du loup (2026-11-15) : déplacées de l'onglet Valorisation vers la Vue d'ensemble (demande de l'utilisateur) -->
     <div class="section-label">📄 Mes fiches thèse</div>
     <div class="ft-card" id="fichesThese"></div>
@@ -690,67 +699,8 @@
       </div>
     </div>
 
-    <div id="pageDividende" class="page">
-      <div class="section-label">Portefeuille Dividende</div>
-      <p class="valo-intro">Ajoute une entreprise directement ci-dessous, ou depuis l'onglet Classement (bouton « + »
-        sur la liste "Meilleur rendement du dividende"). Chaque position se règle en % du capital total à répartir —
-        le montant en € est calculé automatiquement.</p>
-
-      <div class="ratio-grid" id="dividendeSummary"></div>
-
-      <div class="dividende-main-row">
-        <div class="dividende-positions-col">
-          <div class="section-label">Positions</div>
-          <div class="dividende-actions">
-            <div class="search-wrap">
-              <span class="search-icon">⌕</span>
-              <input type="text" id="dividendeAddSearch" class="search-input" placeholder="Ajouter une entreprise…" autocomplete="off">
-              <div class="search-suggestions" id="dividendeAddSuggestions"></div>
-            </div>
-            <label class="dividende-total-capital">Capital total à répartir (€)
-              <input type="number" id="dividendeTotalCapital" step="100" min="0">
-            </label>
-            <button class="zoom-btn objectifs-export" id="dividendeExportBtn">⭳ Exporter</button>
-          </div>
-          <div class="dividende-list" id="dividendeList"></div>
-        </div>
-        <div class="dividende-sim-col">
-          <div class="chart-card" id="dividendeSimCard">
-            <div class="chart-card-head">
-              <div><h3>Simulateur de croissance</h3><p>Capital de départ + versement mensuel, composé au rendement et à la croissance choisis</p></div>
-              <div class="chart-card-actions"><button class="zoom-btn" id="dividendeSimZoomBtn" aria-label="Agrandir">⤢</button></div>
-            </div>
-            <div class="dividende-sim-inputs">
-              <label>Capital investi (€)<input type="number" id="dividendeSimCapital" step="100" min="0"></label>
-              <label>Versement mensuel (€)<input type="number" id="dividendeSimMonthly" step="10" min="0" value="0"></label>
-              <label>Rendement moyen (%)<input type="number" id="dividendeSimYield" step="0.1" min="0"></label>
-              <label>Croissance div. moy. (%/an)<input type="number" id="dividendeSimCagr" step="0.1"></label>
-            </div>
-            <div class="range-buttons" id="dividendeSimHorizonButtons">
-              <button data-horizon="5">5 ans</button>
-              <button data-horizon="10" class="active">10 ans</button>
-              <button data-horizon="15">15 ans</button>
-              <button data-horizon="20">20 ans</button>
-            </div>
-            <div class="dividende-sim-reinvest-row">
-              <label class="dividende-checkbox"><input type="checkbox" id="dividendeSimReinvest" checked> Réinvestir les dividendes (intérêts composés)</label>
-              <label id="dividendeSimStopYearLabel">Arrêter le réinvestissement après <input type="number" id="dividendeSimStopYear" min="0" step="1" placeholder="jamais"> ans (optionnel)</label>
-            </div>
-            <div class="chart-holder" style="height:260px;"><canvas id="chartDividendeProjection"></canvas></div>
-            <div class="dividende-sim-results" id="dividendeSimResults"></div>
-            <div class="dividende-goal-card">
-              <label for="dividendeGoalInput">Objectif de dividendes à l'horizon choisi</label>
-              <div class="dividende-goal-row">
-                <input type="number" id="dividendeGoalInput" placeholder="ex. 1000" min="0" step="50">
-                <select id="dividendeGoalPeriod"><option value="month">€/mois</option><option value="year">€/an</option></select>
-                <select id="dividendeGoalLever"><option value="capital0">en ajustant le capital de départ</option><option value="monthly">en ajustant le versement mensuel</option></select>
-              </div>
-              <div id="dividendeGoalResult" class="dividende-goal-result">—</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- Portefeuille dividendes (js/dividendes.js) -->
+    <div id="pageDividende" class="page"><div id="dividendeRoot"></div></div>
 
     <div id="pagePortefeuilleIA" class="page"></div>
     <!-- Mes portefeuilles (PEA, CTO, PEA + CTO, Wolf Portfolio) : saisie des transactions, fichier sur disque, js/mes-portefeuilles.js -->
@@ -915,7 +865,7 @@
     </div>
 
     <div id="pageClassement" class="page">
-      <div class="section-label">Classement</div>
+      <div class="section-label">Classement des dividendes</div>
       <!-- Classement du Wolf Univers (js/classement-univers.js, 2026-12-21) : dividendes + cours face à mes objectifs de prix.
            L'ancien classement (~2 600 entreprises du scanner) est gardé ci-dessous, masqué. -->
       <div id="cluRoot"></div>
@@ -1896,50 +1846,48 @@
   </div>
 </div>
 
-<div id="dividendeSimZoomModal" onclick="if(event.target===this) closeDividendeSimZoom()">
-  <div class="zoom-panel scenario-zoom-panel">
-    <div class="zoom-panel-head">
-      <h3>Simulateur de croissance — vue agrandie</h3>
-      <button class="zoom-close" onclick="closeDividendeSimZoom()" aria-label="Fermer">✕</button>
-    </div>
-    <div class="scenario-zoom-body" id="dividendeSimZoomBody"></div>
-    <div class="zoom-footer">Données fournies par Wolf Analysis<img src="data/wolf-tete.png" alt="Wolf Analysis"></div>
-  </div>
-</div>
-
-<script src="js/stockage-fichier.js?v=20261222zd"></script>
-<script src="js/app.js?v=20261222zd"></script>
+<script src="js/stockage-fichier.js?v=20261223pv1"></script>
+<script src="js/app.js?v=20261223dv4"></script>
 <script src="js/coffre.js?v=20261221a"></script>
 <script src="js/telephone.js?v=20261219a"></script>
-<script src="js/portefeuille-ia.js?v=20261222p"></script>
-<script src="js/taille-position.js?v=20261220d"></script>
-<script src="js/mes-portefeuilles.js?v=20261222v"></script>
+<script src="js/portefeuille-ia.js?v=20261223r"></script>
+<script src="js/taille-position.js?v=20261223a"></script>
+<script src="js/mes-portefeuilles.js?v=20261223i"></script>
 <script src="js/valo-multiples.js?v=20261122a"></script>
-<script src="js/liste-prix.js?v=20261222zd"></script>
+<script src="js/liste-prix.js?v=20261223c"></script>
 <script src="js/solidite.js?v=20261123c"></script>
 <script src="js/analyse-v3.js?v=20261113d"></script>
 <script src="js/tv-listes.js?v=20261113a"></script>
-<script src="js/univers.js?v=20261222c"></script>
-<script src="js/classement-univers.js?v=20261222a"></script>
+<script src="js/univers.js?v=20261223gr1"></script>
+<script src="js/classement-univers.js?v=20261223dv4"></script>
+<script src="js/dividendes.js?v=20261223dv4"></script>
 <script src="js/macro-tv.js?v=20261222a"></script>
 <script src="js/atelier-paquet.js?v=20261222a"></script>
-<script src="js/atelier.js?v=20261222zd"></script>
+<script src="js/atelier.js?v=20261223c"></script>
 <script src="js/publier.js?v=20261221c"></script>
 <script src="js/sauvegardes.js?v=20261222zb"></script>
-<script src="js/fiches-these.js?v=20261221b"></script>
+<script src="js/fiches-these.js?v=20261223a"></script>
 <script src="js/tableau-de-bord.js?v=20261216c"></script>
 <script src="js/publications.js?v=20261220a"></script>
 <script src="js/enregistreur-mp4.js?v=20261220a"></script>
-<script src="js/studio.js?v=20261222zd"></script>
-<script src="js/analyse-hebdo.js?v=20261221c"></script>
+<script src="js/studio.js?v=20261223pv1"></script>
+<script src="js/analyse-hebdo.js?v=20261223a"></script>
 <script src="js/live.js?v=20261220a"></script>
 <script src="js/stylo.js?v=20261110a"></script>
-<script src="js/cockpit.js?v=20261222zb"></script>
-<script src="js/entreprises.js?v=20261222v"></script>
-<script src="js/planning.js?v=20261222zd"></script>
-<script src="js/bougies.js?v=20261222zd"></script>
-<script src="js/blocs.js?v=20261222zd"></script>
-<script src="js/theses.js?v=20261222zc"></script>
+<script src="js/cockpit.js?v=20261223dv4"></script>
+<script src="js/entreprises.js?v=20261223r"></script>
+<script src="js/pubs.js?v=20261223oe1"></script>
+<script src="js/planning.js?v=20261223od1"></script>
+<script src="js/bougies.js?v=20261223sty1"></script>
+<script src="js/graphique.js?v=20261223a"></script>
+<script src="js/grille-filiere.js?v=20261223d"></script>
+<script src="js/simulateur-taux.js?v=20261222a"></script>
+<script src="js/face-secteur.js?v=20261223gr3"></script>
+<script src="js/parcours-video.js?v=20261223oe1"></script>
+<script src="js/blocs.js?v=20261223gr5"></script>
+<script src="js/bilan-annee.js?v=20261223c"></script>
+<script src="js/theses.js?v=20261223th2"></script>
+<script src="js/pipeline.js?v=20261223s"></script>
 </body>
 </html>
 

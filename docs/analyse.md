@@ -2,6 +2,11 @@
 
 > Texte déplacé tel quel depuis CLAUDE.md le 2026-12-22. En cas de contradiction, la note la plus récente gagne, et les règles de CLAUDE.md passent avant tout. Plus de « prix cible −20 % » ni de plafond 25x depuis le 2026-12-20 (`docs/valorisation.md`).
 
+### Ordre de la fiche (2026-12-23, sa demande)
+Deux vues (`#ficheTabs`, `BLOCS.setMode`) : **« Graphique et chiffres »** s'ouvre d'office (une ligne de résumé, Mon graphique, la comparaison, les concurrentes, puis
+Cours et régression, Valorisation, ratios, historiques) ; **« Ma décision »** regroupe le bandeau Décision, les étapes et les scénarios. Le bloc « Face à son métier »
+est retiré : le fonds du secteur est un repère de la comparaison.
+
 ### Onglet Analyse (fait, fonctionnel)
 - **Refonte v3 (2026-11-13, maquette « Analyse v3 » de https://claude.ai/artifact/PFPaha6LoET5dQJABiD8j9)** : `js/analyse-v3.js`
   (`ANALYSE_V3.render(nom)`, appelé par `renderCompany`), CSS `.av3-*` en fin de style.css. Sous les ratios, deux graphiques séparés :
@@ -55,6 +60,40 @@ tant qu'on ne touche pas aux boutons.
 ## Mon graphique en bougies (`js/bougies.js`, 2026-12-22)
 - Dans la fiche (`#bgSlot`, monté par `drawFiche` de blocs.js). Dessin : Lightweight Charts, bibliothèque gratuite de TradingView. Le widget gratuit
   ne sait ni afficher ses propres prix ni ouvrir toutes les actions européennes. Cours : `/api/tv/history?…&ohlc=1`, regroupés en semaine ou mois.
-- Lignes : trois prix de Prix par secteur, prix payé (cotation en euros et position visible seulement, via `heldAll`), niveaux posés à la main.
-- Niveaux : `wolfNiveaux` (dans `KEYS`), par symbole. Réglages d'affichage : `wolfBougies`. Un niveau hors de 1/3 à 3 fois le cours n'étire pas l'échelle.
+- **Mise en page** : le dessin d'abord (74 % de la hauteur de l'écran), outils en icônes à gauche, légende dessous. Agrandir / rétrécir : la CARTE entière
+  passe en plein écran (`bg-grand`), donc tous les outils restent. Traits fins (1 px) pour ses prix : son choix.
+- **Fonds** (bouton ◐) : noir, gris foncé, gris clair, crème, blanc ou « Ma couleur » (`CHOIX_FOND`, `V.fond` = nom ou `#rrggbb`, 2026-12-23) ; `palette()` en déduit
+  textes et grille. Fond foncé : baisses en gris clair ; fond clair : baisses en noir ; hausses toujours vertes. Aucun texte sur les
+  supports, résistances et lignes de prix, sauf un nom qu'il a écrit lui-même : sinon c'était illisible.
+- **Couleurs des bougies** (2026-12-23) : même bouton ◐. Cinq réglages prêts et deux couleurs libres, gardés séparément pour les fonds foncés et les fonds clairs
+  (`BOUGIE`, `V.bou`). Sans choix, les couleurs d'origine restent.
+- **Page Graphique et liste sur le côté** : `docs/graphique.md`.
+- **Tracés** : niveau, zone de support, zone de résistance (2 clics), canal parallèle (3 clics : 2 points sur une branche, 1 sur l'autre), médiane toujours
+  calculée. Un clic choisit un tracé, puis on tire ses poignées ou son corps ;
+  un canal en a six (quatre coins, un milieu par barre) et se prolonge à gauche (`extg`, non au départ) et à droite (`ext`, oui au départ), séparément ; petite barre pour le prix, le nom, support / résistance, prolonger. Échap, Suppr, Ctrl+Z.
+- **Mesurer** (2026-12-23, sa demande, `mesure`, `peindreMesure`) : règle dans les outils, deux clics. Variation en %, en prix, jours de calendrier et nombre de bougies ;
+  vert à la hausse, rouge à la baisse. TOUJOURS aimanté, même aimant éteint. Lue du plus ancien au plus récent, quel que soit l'ordre des clics. Reste affichée au zoom
+  et d'une durée de bougie à l'autre ; clic suivant = nouvelle mesure, Échap l'efface. Jamais enregistrée.
+- **Stylo** (2026-12-23, sa demande) : trait à main levée, sans aimant. Cinq couleurs, trois épaisseurs (`V.sty`), gomme (un trait entier à la fois), « Tout effacer », Terminé
+  ou Échap. Gardé dans `wolfTraces` (`k: 'stylo'`, points en jours et en prix), donc il suit le zoom, le défilement et la durée des bougies. Outil éteint : un clic choisit
+  le trait, on le tire ou Suppr. Effacé = corbeille, une ligne par jour. Le graphique ne défile pas à la souris tant que le stylo est actif (la molette zoome).
+  À ne pas confondre avec le stylo d'écran (`js/stylo.js`, Alt+D), jamais enregistré.
+- **Aimant** (`aimant`) : ouverture, haut, bas, clôture des bougies, et les trois branches des canaux (haut, médiane, bas). En semaine ou en mois, le jour
+  exact du plus haut ou du plus bas est gardé : le tracé tombe sur la bonne bougie dans toutes les durées.
+- **Données** : `wolfNiveaux` (niveaux, format inchangé) et `wolfTraces` (zones, canaux, `corbeille`), dans `KEYS`, par symbole. Une seule porte d'écriture :
+  `changer`. Un tracé retiré va dans la corbeille (« Remettre » dans « Mes tracés »). Réglages d'affichage : `wolfBougies`, aussi dans `KEYS` (`mms` moyennes, `off` masqués, `aim`).
+- **Prix affichés** (2026-12-23, son choix), chacun avec son œil : les ACHATS MAX des trois scénarios (corail, or plus épais, vert), son prix juste réaliste
+  de Prix par secteur (or en pointillé), prix payé (cotation en euros et position visible seulement, via `heldAll`), mes niveaux, zones et canaux.
+  Avant : trois prix justes et un seul achat max ; quand seule la croissance change, les trois prix justes sont identiques. Un niveau hors de 1/3 à
+  3 fois le cours, ou masqué, n'étire pas l'échelle.
+- **Une seule source : Prix par secteur** (2026-12-23, demande de l'utilisateur : « tout au même endroit »). `BOUGIES.achats(nom, sym, devise)` lit
+  `PRIX_UI.achatsMax` (achats max des trois scénarios et prix juste, mêmes chiffres que la carte de la page). Servent aussi : la grille d'une filière et la barre
+  Décision (`js/pipeline.js`) ; le parcours vidéo lit `pubItems().max`. Ne plus lire l'achat max dans Valorisation (`valoAchatMax` est retiré).
+- Un réglage de Valorisation plus récent et différent, pas encore envoyé, est DIT sous le graphique (`valoNonEnvoyee`, js/app.js), jamais utilisé à la place.
+  Une fiche plus récente que le réglage fait foi. Rendement visé autre que 12 % : message. Pas de fiche : « manquant » avec la raison.
+- **Couleurs des moyennes** (son choix) : 20 vert, 30 jaune, 50 orange, 100 rouge, 200 violet.
+- **Canal** : barre du haut rouge (résistance), barre du bas verte (support) ; fond vert si haussier, rouge si baissier, gris si neutre. **Maj enfoncée** (`droit`) : 2e point au prix du 1er, donc canal horizontal ; en tirant un coin, la barre se remet à plat. Type lu dans la pente
+  (`typeCanal`), ou choisi avec l'engrenage du canal (`ty`).
+- **Moyennes mobiles** 20, 30, 50, 100, 200, comptées en bougies affichées (jours, semaines ou mois) ; « 200 semaines » en plus hors de la vue semaine.
+- Échelle log : un canal reste droit et parallèle dans l'échelle affichée, donc ses prix changent un peu d'une échelle à l'autre.
 - Chargé seulement quand la carte approche de l'écran. PC seulement.

@@ -6,7 +6,7 @@ Créé le 2026-12-22 d'après les maquettes validées (style 2 « Blocs »). Fic
 
 ## Menu
 - **Investir** : Accueil, Entreprises (page du même nom, plus Wolf Univers, Classement, Prix par secteur, Comparaison, Atelier), l'entreprise ouverte avec son
-  logo (Vue d'ensemble, Valorisation, Documents), Portefeuille (dessous : Mes thèses, `docs/theses.md`), Marché. **YouTube** : Planning, Studio, Publications, Tier List.
+  logo (Vue d'ensemble, Valorisation, Documents), Portefeuille (dessous : Mes thèses, `docs/theses.md`), Marché. **YouTube** : Planning, Ma vidéo et Mes pubs (`docs/pubs-videos.md`), Studio, Publications, Tier List.
   **Réserve** : Le Live (rangé ici à sa demande le 2026-12-22), Filtres, Revue de la semaine, Wolf Labo, Éditeur PDF, Idées, Alertes, Cerveau numérique. Rien n'est supprimé.
 - Le cockpit YouTube s'ouvre sur « Planning » (`js/planning.js`).
 - Listes `COCKPITS`, `FICHE`, `RESERVE` (js/cockpit.js). **Le menu ☰ du téléphone a sa propre liste** : `MOBILE_NAV_MANIFEST` (js/app.js),
@@ -20,12 +20,17 @@ Créé le 2026-12-22 d'après les maquettes validées (style 2 « Blocs »). Fic
   `COCKPITS`) ; la barre d'onglets du haut est masquée sur ces trois pages.
 
 ## Accueil
+- **Performance = TRI (2026-12-23)** : courbe, durées et 7 jours par `MP_ENGINE.triCurve` ; indices avec le même argent aux mêmes dates, dividendes compris
+  (`MP_UI._indices()`, repli sans dividendes au téléphone, écrit dans la légende). Mêmes chiffres que Portefeuille et le Bilan de l'année.
 - Quatre performances toujours affichées (1 mois, 6 mois, 1 an, depuis le début) avec CAC 40 et S&P 500 (`P.perfs`, `.ck-perf`) ; un clic
-  change la courbe. Portefeuille plus jeune que la durée : la vraie date de départ est écrite.
+  change la courbe (`curve`, repères à gauche, valeur au bout de chaque ligne). Portefeuille plus jeune que la durée : la vraie date de départ est écrite.
 - Cours : la dernière copie du PC s'affiche d'abord avec sa date, puis TradingView (`loadHistoryCopy` dans `js/mes-portefeuilles.js`).
 - **Portefeuille** : ouvre toujours sur le Wolf Portfolio, face au CAC 40 et au S&P 500 (en euros), sur 1 mois, 6 mois, 1 an ou depuis le début.
-  Bouton « Perso » (PEA + CTO) : POURCENTAGES SEULEMENT, jamais de montant ni de nom de position, même déverrouillé ou verrouillé (demande du
-  2026-12-22). Absent du site public (pas de données perso). Ne jamais afficher ici le portefeuille fictif du mode verrouillé.
+  Bouton « Perso » (PEA + CTO) : POURCENTAGES SEULEMENT, jamais de montant, même déverrouillé (demande du
+  2026-12-22) ; noms de positions seulement dans le camembert, code entré. Absent du site public (pas de données perso). Ne jamais afficher ici le portefeuille fictif du mode verrouillé.
+- **Camembert** (`cardPie`, `MP_UI.camembert`, 2026-12-22, à la place de la carte du vent) : logos et pourcentages, jamais de montant, liquidités
+  comprises. Suit le bouton Wolf / Perso. Perso sans le code : aucune position, juste « Entrer mon code ». Avec le code : noms et logos (accord du
+  2026-12-22, qui remplace l'interdiction de nommer les positions perso ici).
 - **Où va l'argent** : 1 semaine à 1 an au choix (`FP`, `loadFlows`) ; « 2 mois » est calculé sur l'historique (serveur du PC seulement). Le « vent » reste sur 3 mois.
 - **Vent** : performance 3 mois du fonds sectoriel américain (XLK…) moins celle de SPY. Plus de 1 point = dans le dos, moins de −1 = de
   face, sinon neutre. **Le vent d'une entreprise est celui de son métier** (`ventDe`, `SUB`, `SUBI` : logiciels IGV, puces SMH, banques KBE…),
@@ -52,8 +57,10 @@ Fichier : `js/entreprises.js`, page `#pageEntreprises`, styles `.en-*` dans `css
 - **« Je l'analyse »** (ligne à découvrir) : passe l'entreprise « En analyse » et ouvre sa fiche.
 
 ## Prix par secteur (`js/liste-prix.js`, refait le 2026-12-22)
-- Une CARTE par entreprise (2026-12-22, à la place des lignes) : écart en grand, barre des trois prix avec le cours (`jauge`), cours, prix RÉALISTE,
-  rendement par an. Ouverte, elle prend toute la largeur. Les 3 scénarios, la base, la note, les anciennes valorisations et les
+- Une CARTE par entreprise (2026-12-22, à la place des lignes) : écart en grand, cours, « Mon prix juste » (réaliste), « Max pour 12 % »,
+  petite réglette et rendement par an au cours actuel. Max (`maxPour`) = prix dans 5 ans ÷ (1 + taux)^5, taux et marge de Valorisation (`valoCible`), scénarios
+  de la FICHE. « Mon graphique » et la barre Décision lisent ces mêmes chiffres (2026-12-23). Réglette (`reglette`, aussi dans le
+  Classement) : trois repères à distance égale avec leur prix, le rond blanc est le cours. Ouverte, elle prend toute la largeur. Les 3 scénarios, la base, la note, les anciennes valorisations et les
   actions s'ouvrent au clic (`detHtml`). Filtres par secteur et « Les moins chères d'abord » (`ui.sec`). Styles `.pl-*`.
 - Formulaire : devise, sous-secteur, dette et base par scénario sont repliés dans « Plus de réglages ». Données inchangées.
 
@@ -63,17 +70,18 @@ Fichier : `js/entreprises.js`, page `#pageEntreprises`, styles `.en-*` dans `css
   de temps en temps. Masterclass : à ajouter plus tard dans `TYPES`, à sa demande. Créneaux calculés, enregistrés seulement s'il y touche.
 - Page « Planning » (`#pageYoutube` : `#plPlan`, `#plIdees`, `#ytReste` rempli par `js/blocs.js`). Données `wolfPlanning` (corbeille `trash`).
 - **Calendrier** (2026-12-22) : une ligne par semaine, lundi à dimanche, 4 semaines, flèches pour avancer. Case = miniature du Studio (`mini` = identifiant),
-  sinon logo. Clic sur un jour = ajouter, glisser = changer la date (`deplacer`, annulable). Sur téléphone : seulement les jours remplis.
+  sinon logo. Clic sur une vidéo = sa fiche « Ma vidéo » (`docs/pubs-videos.md`), clic sur un jour = ajouter, glisser = changer la date (`deplacer`, annulable). Sur téléphone : seulement les jours remplis.
 - **Idées de vidéo** : analyse prête sans vidéo, opération récente du Wolf Portfolio (jamais PEA ni CTO), résultats proches, forte variation, zone d'achat.
 - **Avancement en 6 étapes** (Accueil et fiche) : Présélection (vague 1 avec Muse), Analyse détaillée (vague 2 avec Muse), Mes prix, Décision,
   Diaporama (fabriqué par Claude, son choix ; bouton « Copier la demande »), Vidéo. Données `wolfAvancement`. Une entreprise déjà valorisée
-  avant ce suivi compte les deux vagues comme faites. Vidéo « Publiée » = analyse close.
+  avant ce suivi compte les deux vagues comme faites. Vidéo « Publiée » = analyse close. « Comment ça se coche ? » (`AIDE`) l'explique dans la page :
+  à changer en même temps que `etapes`.
 - **Depuis ta dernière visite** : `wolfVisite` (repère de ce navigateur, pas sauvegardé), nouvelle visite après 4 h d'absence.
 - La carte « Le Live du mardi » a quitté cette page (il se sert peu de la saison du Live) ; l'onglet est dans la Réserve.
 
 ## Hauts de page simples (`js/blocs.js`, 2026-12-22)
 Règle : le simple en haut, le détail existant au clic. Rien n'a été supprimé. Le script lit seulement, sauf l'état d'analyse.
-- **Fiche** (`#ficheTop`, onglets `#ficheTabs`) : « Décision » / « Tous les chiffres » (classe `f-dec` sur `#pageAnalyse`). Quatre étapes :
+- **Fiche** (`#ficheTop`, onglets `#ficheTabs`) : « Graphique et chiffres » d'office / « Ma décision » (classe `f-dec` sur `#pageAnalyse`, voir `docs/analyse.md`). Quatre étapes :
   Comprendre, Valoriser (mon prix juste), Décider (fiche thèse), Présenter. Une étape se coche quand la donnée existe.
   Les prix affichés sont ceux de l'utilisateur ; l'ancien « Prix juste » calculé s'appelle « Estimation automatique ».
   L'export PDF bascule d'abord sur « Tous les chiffres » : un graphique caché sortirait vide.

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tests — états des entreprises</title>
+<style>body{font:14px system-ui,sans-serif;background:#0D1013;color:#E9EBEE;padding:20px}.ok{color:#4FD1A5}.ko{color:#E5636B}</style>
+</head>
+<body>
+<h1>Tests du suivi des entreprises : états, migration, import de thèse, export</h1>
+<p>À ouvrir via le serveur local (http://localhost:&lt;port&gt;/tests/pipeline.test.html). Noms factices, aucune donnée lue ni écrite.</p>
+<div id="out">…</div>
+<script src="../js/pipeline.js"></script>
+<script>
+const E = window.PIPELINE_ENGINE, res = [], eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('obtenu ' + JSON.stringify(a) + ', attendu ' + JSON.stringify(b)); }, vrai = (x, m) => { if (!x) throw new Error(m || 'faux'); };
+const t = (name, f) => { try { f(); res.push({ name, ok: true }); } catch(e){ res.push({ name, ok: false, msg: e.message }); } };
+const refuse = (o, mot, fin = false) => { const r = E.lireThese(o, fin); vrai(!r.ok, 'accepté à tort'); vrai(r.erreurs.join(' ').includes(mot), 'message : ' + r.erreurs.join(' ')); vrai(!r.these, 'une thèse est renvoyée malgré le refus'); };
+const EXEMPLE = `"achete_si": ["cours entre 24 et 27 €", "rebond confirmé en clôture weekly", "organique au-dessus de 3 %"],
+     "trompe_si": "la croissance organique passe sous 3 % deux années de suite",
+     "decision": {"mot": "Attendre", "texte": "Qualité oui, prix non à 32,49 €, zone 24-27 €."},
+     "raisons": ["Le besoin de contrôle est récurrent et souvent obligatoire", "Aucun client ne peut faire pression, top 10 environ 7 % du CA", "Croissance organique 2025 meilleure que SGS, Intertek, Eurofins"],
+     "surveille": []`;
+const NOW = '2026-12-23T10:00:00.000Z', S = n => 'TEST:' + n, set = (...a) => new Set(a.map(S));
+const ctx = { syms: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'A'].map(S), held: set('A', 'B'), prives: set('B'), fiches: set('A', 'C'), prix: set('C', 'D', 'E'), zones: set('E'), anciens: { [S('F')]: 'ecartee' } };
+const store = () => E.construire(E.migrer(ctx), {}, NOW, 'test');
+
+t('Les 10 états, dans l’ordre', () => eq(E.ETATS, ['Univers', 'Surveillance', 'À analyser', 'Tri vitesse 1', 'Dossier vitesse 2', 'Valorisée', 'Fiche et diapo', 'Vidéo', 'Suivi', 'Écartée']));
+t('Migration : chaque règle', () => { const m = E.migrer(ctx); eq('ABCDEFG'.split('').map(k => m[S(k)].etat), ['Suivi', 'Suivi', 'Fiche et diapo', 'Valorisée', 'Surveillance', 'Écartée', 'Univers']); });
+t('Migration : ni perte ni doublon', () => { const m = E.migrer(ctx), u = [...new Set(ctx.syms)]; eq(Object.keys(m).length, 7); eq(E.compter(m, u).total, u.length); });
+t('Migration : position perso marquée privée', () => { const m = E.migrer(ctx); eq([m[S('A')].prive, m[S('B')].prive], [false, true]); });
+t('Migration : historique daté et source', () => { const h = store().co[S('D')].hist; eq(h.length, 1); eq([h[0].at, h[0].a, h[0].src], [NOW, 'Valorisée', 'migration automatique']); });
+t('Migration : rien d’inventé', () => { const c = store().co[S('D')]; eq([c.zone, c.invalidation, c.resultats, c.liens, c.mail], [null, null, null, {}, null]); });
+t('États imposés : priment, écart montré, deux lignes d’historique', () => { const a = E.migrer(ctx), o = E.imposer(a, [{ sym: S('C'), nom: 'TESTCO', etat: 'Tri vitesse 1', raison: 'choix', zone: { bas: 10, haut: 12 } }]); eq([o.ecarts[0].avant, o.ecarts[0].apres, o.ecarts[0].change], ['Fiche et diapo', 'Tri vitesse 1', true]); eq(a[S('C')].etat, 'Fiche et diapo'); o.final[S('C')].autoEtat = 'Fiche et diapo'; const c = E.construire(o.final, {}, NOW, 'src').co[S('C')]; eq([c.etat, c.hist.length, c.hist[1].de, c.hist[1].src, c.zone, c.invalidation], ['Tri vitesse 1', 2, 'Fiche et diapo', 'src', { bas: 10, haut: 12 }, null]); });
+t('États imposés : entreprise absente, doublon, état inconnu refusés', () => { const r = E.lireEtats({ type: 'wolf-etats/1', etats: [{ sym: S('Z'), etat: 'Univers' }, { sym: S('A'), etat: 'Bidon' }, { sym: S('A'), etat: 'Univers' }] }, ctx.syms); eq([r.ok, r.erreurs.length], [false, 3]); });
+t('États imposés : zone à l’envers refusée', () => vrai(!E.lireEtats({ type: 'wolf-etats/1', etats: [{ sym: S('A'), etat: 'Univers', zone: { bas: 5, haut: 4 } }] }, ctx.syms).ok));
+t('Changer d’état : historique, original intact', () => { const s = store(), n = E.changer(s, S('G'), 'À analyser', { now: NOW }); eq([s.co[S('G')].etat, n.co[S('G')].etat, n.co[S('G')].hist.length], ['Univers', 'À analyser', 2]); });
+t('Écartée sans raison : refusé', () => { let m = ''; try { E.changer(store(), S('G'), 'Écartée', { now: NOW, raison: '  ' }); } catch(e){ m = e.message; } vrai(m.includes('pourquoi')); });
+t('Écartée avec raison : notée', () => eq(E.changer(store(), S('G'), 'Écartée', { now: NOW, raison: 'dette' }).co[S('G')].hist[1].raison, 'dette'));
+t('État inconnu : refusé', () => { let ko = false; try { E.changer(store(), S('G'), 'Valorisee', { now: NOW }); } catch(e){ ko = true; } vrai(ko); });
+t('Même état : pas de ligne en plus', () => eq(E.changer(store(), S('G'), 'Univers', { now: NOW }).co[S('G')].hist.length, 1));
+t('Exemple réel : importé tel quel', () => { const r = E.lireThese(EXEMPLE, false); vrai(r.ok, (r.erreurs || []).join(' ')); eq(r.these, JSON.parse('{' + EXEMPLE + '}')); });
+t('Exemple réel : liste vide gardée vide, signalée', () => { const r = E.lireThese(EXEMPLE, false); eq(r.these.surveille, []); eq(r.vides, ['surveille']); });
+t('Exemple réel : l’import ne porte aucun état', () => eq(Object.keys(E.lireThese(EXEMPLE, false).these), E.CLES));
+t('Rubriques absentes : vides, aucune valeur par défaut', () => eq(E.lireThese('{}', false).these, { achete_si: [], trompe_si: '', decision: null, raisons: [], surveille: [] }));
+t('Synonyme refusé', () => refuse({ jachete_si: ['x'] }, 'jachete_si'));
+t('Plus de 3 conditions ou raisons : refusé', () => { refuse({ achete_si: ['a', 'b', 'c', 'd'] }, '3 au maximum'); refuse({ raisons: ['a', 'b', 'c', 'd'] }, '3 au maximum'); });
+t('Mot de décision hors liste : refusé', () => refuse({ decision: { mot: 'Surveiller', texte: '' } }, 'Surveiller'));
+t('k hors liste : refusé en entier', () => refuse({ trompe_si: 'x', surveille: [{ k: 'ca', limite: 3 }, { k: 'per', limite: 20 }] }, 'per'));
+t('Plus de 3 limites : refusé', () => refuse({ surveille: ['ca', 'marge', 'fcf', 'div'].map(k => ({ k, limite: 1 })) }, '4 entrées'));
+t('dette : refusée pour banque et assureur, acceptée sinon', () => { const o = { surveille: [{ k: 'dette', limite: 3 }] }; refuse(o, 'banque', E.financier('Major Banks')); refuse(o, 'assureur', E.financier('Multi-Line Insurance')); vrai(E.lireThese(o, E.financier('Industrial Machinery')).ok); vrai(E.lireThese(o, E.financier('Insurance Brokers/Services')).ok); });
+t('dette, métier inconnu : refusée avec la raison', () => refuse({ surveille: [{ k: 'dette', limite: 3 }] }, 'inconnu', E.financier(null)));
+t('« À VÉRIFIER » reste tel quel', () => eq(E.lireThese({ surveille: [{ k: 'ca', limite: 'À VÉRIFIER' }] }, false).these.surveille[0].limite, 'À VÉRIFIER'));
+t('Limite absente ou en texte : refusée', () => { refuse({ surveille: [{ k: 'ca' }] }, 'nombre'); refuse({ surveille: [{ k: 'ca', limite: '3 %' }] }, 'nombre'); });
+t('Texte illisible : refusé', () => refuse('"achete_si": [', 'illisible'));
+t('Date impossible refusée', () => eq([E.dateOk('2027-02-25'), E.dateOk('2027-02-30')], [true, false]));
+const L = [{ sym: S('A'), etat: 'Surveillance', cours: 24, zone: { bas: 24, haut: 27 }, resultats: '2027-01-07', held: false }, { sym: S('B'), etat: 'À analyser', cours: 30, zone: { bas: 24, haut: 27 }, resultats: '2027-01-08', held: true }, { sym: S('C'), etat: 'Écartée', cours: 25, zone: { bas: 24, haut: 27 }, resultats: '2026-12-24', held: false }, { sym: S('D'), etat: 'Univers', cours: null, zone: { bas: 1, haut: 2 }, resultats: '2026-12-22', held: false }];
+t('Export : les cinq listes', () => eq(E.listes(L, '2026-12-23'), { 'Surveillance': [S('A')], 'À analyser': [S('B')], 'En zone': [S('A')], 'Portefeuille': [S('B')], 'Résultats sous 15 jours': [S('A')] }));
+t('Export : format TradingView, sans doublon', () => eq(E.fichier('En zone', [S('A'), S('B'), S('A')]), '###En zone\r\nTEST:A\r\nTEST:B\r\n'));
+const ok = res.filter(r => r.ok).length;
+document.getElementById('out').innerHTML = `<h2 class="${ok === res.length ? 'ok' : 'ko'}">${ok}/${res.length} réussis</h2><ul>` + res.map(r => `<li class="${r.ok ? 'ok' : 'ko'}">${r.ok ? '✔' : '✖'} ${r.name}${r.ok ? '' : ' — ' + r.msg.replace(/</g, '&lt;')}</li>`).join('') + '</ul>';
+window.__result = { ok, total: res.length, ko: res.filter(r => !r.ok) };
+</script>
+</body>
+</html>

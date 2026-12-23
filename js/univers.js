@@ -26,9 +26,11 @@ const CUR = { EUR: '€', USD: '$', GBP: '£', GBX: 'p', JPY: '¥', CHF: 'CHF', 
 const LS = 'wolfUnivers';
 const IDX = [['TVC:CAC40', 'CAC 40'], ['SP:SPX', 'S&P 500']];
 const HP = [['Perf.W', 'Cette semaine', 6], ['Perf.1M', 'Sur 1 mois', 12], ['Perf.3M', 'Sur 3 mois', 20], ['Perf.Y', 'Sur 1 an', 40]];
-const U = { stars: {}, over: {}, mine: false, closed: {}, view: 'cases', hp: 'Perf.W' };
+const U = { stars: {}, over: {}, mine: true, closed: {}, view: 'cases', hp: 'Perf.W' };
 try{ Object.assign(U, JSON.parse(localStorage.getItem(LS) || '{}')); }catch(e){}
-const saveU = () => { try{ localStorage.setItem(LS, JSON.stringify(U)); }catch(e){} };
+if (!U.mineV){ U.mine = true; U.mineV = 1; }   // « Seulement ce qui m'intéresse » au départ (2026-12-23), une seule fois : ensuite son choix est gardé
+const saveU = () => { try{ localStorage.setItem(LS, JSON.stringify(U)); return true; }catch(e){ return false; } };
+let tire = null, mot = '', pile = [];   // logo tiré à la souris ; dernier message ; déplacements annulables
 let D = null, err = null, quotes = {}, idx = {}, quotesAt = 0, fair = {}, fairAt = 0, sel = null, loading = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]);
@@ -40,6 +42,18 @@ const px = (v, ccy) => !isNum(v) ? '—' : nf(v, v >= 1000 ? 0 : 2) + ' ' + (CUR
 const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   .replace(/\b(the|group|groupe|company|inc|ltd|ag|sa|se|nv|asa|plc|corp|corporation|holdings?|co|kgaa|spa|s\.p\.a|ab|oyj|a\/s|n\.v)\b/g, '').replace(/[^a-z0-9+]+/g, ' ').trim();
 
+/* Dernière copie des cours (2026-12-23) : affichée tout de suite avec sa date, puis remplacée par TradingView. Gardée par le navigateur hors de localStorage
+   (place réservée à mes données) ; recalculable, donc jamais sauvegardée. Ne sert qu'à l'écran, jamais à un export ni à la mémoire des semaines. */
+const COPIE = window.WOLF_COPIE = {
+  lire: async k => { try { const c = await caches.open('wolf-copies'), r = await c.match('/copie/' + k); return r ? await r.json() : null; } catch(e){ return null; } },
+  garder: async (k, v) => { try { const c = await caches.open('wolf-copies'); await c.put('/copie/' + k, new Response(JSON.stringify(v))); } catch(e){ console.warn('Copie ' + k + ' non gardée', e); } },
+  quand: t => { const d = new Date(t), h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? 'de ' + h : 'du ' + d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) + ' à ' + h; }
+};
+let vieux = false;   // vrai tant que l'écran montre la copie
+async function lireCopie(){
+  if (Object.keys(quotes).length) return; const c = await COPIE.lire('univers'); if (!c || !c.quotes || Object.keys(quotes).length) return;
+  quotes = c.quotes; idx = c.idx || {}; quotesAt = c.at; vieux = true; if (!fairAt && c.fair) fair = c.fair;
+}
 async function loadUniverse(){
   if (D) return D;
   try{
@@ -53,19 +67,20 @@ async function loadUniverse(){
 async function loadQuotes(force){
   if (!force && Date.now() - quotesAt < 60000 && Object.keys(quotes).length) return;
   const syms = D.familles.flatMap(f => f.symbols), out = {};
-  for (let i = 0; i < syms.length; i += 150){
-    const part = syms.slice(i, i + 150);
+  const lots = []; for (let i = 0; i < syms.length; i += 150) lots.push(syms.slice(i, i + 150));
+  await Promise.all(lots.map(async part => {
     const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({ symbols: { tickers: part }, columns: COLS }) });
     const j = await r.json();
     (j.data || []).forEach(row => { const o = {}; COLS.forEach((c, k) => { o[c] = row.d[k]; }); out[row.s] = o; });
-  }
+  }));
+  if (!Object.keys(out).length) throw new Error('aucun cours reçu');
   try{
     const r = await fetch('https://scanner.tradingview.com/global/scan', { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
       body: JSON.stringify({ symbols: { tickers: IDX.map(x => x[0]) }, columns: ['Perf.W', 'Perf.1M', 'Perf.3M', 'Perf.Y'] }) });
     const j = await r.json(); const o = {}; (j.data || []).forEach(row => { o[row.s] = { 'Perf.W': row.d[0], 'Perf.1M': row.d[1], 'Perf.3M': row.d[2], 'Perf.Y': row.d[3] }; }); idx = o;
   }catch(e){}
-  quotes = out; quotesAt = Date.now();
+  quotes = out; quotesAt = Date.now(); vieux = false;
 }
 // Prix justes de l'utilisateur, par symbole ou par nom normalisé.
 async function loadFair(force){
@@ -77,6 +92,12 @@ async function loadFair(force){
     let best = null;
     Object.entries(ms || {}).forEach(([m, e]) => { const r = e && e.scenarios && e.scenarios.realiste; if (!r || !isNum(num(r.fcf)) || !isNum(num(r.multiple))) return;
       if (!best || String(e.at || '') > String(best.at || '')) best = { m, base: num(r.fcf), mult: num(r.multiple), at: e.at }; });
+    // Méthode réglée en dernier sans base écrite : la base vient de la fiche, calculée comme dans Valorisation (2026-12-23). Avant, un vieux
+    // réglage d'une AUTRE méthode prenait sa place (Bureau Veritas : 22,38 € en P/B au lieu de 27,12 € en FCF).
+    let der = null; Object.entries(ms || {}).forEach(([m, e]) => { if (e && e.scenarios && e.scenarios.realiste && (!der || String(e.at || '') > der.at)) der = { m, at: String(e.at || '') }; });
+    if (der && ['fcf', 'ocf', 'per'].includes(der.m) && (!best || best.m !== der.m) && window.valoTargetsFor){
+      const T = valoTargetsFor(nom), R = T && T.meth === der.m && T.sc.realiste; best = R && isNum(R.base) && R.base > 0 ? { m: der.m, base: R.base, mult: R.M, at: der.at } : null;   // chiffres pas encore lus : pas de prix, jamais celui d'une autre méthode
+    }
     if (best) byName[norm(nom)] = { src: 'valo', nom, meth: best.m, base: best.base, mult: best.mult, at: best.at };
   });
   // 2) Prix par secteur (prioritaire : c'est la fiche « envoyée » par l'utilisateur).
@@ -131,13 +152,13 @@ function short(n){
 function tileHtml(it, size){
   const col = it.kase ? CASES.find(c => c.k === it.kase).color : '#3A434D';
   const tk = it.sym.split(':')[1] || it.sym;
-  const img = it.logo ? `<img class="un-logo" loading="lazy" alt="" src="https://s3-symbol-logo.tradingview.com/${esc(it.logo)}--big.svg" style="--c:${col}">`
+  const img = it.logo ? `<img class="un-logo" draggable="false" loading="lazy" alt="" src="https://s3-symbol-logo.tradingview.com/${esc(it.logo)}--big.svg" style="--c:${col}">`
     : `<span class="un-logo un-ini" style="--c:${col}">${esc(tk.slice(0, 2))}</span>`;
   const e = it.ecart, sub = isNum(e) ? pct(e * 100, 0) : it.drop != null ? pct(it.drop * 100, 0) + ' haut' : '';
   const ec = isNum(e) ? (e < SOUS ? 'pos' : e > TROP ? 'neg' : '') : 'dim';
   const w = it.q['Perf.W'];
-  return `<button type="button" class="un-tile un-${size}${it.kase === 'acheter' ? ' glow' : ''}${sel === it.sym ? ' sel' : ''}" data-sym="${esc(it.sym)}"
-      title="${esc(it.name)}${it.manual ? ' · case choisie à la main' : ''}">${img}${it.star ? '<span class="un-star">★</span>' : ''}${it.manual ? '<span class="un-man">✎</span>' : ''}
+  return `<button type="button" class="un-tile un-${size}${it.kase === 'acheter' ? ' glow' : ''}${sel === it.sym ? ' sel' : ''}" data-sym="${esc(it.sym)}" draggable="true"
+      title="${esc(it.name)}${it.manual ? ' · case choisie à la main' : ''} · tire le logo dans une autre case">${img}${it.star ? '<span class="un-star">★</span>' : ''}${it.manual ? '<span class="un-man">✎</span>' : ''}${window.PIPELINE ? PIPELINE.point(it.sym) : ''}
     <span class="un-nm">${esc(short(it.name))}</span><span class="un-ec ${ec}">${esc(sub)}</span>
     <span class="un-wk ${isNum(w) ? (w >= 0 ? 'pos' : 'neg') : ''}">sem. ${pct(w)}</span></button>`;
 }
@@ -150,53 +171,71 @@ const avg = a => { const v = a.filter(isNum); return v.length ? v.reduce((s, x) 
 function render(){
   const page = $(PAGE_ID); if (!page) return;
   if (!D){ page.innerHTML = `<div class="un-empty">${err ? '⚠ ' + esc(err) + '. Demande à Claude : « mets à jour l\'univers ».' : 'Chargement de l\'univers…'}</div>`; return; }
-  const fams = famsAll();
-  const nVal = fams.reduce((s, x) => s + x.items.length - x.none.length, 0), nAll = fams.reduce((s, x) => s + x.items.length, 0);
+  const fams = famsAll();   // toute la liste : le filtre par état ne change pas ces totaux
+  const nVal = fams.reduce((s, x) => s + x.items.filter(it => it.f).length, 0), nAll = fams.reduce((s, x) => s + x.items.length, 0);
   page.innerHTML = `<div class="un-head"><div><h1 class="un-title">Wolf Univers</h1>
-      <p class="un-sub">${nAll} entreprises · ${D.familles.length} filières · ${nVal} avec mon prix juste · cours TradingView ${quotesAt ? 'de ' + new Date(quotesAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '…'}</p></div>
+      <p class="un-sub">${nAll} entreprises · ${D.familles.length} filières · ${nVal} avec mon prix juste · cours TradingView ${quotesAt ? COPIE.quand(quotesAt) : '…'}${loading && vieux ? ', mise à jour en cours…' : ''}${!loading && err ? `. <b>⚠ Cours non mis à jour : ${esc(err)}</b>` : ''}</p></div>
       <div class="un-tools"><div class="un-seg" role="group" aria-label="Vue">
-        <button type="button" class="${U.view === 'chaleur' ? '' : 'on'}" data-view="cases">Mes 4 cases</button>
+        <button type="button" class="${U.view === 'chaleur' || U.view === 'prix' ? '' : 'on'}" data-view="cases">Mes 4 cases</button>
+        <button type="button" class="${U.view === 'prix' ? 'on' : ''}" data-view="prix">Face à mes prix</button>
         <button type="button" class="${U.view === 'chaleur' ? 'on' : ''}" data-view="chaleur">🔥 Carte de chaleur</button></div>
         <button type="button" class="un-btn" data-act="refresh" title="Relire cours et prix justes">↻</button></div></div>
-    ${U.view === 'chaleur' ? heatPage() : casesPage()}
+    ${U.view === 'chaleur' ? heatPage() : U.view === 'prix' ? prixPage() : (window.PIPELINE ? PIPELINE.barre() : '') + casesPage()}
+    <div class="un-toast" role="status"${mot ? '' : ' hidden'}><span>${esc(mot)}</span>${pile.length ? '<button type="button" class="un-btn" data-act="undo">↶ Annuler</button>' : ''}<button type="button" class="un-btn" data-act="toast" aria-label="Fermer le message">✕</button></div>
     <div id="unPanel" class="un-panel" hidden></div>`;
+  if (U.view === 'prix' && window.CLASSEMENT_UNIVERS) CLASSEMENT_UNIVERS.monterPrix(U.mine);
   if (sel) openPanel(sel);
 }
+const segMine = () => `<div class="un-seg" role="group" aria-label="Affichage">
+        <button type="button" class="${U.mine ? '' : 'on'}" data-mine="0">Tout voir</button>
+        <button type="button" class="${U.mine ? 'on' : ''}" data-mine="1">Seulement ce qui m'intéresse</button></div>`;
+// Le cours face à mes prix justes : dessiné par js/classement-univers.js, venu de l'onglet Classement le 2026-12-23
+const prixPage = () => `<div class="un-tools un-tools2">${segMine()}</div><div id="unPrix" class="ck-page cl"></div>`;
 function casesPage(){
   const show = CASES.filter(c => !U.mine || c.mine);
-  const fams = famsAll();
+  const fams = famsAll(window.PIPELINE && PIPELINE.passe), filtre = !!(window.PIPELINE && PIPELINE.filtre());
   const total = {}; CASES.forEach(c => { total[c.k] = fams.reduce((s, x) => s + x.by[c.k].length, 0); });
   const chips = [...fams].filter(x => isNum(x.week)).sort((a, b) => b.week - a.week);
   const chip = x => `<button type="button" class="un-chip ${x.week >= 0 ? 'pos' : 'neg'}" data-jump="${x.i}">${esc(x.f.court)} ${pct(x.week)}</button>`;
-  const famsShown = U.mine ? fams.filter(x => show.some(c => x.by[c.k].length)) : fams;
-  return `<div class="un-tools un-tools2"><div class="un-seg" role="group" aria-label="Affichage">
-        <button type="button" class="${U.mine ? '' : 'on'}" data-mine="0">Tout voir</button>
-        <button type="button" class="${U.mine ? 'on' : ''}" data-mine="1">Seulement ce qui m'intéresse</button></div>
+  const famsShown = U.mine ? fams.filter(x => show.some(c => x.by[c.k].length)) : filtre ? fams.filter(x => x.items.length) : fams;
+  return `<div class="un-tools un-tools2">${segMine()}
         <button type="button" class="un-btn" data-act="fold" title="Replier ou déplier toutes les filières">${Object.keys(U.closed).length ? 'Tout déplier' : 'Tout replier'}</button>
         <button type="button" class="un-btn" data-act="pdf" title="PDF : carte de chaleur + mes 4 cases">⬇ PDF</button><button type="button" class="un-btn un-gold" data-act="lead" title="Le guide à offrir : les entreprises de l’univers, filière par filière, avec leurs logos (sans tes prix justes)">📘 Guide PDF à offrir</button></div>
     <div class="un-week"><span>Cette semaine :</span>${chips.slice(0, 3).map(chip).join('')}<span class="un-dots">…</span>${chips.slice(-2).map(chip).join('')}</div>
-    <div class="un-grid un-colhead" style="--n:${show.length}"><div class="un-fam-lab">Filière</div>${show.map(c => `<div class="un-ch" style="--c:${c.color}">
+    <div class="un-grid un-colhead" style="--n:${show.length}"><div class="un-fam-lab" data-case="auto"><span class="a">Filière</span><span class="b">Dépose ici : rangement automatique</span></div>${show.map(c => `<div class="un-ch" style="--c:${c.color}" data-case="${c.k}">
       <div><span class="un-dot"></span><b>${c.name}</b><em>${total[c.k]}</em></div><small>${c.rule}</small></div>`).join('')}</div>
     ${famsShown.map(x => famHtml(x, show)).join('')}
-    ${U.mine && !famsShown.length ? '<div class="un-empty">Rien à acheter ni à surveiller cette semaine. Fais tes prix justes dans l\'onglet Valorisation ou Prix par secteur pour que tes entreprises se rangent.</div>' : ''}
-    <p class="un-foot">Rangement automatique : écart à mon prix juste (sous −5 % / au-dessus de +10 %) et tendance (cours face à sa moyenne de 30 semaines). Clique sur un logo pour l'épingler ★ ou changer sa case à la main.</p>`;
+    ${filtre && !famsShown.length ? '<div class="un-empty">Aucune entreprise dans cet état avec cet affichage.</div>' : U.mine && !famsShown.length ? '<div class="un-empty">Rien à acheter ni à surveiller cette semaine. Fais tes prix justes dans l\'onglet Valorisation ou Prix par secteur pour que tes entreprises se rangent.</div>' : ''}
+    <p class="un-foot">Rangement automatique : écart à mon prix juste (sous −5 % / au-dessus de +10 %) et tendance (cours face à sa moyenne de 30 semaines). Tire un logo dans une autre case pour le classer toi-même (✎), ou clique dessus pour l'épingler ★.</p>`;
 }
-function famsAll(){
+function famsAll(garde){
   return D.familles.map((f, i) => {
-    const items = f.symbols.map(s => info(s)), by = {};
+    const tout = f.symbols.map(s => info(s)), items = garde ? tout.filter(it => garde(it.sym)) : tout, by = {};
     CASES.forEach(c => { by[c.k] = sortItems(items.filter(it => it.kase === c.k)); });
-    return { i, f, items, by, none: sortItems(items.filter(it => !it.kase)), week: avg(items.map(it => it.q['Perf.W'])) };
+    return { i, f, items, by, none: sortItems(items.filter(it => !it.kase)), week: avg(tout.map(it => it.q['Perf.W'])) };
   });
 }
 function famHtml(x, show){
   const closed = !!U.closed[x.i], counts = show.map(c => x.by[c.k].length);
-  const head = `<button type="button" class="un-fam" data-fold="${x.i}" aria-expanded="${!closed}"><span class="un-fn"><span class="un-car">${closed ? '▸' : '▾'}</span> ${esc(x.f.court)}</span><small>${x.items.length} entreprises</small>
+  const head = `<button type="button" class="un-fam" data-fold="${x.i}" aria-expanded="${!closed}"><span class="un-fn"><span class="un-car">${closed ? '▸' : '▾'}</span> ${esc(x.f.court)}</span><small>${x.items.length} entreprise${x.items.length > 1 ? 's' : ''}</small>
       ${isNum(x.week) ? `<span class="un-pill ${x.week >= 0 ? 'pos' : 'neg'}">Semaine ${pct(x.week)}</span>` : ''}</button>`;
-  if (closed) return `<section class="un-grid un-row folded" id="unFam${x.i}" style="--n:${show.length}">${head}${show.map((c, k) => `<div class="un-cell" style="--c:${c.color}"><b class="un-cnt${counts[k] ? '' : ' zero'}">${counts[k]}</b></div>`).join('')}</section>`;
+  if (closed) return `<section class="un-grid un-row folded" id="unFam${x.i}" style="--n:${show.length}">${head}${show.map((c, k) => `<div class="un-cell" style="--c:${c.color}" data-case="${c.k}"><b class="un-cnt${counts[k] ? '' : ' zero'}">${counts[k]}</b></div>`).join('')}</section>`;
   const cells = show.map(c => { const a = x.by[c.k], s = sizeFor(a.length);
     return `<div class="un-cell" style="--c:${c.color}" data-case="${c.k}"><span class="un-cell-lab">${c.name} · ${a.length}</span>${a.map(it => tileHtml(it, s)).join('') || '<span class="un-vide">—</span>'}</div>`; }).join('');
-  const none = !U.mine && x.none.length ? `<div class="un-none"><span class="un-none-lab">À valoriser · ${x.none.length}</span>${x.none.map(it => tileHtml(it, 'xs')).join('')}</div>` : '';
+  const none = !U.mine && x.none.length ? `<div class="un-none" data-case="auto"><span class="un-none-lab">À valoriser · ${x.none.length}</span>${x.none.map(it => tileHtml(it, 'xs')).join('')}</div>` : '';
   return `<section class="un-grid un-row" id="unFam${x.i}" style="--n:${show.length}">${head}${cells}${none}</section>`;
+}
+// Seule porte pour changer une case à la main (glisser-déposer et boutons du panneau). k = 'auto' ou la case où l'appli la mettrait
+// d'elle-même : le choix à la main est retiré, l'entreprise suit de nouveau le cours et mon prix juste.
+function placer(sym, k, retour){
+  const avant = U.over[sym] || null, i0 = info(sym), n = short(i0.name), nom = x => x ? CASES.find(c => c.k === x).name : 'À valoriser';
+  if (retour){ if (retour.avant) U.over[sym] = retour.avant; else delete U.over[sym]; }
+  else if (k === 'auto' || k === i0.auto){ if (!avant){ mot = k === 'auto' ? n + ' est déjà rangée automatiquement.' : ''; return render(); } delete U.over[sym]; }
+  else { if (i0.manual && i0.kase === k) return; U.over[sym] = { k, at: new Date().toISOString() }; }
+  if (!saveU()){ if (avant) U.over[sym] = avant; else delete U.over[sym]; mot = 'Case non enregistrée : mémoire du navigateur pleine.'; return render(); }
+  if (!retour) pile.push({ sym, avant }); const i = info(sym);
+  mot = n + ' : ' + nom(i.kase) + (i.manual ? ', choisi à la main. Elle y reste jusqu’à ce que tu la changes.' : ', rangement automatique.');
+  recordWeek(); render(); window.dispatchEvent(new Event('wolf:univers'));
 }
 function openPanel(sym){
   const p = $('unPanel'); if (!p) return;
@@ -215,7 +254,7 @@ function openPanel(sym){
       <span>Mon prix juste</span><b>${f ? px(f.juste, ccy) : '<i>pas encore fait</i>'}</b>
       ${f ? `<span>Écart</span><b class="${it.ecart < SOUS ? 'pos' : it.ecart > TROP ? 'neg' : ''}">${pct(it.ecart * 100, 0)}</b>` : ''}</div>
     ${f ? `<p class="un-src">${esc(fsrc)}</p>` : ''}
-    <div class="un-plab">Sa case</div>
+    ${window.PIPELINE && PIPELINE.actif() ? `<div class="un-plab">Son état</div>${PIPELINE.select(sym, 'big')}` : ''}<div class="un-plab">Sa case</div>
     <div class="un-cbs">${caseBtn('auto', 'Auto (' + autoLab + ')', '#4A9FE0')}${CASES.map(c => caseBtn(c.k, c.name, c.color)).join('')}</div>
     <div class="un-pact"><button type="button" class="un-btn" data-act="analyse">Ouvrir l'analyse</button><button type="button" class="un-btn gold" data-act="valo">${f ? 'Revoir ma valorisation' : 'Faire ma valorisation'}</button></div>`;
   p.hidden = false;
@@ -331,6 +370,7 @@ function dl(url, name){ const a = document.createElement('a'); a.href = url; a.d
 async function exportHeat(act, btn){
   const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Préparation…';
   try{
+    if (vieux) throw new Error('les cours affichés sont une copie, attends la mise à jour');
     const H = heatData(), slug = H.lab.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), day = new Date().toISOString().slice(0, 10);
     if (act === 'jpg-ecran') dl((await drawHeat(1920, 1080, false)).toDataURL('image/jpeg', 0.92), `wolf-univers-${slug}-${day}.jpg`);
     else if (act === 'jpg-short') dl((await drawHeat(1080, 1920, true)).toDataURL('image/jpeg', 0.92), `wolf-univers-short-${slug}-${day}.jpg`);
@@ -394,7 +434,7 @@ const LEAD_LINKS = [
 ];
 
 async function drawLeadPages(k = 1.4){
-  await loadUniverse(); if (!D) throw new Error('univers introuvable');
+  await loadUniverse(); if (!D) throw new Error('univers introuvable'); if (vieux) await loadQuotes(true);
   const meta = await loadLeadMeta();
   try{ await Promise.all(['700 60px "Space Grotesk"', '800 30px "Plus Jakarta Sans"', '400 60px "Anton"'].map(f => document.fonts.load(f))); }catch(e){}
   const allSyms = D.familles.flatMap(f => f.symbols);
@@ -494,7 +534,7 @@ async function exportLead(btn){
     btn.disabled = false; btn.textContent = old; window.print();
   }catch(e){ console.error('Guide Wolf Univers', e); btn.disabled = false; btn.textContent = '⚠ Échec : ' + e.message; setTimeout(() => { btn.textContent = old; }, 5000); }
 }
-window.UNIVERS_EXPORT = { drawHeat, drawLeadPages, heatData: () => heatData(), ready: async () => { await loadUniverse(); if (!D) return false; await Promise.all([Object.keys(quotes).length ? null : loadQuotes(false).catch(() => {}), loadFair(false)]); recordWeek(); return true; } };
+window.UNIVERS_EXPORT = { drawHeat, drawLeadPages, heatData: () => heatData(), ready: async () => { await loadUniverse(); if (!D) return false; await Promise.all([Object.keys(quotes).length && Date.now() - quotesAt < 600000 ? null : loadQuotes(false).catch(() => { if (vieux){ quotes = {}; quotesAt = 0; vieux = false; } }), loadFair(false)]); if (!vieux) recordWeek(); return true; } };
 function wire(){
   const page = $(PAGE_ID); if (!page || page.dataset.wired) return;
   page.dataset.wired = '1';
@@ -507,33 +547,43 @@ function wire(){
     const fo = t.closest('[data-fold]'); if (fo){ const i = fo.dataset.fold; if (U.closed[i]) delete U.closed[i]; else U.closed[i] = 1; saveU(); render(); return; }
     const j = t.closest('[data-jump]'); if (j){ const i = j.dataset.jump; if (U.closed[i]){ delete U.closed[i]; saveU(); render(); } const el = $('unFam' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     const tile = t.closest('.un-tile'); if (tile){ openPanel(tile.dataset.sym); return; }
-    const sc = t.closest('[data-setcase]'); if (sc && sel){ const k = sc.dataset.setcase; if (k === 'auto') delete U.over[sel]; else U.over[sel] = { k, at: new Date().toISOString() }; saveU(); render(); return; }
+    const sc = t.closest('[data-setcase]'); if (sc && sel){ const k = sc.dataset.setcase; placer(sel, k); return; }
     const a = t.closest('[data-act]'); if (!a) return;
     const act = a.dataset.act;
     if (act === 'close'){ sel = null; $('unPanel').hidden = true; document.querySelectorAll('#' + PAGE_ID + ' .un-tile.sel').forEach(b => b.classList.remove('sel')); }
     else if (act === 'star' && sel){ if (U.stars[sel]) delete U.stars[sel]; else U.stars[sel] = 1; saveU(); render(); }
     else if (act === 'fold'){ if (Object.keys(U.closed).length) U.closed = {}; else D.familles.forEach((f, i) => { U.closed[i] = 1; }); saveU(); render(); }
+    else if (act === 'undo'){ const u = pile.pop(); if (u) placer(u.sym, null, u); }
+    else if (act === 'toast'){ mot = ''; pile = []; render(); }
     else if (act === 'refresh') refresh(true);
     else if (act === 'jpg-ecran' || act === 'jpg-short' || act === 'pdf') exportHeat(act, a);
     else if (act === 'lead') exportLead(a);
     else if (act === 'analyse' && sel) openCompany(sel, 'pageAnalyse');
     else if (act === 'valo' && sel) openCompany(sel, 'pageValorisation');
   });
+  const zone = e => { const z = tire && e.target.closest && e.target.closest('[data-case]'); return z && page.contains(z) ? z : null; }, efface = () => page.querySelectorAll('.un-sur').forEach(x => x.classList.remove('un-sur'));
+  page.addEventListener('dragstart', e => { const t = e.target.closest && e.target.closest('.un-tile'); if (!t) return; tire = t.dataset.sym; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', tire);
+    const im = t.querySelector('.un-logo'); if (im) e.dataTransfer.setDragImage(im, im.offsetWidth / 2, im.offsetHeight / 2); setTimeout(() => page.classList.add('un-tirer'), 0); });
+  page.addEventListener('dragover', e => { const z = zone(e); if (!z){ efface(); return; } e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!z.classList.contains('un-sur')){ efface(); z.classList.add('un-sur'); } });
+  page.addEventListener('drop', e => { const z = zone(e); if (!z) return; e.preventDefault(); const s = tire; tire = null; efface(); page.classList.remove('un-tirer'); placer(s, z.dataset.case); });
+  page.addEventListener('dragend', () => { tire = null; efface(); page.classList.remove('un-tirer'); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && sel && $(PAGE_ID) && $(PAGE_ID).classList.contains('active')){ sel = null; const p = $('unPanel'); if (p) p.hidden = true; } });
 }
 async function refresh(force){
   if (loading) return; loading = true;
   try{
-    await loadUniverse(); wire(); render();
-    if (!D) return;
+    await Promise.all([loadUniverse(), lireCopie()]); wire(); render();
+    if (!D) return; err = null;
     await Promise.all([loadQuotes(force).catch(e => { err = 'TradingView injoignable (' + e.message + ')'; }), loadFair(force)]);
-    recordWeek(); render();
+    loading = false; if (!vieux){ recordWeek(); COPIE.garder('univers', { at: quotesAt, quotes, idx, fair }); }
+    render(); window.dispatchEvent(new Event('wolf:univers'));
   } finally { loading = false; }
 }
 
 // Mémoire des cases semaine par semaine (8 semaines) : sert à « ce qui a changé de case » (Studio › Analyse hebdo).
 function weekKey(d = new Date()){ const j = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = j.getUTCDay() || 7; j.setUTCDate(j.getUTCDate() + 4 - day);
   const y0 = new Date(Date.UTC(j.getUTCFullYear(), 0, 1)); return j.getUTCFullYear() + '-S' + String(Math.ceil(((j - y0) / 864e5 + 1) / 7)).padStart(2, '0'); }
+window.addEventListener('wolf:pipeline', () => { if ($(PAGE_ID) && $(PAGE_ID).classList.contains('active')) render(); });
 function casesNow(){ const cur = {}; if (D) D.familles.flatMap(f => f.symbols).forEach(s => { const k = info(s).kase; if (k) cur[s] = k; }); return cur; }
 function recordWeek(){
   if (!D || !Object.keys(quotes).length) return; const cur = casesNow(); if (!Object.keys(cur).length) return;   // prix justes pas encore lus : on n'écrase rien
@@ -547,7 +597,8 @@ function changes(){
   return { prev, list: out };
 }
 window.UNIVERS_UI = { refresh, _info: info, _state: () => ({ D, quotes, fair, U }), CASES, weekKey, changes, casesNow, short,
-  setEtat(sym, k){ U.etats = U.etats || {}; if (k) U.etats[sym] = k; else delete U.etats[sym]; saveU(); },   // page Entreprises : « analyse » ou « ecartee »
+  setEtat(sym, k){ if (window.PIPELINE && PIPELINE.actif()) return PIPELINE.ancien(sym, k); U.etats = U.etats || {}; if (k) U.etats[sym] = k; else delete U.etats[sym]; saveU(); },   // page Entreprises : « analyse » ou « ecartee »
+  etats: () => window.PIPELINE && PIPELINE.actif() ? PIPELINE.anciens() : U.etats || {},
   setView(v){ U.view = v; if ($(PAGE_ID)) render(); },   // pendant le tournage : ne change pas la vue mémorisée
   famOf(sym){ const f = D && D.familles.find(x => x.symbols.includes(sym)); return f ? f.court : null; } };
 })();

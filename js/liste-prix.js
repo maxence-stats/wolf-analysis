@@ -73,6 +73,16 @@ function calc(it, k){
   return { juste, p5, mult, cagr, ecart: cours && juste > 0 ? cours / juste - 1 : null, rdt: cours && p5 > 0 ? Math.pow(p5 / cours, 1 / 5) - 1 : null };
 }
 
+/* Prix d'une fiche pour « Mon graphique » (seule source, 2026-12-23) : achats max des trois scénarios (p = réaliste) et prix juste réaliste,
+   mêmes chiffres que la carte de la page. { non: raison } sinon (charge : true = pas encore lu). */
+function achatsMax(nom, sym){
+  if (!D) return { non: 'Prix par secteur n’est pas encore lu', charge: true };
+  const L = Object.values(D.items || {}), cle = x => { const c = company(x.nom); return c ? c.key : x.nom; }, it = L.find(x => cle(x) === nom || norm(x.nom) === norm(nom)) || (sym && L.find(x => { const c = company(x.nom), h = c && typeof companies !== 'undefined' && companies[c.key], l = h && h[h.length - 1]; return x.tvSym === sym || (l && (l.ticker === sym || l.tvSymbol === sym)); }));   // le nom peut différer (Henkel, Yara) : le symbole tranche
+  if (!it) return { non: 'cette entreprise n’a pas encore de fiche dans Prix par secteur' };
+  const R = calc(it, 'real'), [pess, p, opt] = ['pess', 'real', 'opt'].map(k => maxPour(calc(it, k))), c = company(it.nom), o = cible(), x = { juste: R && R.juste > 0 ? R.juste : null, devise: (c && c.devise) || it.devise || 'EUR', maj: it.updatedAt || null, source: it.source || '', sc: it.sc || {} };
+  return p == null ? Object.assign(x, { non: 'croissance ou multiple réaliste manquant dans Prix par secteur' }) : Object.assign(x, { p, pess, opt, r: o.r, m: o.m, meth: it.metric || '' });
+}
+
 /* ---------- persistance ---------- */
 async function load(){
   RO = false;
@@ -123,29 +133,42 @@ function logo(it, size){
 const COL = { pess: '#EC9483', real: '#E0AE4A', opt: '#7FC6A4' };
 const pct = (v, d) => (v >= 0 ? '+' : '−') + fmt(Math.abs(v), d) + ' %';
 const ecartTxt = (r, court) => !r || r.ecart == null ? '<span class="dim">—</span>' : Math.abs(r.ecart) < 0.005 ? 'À mon prix' : '<b class="' + (r.ecart < 0 ? 'pos">' + fmt(-r.ecart * 100, 0) + ' % sous' + (court ? '' : ' mon prix') : 'neg">' + fmt(r.ecart * 100, 0) + ' % au-dessus') + '</b>';
-// Barre de mes trois prix, avec le cours dessus : d'un coup d'œil, où en est l'action.
-function jauge(it, cours){
-  const P = SC.map(s => { const r = calc(it, s[0]); return r && r.juste > 0 ? { k: s[0], n: s[1], v: r.juste } : null; }).filter(Boolean); if (!P.length || !(cours > 0)) return '<span class="pl-g vide"></span>';
-  const V = P.map(p => p.v).concat(cours), a = Math.min(...V) * 0.94, b = Math.max(...V) * 1.06, x = v => ((v - a) / (b - a) * 100).toFixed(1), lo = Math.min(...P.map(p => p.v)), hi = Math.max(...P.map(p => p.v));
-  return '<span class="pl-g" role="img" aria-label="' + P.map(p => p.n + ' ' + fmt(p.v, 0)).join(', ') + ', cours ' + fmt(cours, 0) + '"><i class="z" style="left:' + x(lo) + '%;width:' + (x(hi) - x(lo)).toFixed(1) + '%"></i>' + P.map(p => '<i class="t" style="left:' + x(p.v) + '%;background:' + COL[p.k] + '"></i>').join('') + '<i class="c" style="left:' + x(cours) + '%"></i></span>';
+// Prix maximum à payer pour gagner X % par an en 5 ans (réaliste) : prix dans 5 ans ÷ (1 + X %)^5, avec le taux et la marge choisis
+// dans l'onglet Valorisation (« Je veux gagner… », 12 % et 0 % de marge au départ). Même calcul que là-bas.
+const cible = () => { const o = typeof valoCible !== 'undefined' && valoCible ? valoCible : { r: 12, m: 0 }; return { r: o.r, m: Math.min(90, Math.max(0, o.m || 0)), t: fmt(o.r, o.r % 1 ? 1 : 0) + ' %' }; };
+function maxPour(r){ const o = cible(); return r && r.p5 > 0 && o.r > -100 ? r.p5 / Math.pow(1 + o.r / 100, 5) * (1 - o.m / 100) : null; }
+// Mes trois prix sur une réglette, chacun avec son chiffre écrit dessous, et le cours en rond blanc.
+const jauge = (it, cours, d) => reglette({ pess: calc(it, 'pess'), real: calc(it, 'real'), opt: calc(it, 'opt') }, cours, d);
+function reglette(S, cours, d){   // S : { pess, real, opt } avec { juste } ; aussi utilisée par le Classement
+  const P = SC.map(s => { const r = S[s[0]]; return r && r.juste > 0 ? { k: s[0], n: s[1], v: r.juste } : null; }).filter(Boolean).sort((a, b) => a.v - b.v); if (!P.length) return '';
+  const n = P.length, B = P.map((p, i) => (2 * i + 1) / (2 * n) * 100); let x = null, ou = '';   // repères à distance égale : les chiffres ne se chevauchent jamais, le cours se place entre les deux qui l'encadrent
+  if (cours > 0){ const i = P.findIndex(p => cours < p.v);
+    if (i === 0){ x = B[0] * Math.max(0.12, 1 - (P[0].v - cours) / P[0].v * 2); ou = 'sous le prix ' + P[0].n.toLowerCase(); }
+    else if (i < 0){ x = B[n - 1] + (100 - B[n - 1]) * Math.min(0.88, (cours - P[n - 1].v) / P[n - 1].v * 2); ou = 'au-dessus du prix ' + P[n - 1].n.toLowerCase(); }
+    else { x = B[i - 1] + (B[i] - B[i - 1]) * (cours - P[i - 1].v) / (P[i].v - P[i - 1].v); ou = 'entre ' + P[i - 1].n.toLowerCase() + ' et ' + P[i].n.toLowerCase(); } }
+  return '<span class="pl-g" role="img" aria-label="' + P.map(p => p.n + ' ' + fmt(p.v, 0) + ' ' + d).join(', ') + (ou ? ', cours ' + ou : '') + '"><span class="r">' + P.map((p, i) => '<i class="t" style="left:' + B[i] + '%;background:' + COL[p.k] + '"></i>').join('') + (x == null ? '' : '<i class="c" style="left:' + x.toFixed(1) + '%"></i>') + '</span>' +
+    '<span class="n" style="grid-template-columns:repeat(' + n + ',1fr)">' + P.map(p => '<span><b style="color:' + COL[p.k] + '">' + fmt(p.v, p.v < 10 ? 1 : 0) + '</b>' + p.n + '</span>').join('') + '</span></span>';
 }
 function rowHtml(it){
-  const c = coursOf(it), d = devSym(it.devise), rt = ratiosOf(it), r = calc(it, 'real'), open = !!ui.det[it.id];
+  const c = coursOf(it), d = devSym(it.devise), rt = ratiosOf(it), r = calc(it, 'real'), open = !!ui.det[it.id], O = cible(), mx = maxPour(r), ok = mx != null && c.v > 0 && c.v <= mx;
   if (!company(it.nom) && !rt.at) setTimeout(() => fetchTvRatios(it), 0);
-  const e = r && r.ecart, t = !r || e == null ? ['', 'Prix à faire', ''] : e < -0.05 ? ['pos', fmt(-e * 100, 0) + ' %', 'sous mon prix'] : e > 0.05 ? ['neg', fmt(e * 100, 0) + ' %', 'au-dessus de mon prix'] : ['', 'À mon prix', ''];
+  const e = r && r.ecart, t = !r || e == null ? ['', 'Prix à faire', ''] : e < -0.05 ? ['pos', fmt(-e * 100, 0) + ' %', 'sous le prix juste'] : e > 0.05 ? ['neg', fmt(e * 100, 0) + ' %', 'au-dessus du prix juste'] : ['', 'À mon prix juste', ''];
+  const f = v => v == null ? '<span class="dim">—</span>' : fmt(v, v < 100 ? 2 : 0) + ' ' + d;
   return '<div class="ck-card pl-it' + (open ? ' open' : '') + (ui.focus === it.id ? ' focus' : '') + '" data-id="' + it.id + '"><button type="button" class="pl-row" data-a="open" aria-expanded="' + open + '">' +
-    '<span class="pl-n">' + logo(it, 36) + '<span><b>' + esc(it.nom) + '</b>' + (it.sousSecteur ? '<small>' + esc(it.sousSecteur) + '</small>' : '') + '</span></span>' +
-    '<span class="pl-e ' + t[0] + '"><b>' + t[1] + '</b> ' + t[2] + '</span>' + jauge(it, c.v) +
-    '<span class="pl-3"><span><span class="pl-l">Cours</span>' + (c.v == null ? '<span class="neg">à saisir</span>' : fmt(c.v, 2) + ' ' + d) + '</span>' +
-    '<span class="pl-j"><span class="pl-l">Mon prix</span>' + (r ? fmt(r.juste, 0) + ' ' + d : '<span class="dim">—</span>') + '</span>' +
-    '<span><span class="pl-l">Par an, 5 ans</span>' + (r && r.rdt != null ? pct(r.rdt * 100, 0) : '<span class="dim">—</span>') + '</span></span></button>' +
+    '<span class="pl-n">' + logo(it, 40) + '<span><b>' + esc(it.nom) + '</b>' + (it.sousSecteur ? '<small>' + esc(it.sousSecteur) + '</small>' : '') + '</span></span>' +
+    '<span class="pl-e ' + t[0] + '"><b>' + t[1] + '</b> ' + t[2] + '</span>' +
+    '<span class="pl-3"><span><span class="pl-l">Cours</span>' + (c.v == null ? '<span class="neg">à saisir</span>' : f(c.v)) + '</span>' +
+    '<span class="pl-j"><span class="pl-l">Mon prix juste</span>' + f(r ? r.juste : null) + '</span>' +
+    '<span class="pl-m' + (ok ? ' ok' : '') + '" title="' + esc(mx == null ? 'Il manque la croissance de mon scénario réaliste' : 'Prix maximum à payer pour gagner ' + O.t + ' par an sur 5 ans, scénario réaliste' + (O.m ? ', avec ma marge de ' + fmt(O.m, 0) + ' %' : '')) + '"><span class="pl-l">Max pour ' + O.t + '</span>' + f(mx) + '</span></span>' +
+    jauge(it, c.v, d) +
+    '<span class="pl-y">' + (r && r.rdt != null ? '<b class="' + (r.rdt * 100 >= O.r ? 'pos' : r.rdt < 0 ? 'neg' : '') + '">' + pct(r.rdt * 100, 0) + ' par an</b> sur 5 ans au cours actuel' : '') + '</span></button>' +
     (open ? detHtml(it, c, d, rt) : '') + '</div>';
 }
 function detHtml(it, c, d, rt){
   const known = !!company(it.nom), hasDoc = window.ATELIER_UI && window.ATELIER_UI.hasEcrans(it.nom), n = (it.history || []).length, hOpen = ui.hist && ui.hist[it.id];
   const fact = (t, v) => '<div><span>' + t + '</span>' + v + '</div>';
   return '<div class="pl-det"><div class="pl-sc">' + SC.map(s => { const r = calc(it, s[0]);
-      return '<div><span style="color:' + COL[s[0]] + '">' + s[1] + '</span>' + (r ? '<b>' + fmt(r.juste, 2) + ' ' + d + '</b><small>' + ecartTxt(r) + '</small><small>Dans 5 ans : ' + fmt(r.p5, 2) + ' ' + d + (r.rdt != null ? ', ' + pct(r.rdt * 100, 1) + ' par an' : '') + '</small><small class="dim">Multiple ' + fmt(r.mult, 1) + 'x' + (r.cagr != null ? ', croissance ' + fmt(r.cagr, 1) + ' % par an' : '') + '</small>' : '<b class="dim">—</b><small>À remplir</small>') + '</div>'; }).join('') + '</div>' +
+      return '<div><span style="color:' + COL[s[0]] + '">' + s[1] + '</span>' + (r ? '<b>' + fmt(r.juste, 2) + ' ' + d + '</b><small>' + ecartTxt(r) + '</small><small>Dans 5 ans : ' + fmt(r.p5, 2) + ' ' + d + (r.rdt != null ? ', ' + pct(r.rdt * 100, 1) + ' par an' : '') + '</small><small>' + (maxPour(r) == null ? '' : 'Max pour ' + cible().t + ' par an : <b>' + fmt(maxPour(r), 2) + ' ' + d + '</b>') + '</small><small class="dim">Multiple ' + fmt(r.mult, 1) + 'x' + (r.cagr != null ? ', croissance ' + fmt(r.cagr, 1) + ' % par an' : '') + '</small>' : '<b class="dim">—</b><small>À remplir</small>') + '</div>'; }).join('') + '</div>' +
     '<div class="pl-facts">' + fact(esc(it.metric || 'Base'), fmt(num(it.base), 2) + ' ' + d + (Object.values(it.sc || {}).some(x => x && num(x.base) != null) ? ' (autre base dans un scénario)' : '')) +
       (num(it.dette) ? fact('Dette nette par action', fmt(num(it.dette), 2) + ' ' + d) : '') + fact('Rendement du dividende', rt.div == null ? '—' : fmt(rt.div, 2) + ' %') + fact('P/FCF actuel', rt.pfcf == null ? '—' : fmt(rt.pfcf, 1) + 'x') +
       fact('Origine du cours', c.v == null ? 'à saisir' : c.auto ? 'TradingView' : 'saisi à la main') + fact('Mis à jour le', frDate(it.updatedAt) || '—') + '</div>' +
@@ -184,7 +207,7 @@ function render(){
     body += '<section class="pl-sec"><header><h2>' + esc(g.label) + '</h2>' + (RO ? '' : '<div>' + (window.WOLF_PUB ? '<button type="button" class="ck-link" data-pub="' + g.key + '" title="Créer une publication avec les bonnes affaires de ce secteur">Publier</button>' : '') + '<button type="button" class="ck-link" data-add="' + g.key + '">Ajouter ici</button></div>') + '</header><div class="pl-grid">' + list.map(rowHtml).join('') + '</div></section>';
   });
   if (!body) body = '<section class="ck-card"><p style="margin:0">' + (q ? 'Aucune entreprise ne correspond à « ' + esc(ui.q) + ' ».' : 'Aucune entreprise pour l\'instant. Ajoute la première avec le bouton en haut.') + '</p></section>';
-  pg.innerHTML = '<div class="ck-page"><div class="pl-head"><div><h1>Prix par secteur</h1><p class="dim">Mon prix juste réaliste pour chaque entreprise. Clique sur une carte pour voir les trois scénarios et les modifier.</p></div>' +
+  pg.innerHTML = '<div class="ck-page"><div class="pl-head"><div><h1>Prix par secteur</h1><p class="dim">Pour chaque entreprise : mon prix juste (scénario réaliste) et le maximum à payer pour gagner ' + cible().t + ' par an sur 5 ans' + (cible().m ? ', avec ma marge de ' + fmt(cible().m, 0) + ' %' : '') + '. Le rond blanc est le cours, placé entre mes trois scénarios. Clique sur une carte pour les modifier.</p></div>' +
     '<div class="pl-tools"><span class="at-status" id="lpStatus"></span><input type="search" class="pl-search" id="lpSearch" placeholder="Chercher" aria-label="Chercher une entreprise" value="' + esc(ui.q) + '">' + (RO ? '' : '<button type="button" class="pl-add" data-add="">Ajouter une entreprise</button>') + '</div></div>' +
     (conflict ? '<div class="at-conflict">⚠ Liste modifiée dans un autre onglet : recharge la page avant de continuer.</div>' : '') + chips + body +
     (!RO && D.trash.length ? '<section class="ck-card pl-card"><button type="button" class="ck-link" data-tog="_trash" aria-expanded="' + !!ui.open._trash + '">Corbeille (' + D.trash.length + ')</button>' +
@@ -321,7 +344,8 @@ async function pubItems(){
     return { nom: c ? c.key : it.nom, sym: it.tvSym || tk || null, logo: (c && c.logo) || it.logo || '', secteur: it.secteur || '', secteurLabel: sec ? sec.label : 'Sans secteur',
       cours, juste: r ? r.juste : null, ecart: r ? r.ecart : null, devise: c ? c.devise : (it.devise || 'EUR'), metric: it.metric || null,
       sc: { pess: pe && pe.juste, real: r && r.juste, opt: op && op.juste }, p5: r ? r.p5 : null, rdt: r ? r.rdt : null,
-      base: num(it.base), saisie: it.sc || {}, coursAuto: coursOf(it).auto, maj: it.updatedAt || null }; });
+      max: maxPour(r), base: num(it.base), saisie: it.sc || {}, coursAuto: coursOf(it).auto, maj: it.updatedAt || null }; });
 }
-window.PRIX_UI = { onShow, show, chip, snapshot, pubItems, upsertFromValo, _state: () => ({ D, RO, ui }), _calc: calc };
+window.addEventListener('wolf:valo', () => { const p = $(PAGE_ID); if (D && p && p.offsetParent && !ui.modal) render(); });   // taux visé changé dans Valorisation
+window.PRIX_UI = { onShow, show, chip, snapshot, pubItems, upsertFromValo, reglette, cible, achatsMax, _state: () => ({ D, RO, ui }), _calc: calc };
 })();
