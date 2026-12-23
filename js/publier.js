@@ -224,7 +224,8 @@ async function checkVersion(){
     const doc = new DOMParser().parseFromString(await r.text(), 'text/html');
     const remote = [...doc.querySelectorAll('script[src*="?v="], link[href*="?v="]')].map(e => (e.getAttribute('src') || e.getAttribute('href'))).join('|');
     const a = document.activeElement, typing = a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
-    const busy = typing || document.querySelector('.at-modal-bg, .mp-modal-bg, .at-fiche, .stylo-on');
+    // jamais de rechargement pendant un tournage (.tn-on, .sd-shooting) : la prise serait perdue
+    const busy = typing || document.querySelector('.at-modal-bg, .mp-modal-bg, .at-fiche, .stylo-on, .tn-on, .sd-shooting, .sd-done');
     if (remote && remote !== myVersion() && !busy){
       // Garde-fou : une seule tentative par version distante toutes les 2 minutes (jamais de boucle de rechargements)
       const memo = (() => { try { return JSON.parse(sessionStorage.getItem('wolfVerTry')) || {}; } catch(x){ return {}; } })();
