@@ -89,7 +89,7 @@ async function autoPublish(){
     const stopped = !key && window.WOLF_COFFRE && WOLF_COFFRE.pcStopped && WOLF_COFFRE.pcStopped();
     const perso = key && window.MP_UI && MP_UI.persoSnapshotQuiet ? await MP_UI.persoSnapshotQuiet() : null;
     if (key && !perso) throw new Error('copie perso illisible');
-    const studio = await studioCopy();
+    const studio = await studioCopy(key);
     const fiches = key ? await fichesCopy() : null;
     const txt = JSON.stringify([wolf.D, prix && prix.items, perso && perso.D, key && key.salt, studio, fiches && fiches.sig]);
     let h = 5381; for (let i = 0; i < txt.length; i++) h = (h * 33 ^ txt.charCodeAt(i)) >>> 0;
@@ -149,10 +149,14 @@ async function fichesCopy(){
     return { items, sig: sig.sort().join('|') };
   } catch(e){ return null; }
 }
-async function studioCopy(){
+async function studioCopy(key){
   try { const j = await (await fetch('/api/store/load?name=studio', { cache: 'no-store' })).json();
     if (!j.ok || !j.data) return null;
-    return { version: 1, at: new Date().toISOString(), items: j.data.items || {}, progs: j.data.progs || {} };
+    const out = { version: 1, at: new Date().toISOString(), items: j.data.items || {}, progs: j.data.progs || {} };
+    // textes du prompteur (js/tournage.js) : pas encore publiés, donc CHIFFRÉS avec la clé du coffre ; sans clé, rien ne part
+    const scripts = Object.fromEntries(Object.entries(j.data.scripts || {}).filter(([, s]) => s && !s.del));
+    if (key && Object.keys(scripts).length) out.tour = await WOLF_COFFRE.seal({ scripts }, key);
+    return out;
   } catch(e){ return null; }
 }
 async function priceUniverse(){

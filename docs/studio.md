@@ -142,3 +142,21 @@ Page `pageVideo` : la fiche de la vidéo, les genres, les pubs et les chapitres 
 - Réutilise, sans copie : la carte `BOUGIES` (une seule dans l'appli), `ATELIER_UI.presenter(noms, hote)`, `PRIX_UI`, `SOLIDITE`, `GRAPHIQUE_UI.surveillance()`.
   Analyse = Mes thèses et fiche du loup ; un champ vide s'affiche « À écrire ».
 - Tests : `VIDEO_UI._test`. Sur une instance jetable, « Envoyé au téléphone » s'affiche mais rien ne part (`$testInstance`).
+
+## 🎥 Tournage avec prompteur (`js/tournage.js`, CSS `.tn-*`, 2026-12-23)
+Onglet du Studio, demande : tourner en face caméra au téléphone (short 9:16) ou à l'ordinateur (masterclass 16:9), texte défilant contre l'objectif.
+- **Filmé = la caméra seule** (canvas 1080×1920 ou 1920×1080). Prompteur, boutons et repères YouTube ne sont jamais dans la vidéo. Effet miroir à
+  l'écran seulement. Aucune animation au tournage : elles se posent au montage grâce à la feuille de montage.
+- **Texte** : une phrase = un bloc, la ligne à lire est tout en haut. Vitesse en mots par minute (`blockDur`), réglable en tournant. Toucher le texte =
+  arrêter / relancer, glisser = avancer / reculer. « Refaire » ramène au début de la phrase et note le raté, l'enregistrement continue.
+- **Consignes entre crochets** : `[pause 2]` ralentit le texte pendant 2 s ; `[caméra arrière]`, `[loup : …]`, `[image : …]`, `[texte : …]` sont affichées en
+  jaune. `[caméra arrière]` est un rappel, la caméra ne se retourne pas toute seule.
+- **Retourner la caméra en filmant** : image et son = deux flux séparés, une seule vidéo. Le téléphone ferme une caméra avant d'ouvrir l'autre :
+  dernière image figée un court instant, notée « couper ici ».
+- **Feuille de montage** : moment exact de chaque phrase, consigne, raté et changement de caméra (`D.prises[id]`, 30 au plus).
+- Short = `WOLF_MP4` (vrai MP4) ; horizontal = `MediaRecorder` (longues prises, sans tout garder en mémoire vive).
+- **Données** : `D.scripts` de studio.json ; supprimé = marqué `del` (corbeille). Vers le téléphone : `studio.json` → `tour`, CHIFFRÉ avec la clé du coffre
+  (`studioCopy(key)`), rien sans clé. Un texte écrit ou modifié sur le téléphone (`tel`) y reste ; modifié des deux côtés = version du téléphone gardée à part
+  (`telScripts`). Réglages d'écran par appareil : localStorage `wolfTournage` (hors `KEYS`, pas des données).
+- Clavier PC : Espace = texte, ↑ ↓ = vitesse, ← = refaire, R = enregistrer, C = caméra, Échap = fermer. Télécommande : départ, puis texte arrêté / relancé.
+- Testé avec une fausse caméra (`getUserMedia` remplacé) ; le navigateur intégré ralentit `requestAnimationFrame`, le remplacer par `setTimeout` pour juger la vitesse.

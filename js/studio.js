@@ -629,11 +629,25 @@ function render(cv, t, st, ctx){ x = cv.getContext('2d'); x.setTransform(cv.widt
 
 /* ======================= STOCKAGE (fichier studio.json) ======================= */
 let D = null, serverOk = false, dirty = false, saving = false, saveTimer = null, conflict = false, saveErr = null, lastSaved = null, pendingDeleted = [];
+// Textes du prompteur (js/tournage.js). Le PC les envoie CHIFFRÉS (studio.json -> tour, clé du coffre) ; ceux écrits ou modifiés
+// sur le téléphone (`tel`) y restent. Modifié des deux côtés : la version du téléphone est gardée à part, jamais écrasée.
+let tourErr = '';
+async function telScripts(pub, loc){
+  let pc = {}; tourErr = '';
+  if (pub && pub.tour){ try { pc = (await WOLF_COFFRE.unlock(pub.tour)).scripts || {}; } catch(e){ tourErr = e.message || 'copie illisible'; } }
+  else tourErr = 'aucun texte envoyé pour l’instant (écris-en un sur le PC, avec « 📱 Perso sur le téléphone » activé)';
+  const out = Object.assign({}, pc);
+  Object.entries(loc || {}).forEach(([id, s]) => { if (!s || !s.tel) return;
+    if (pc[id] && pc[id].updatedAt !== s.base){ if (!s.del && (s.texte !== pc[id].texte || s.titre !== pc[id].titre)) out[id + '_tel'] = Object.assign({}, s, { titre: (s.titre || 'Sans titre') + ' (version du téléphone)' }); }
+    else out[id] = s; });
+  return out;
+}
+const telOnly = () => Object.fromEntries(Object.entries(D.scripts || {}).filter(([, s]) => s && s.tel));
 async function load(){
   if (PHONE){   // miniatures et programmes : copie envoyée par le PC (lecture) ; réglages des shorts : ce téléphone
     let pub = null; try { pub = typeof wolfPublicCopy === 'function' ? await wolfPublicCopy('studio.json', 'at') : null; } catch(e){}
     let loc = {}; try { loc = JSON.parse(localStorage.getItem(TEL_KEY)) || {}; } catch(e){}
-    D = { version: 1, revision: 0, items: (pub && pub.items) || {}, custom: [], fav: loc.fav || [], progs: (pub && pub.progs) || {}, progTrash: [], short: loc.short || {}, trash: [] };
+    D = { version: 1, revision: 0, items: (pub && pub.items) || {}, custom: [], fav: loc.fav || [], progs: (pub && pub.progs) || {}, progTrash: [], short: loc.short || {}, trash: [], scripts: await telScripts(pub, loc.scripts), prises: loc.prises || {} };
     serverOk = true; return;
   }
   try { const p = await fetch('/api/ia/ping', { cache: 'no-store' }); const j = await p.json(); serverOk = !!(j && j.ok && j.v >= 20); } catch(e){ serverOk = false; }
@@ -648,7 +662,7 @@ async function load(){
 function markDirty(){ if (!D) return; dirty = true; saveErr = null; status(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 800); }
 async function save(keepalive){
   if (!serverOk || !D || conflict || !dirty) return;
-  if (PHONE){ try { localStorage.setItem(TEL_KEY, JSON.stringify({ short: D.short, fav: D.fav })); lastSaved = new Date(); saveErr = null; } catch(e){ saveErr = 'mémoire du téléphone pleine'; } dirty = false; status(); return; }
+  if (PHONE){ try { localStorage.setItem(TEL_KEY, JSON.stringify({ short: D.short, fav: D.fav, scripts: telOnly(), prises: D.prises || {} })); lastSaved = new Date(); saveErr = null; } catch(e){ saveErr = 'mémoire du téléphone pleine'; } dirty = false; status(); return; }
   if (saving){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); return; }
   saving = true; dirty = false; status();
   const deleted = pendingDeleted.slice();
@@ -697,11 +711,11 @@ function shell(){
   const el = $(PAGE_ID); if (!el) return;
   el.innerHTML = `<div class="sd-wrap">
     <div class="sd-head"><h2>🎬 Wolf Studio</h2>
-      <div class="sd-tabs" role="tablist"><button type="button" data-sd-tab="thumb" class="${ui.tab === 'thumb' ? 'on' : ''}">🖼 Miniatures</button><button type="button" data-sd-tab="short" class="${ui.tab === 'short' ? 'on' : ''}">📱 Shorts</button><button type="button" data-sd-tab="prog" class="${ui.tab === 'prog' ? 'on' : ''}">🗓 Sommaire hebdo</button><button type="button" data-sd-tab="hebdo" class="${ui.tab === 'hebdo' ? 'on' : ''}">🎥 Analyse hebdo</button><button type="button" data-sd-tab="parc" class="${ui.tab === 'parc' ? 'on' : ''}">🎞 Parcours vidéo</button></div>
+      <div class="sd-tabs" role="tablist"><button type="button" data-sd-tab="thumb" class="${ui.tab === 'thumb' ? 'on' : ''}">🖼 Miniatures</button><button type="button" data-sd-tab="short" class="${ui.tab === 'short' ? 'on' : ''}">📱 Shorts</button><button type="button" data-sd-tab="tour" class="${ui.tab === 'tour' ? 'on' : ''}">🎥 Tournage</button><button type="button" data-sd-tab="prog" class="${ui.tab === 'prog' ? 'on' : ''}">🗓 Sommaire hebdo</button><button type="button" data-sd-tab="hebdo" class="${ui.tab === 'hebdo' ? 'on' : ''}">🎥 Analyse hebdo</button><button type="button" data-sd-tab="parc" class="${ui.tab === 'parc' ? 'on' : ''}">🎞 Parcours vidéo</button></div>
       <span id="sdStatus" class="sd-status"></span></div>
     <div id="sdBody"></div></div>`;
   status();
-  ui.tab === 'thumb' ? thumbView() : ui.tab === 'prog' ? PROG.view() : ui.tab === 'hebdo' ? (window.HEBDO_UI ? HEBDO_UI.view($('sdBody')) : null) : ui.tab === 'parc' ? PARC.view() : SHORT.view();
+  ui.tab === 'thumb' ? thumbView() : ui.tab === 'prog' ? PROG.view() : ui.tab === 'hebdo' ? (window.HEBDO_UI ? HEBDO_UI.view($('sdBody')) : null) : ui.tab === 'parc' ? PARC.view() : ui.tab === 'tour' ? (window.TOURNAGE_UI ? TOURNAGE_UI.view($('sdBody')) : null) : SHORT.view();
 }
 
 /* ---------- Miniatures ---------- */
@@ -2385,12 +2399,12 @@ async function phoneRefresh(){
   phoneLoadedAt = Date.now();
   let pub = null; try { pub = await wolfPublicCopy('studio.json', 'at'); } catch(e){ return false; }
   if (!pub) return false;
-  const before = JSON.stringify([D.items, D.progs]);
-  D.items = pub.items || {}; D.progs = pub.progs || {};
-  return JSON.stringify([D.items, D.progs]) !== before;
+  const before = JSON.stringify([D.items, D.progs, D.scripts]);
+  D.items = pub.items || {}; D.progs = pub.progs || {}; D.scripts = await telScripts(pub, telOnly());
+  return JSON.stringify([D.items, D.progs, D.scripts]) !== before;
 }
 if (PHONE) document.addEventListener('visibilitychange', async () => {
-  if (document.hidden || !loaded || document.body.classList.contains('sd-shooting')) return;
+  if (document.hidden || !loaded || document.body.classList.contains('sd-shooting') || document.body.classList.contains('tn-on')) return;
   const pg = document.getElementById(PAGE_ID);
   if (await phoneRefresh() && pg && pg.classList.contains('active')) shell();
 });
@@ -2406,6 +2420,7 @@ window.STUDIO_UI = { onShow, ensure: async () => { if (!loaded){ loaded = true; 
    openShort, minis: () => D ? D.items : null, openMini(id){ const it = D && D.items[id], i = it ? T.findIndex(t => t.id === it.tpl) : -1; if (i < 0) return; if (typeof switchPage === 'function') switchPage(PAGE_ID); ui.tab = 'thumb'; ui.cur = i; ui.st = Object.assign(newState(i), JSON.parse(JSON.stringify(it.state))); ui.itemId = id; shell(); window.scrollTo(0, 0); },
    // depuis « Ma vidéo » : nouvelle miniature, entreprise et date de publication déjà remplies (elle se relie au planning à l'enregistrement)
    async nouvelleMini(co, date){ if (typeof switchPage === 'function') switchPage(PAGE_ID); if (!loaded){ loaded = true; await load(); } ui.tab = 'thumb'; ui.itemId = null; ui.datePub = date || ''; if (co){ ui.cur = T.findIndex(t => t.id === 'focus'); ui.st = newState(ui.cur); ui.st.logo = [S_(co.sym, co.name, co.logoid)]; ui.st.nom = ''; } shell(); window.scrollTo(0, 0); },
+   _tour: { D: () => D, dirty: markDirty, phone: PHONE, err: () => tourErr },   // js/tournage.js
    prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
   // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
   miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };
