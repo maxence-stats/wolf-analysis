@@ -5582,7 +5582,11 @@ body.sd-shooting .sd-shootbar .sd-cd{position:fixed;top:calc(12px + env(safe-are
 .tn-it{display:flex;flex-direction:column;gap:3px;text-align:left;padding:11px 13px;border-radius:12px;border:1px solid transparent;background:var(--panel-2);color:var(--text);cursor:pointer;font:600 14px var(--font-body);min-width:0}
 .tn-it b{overflow-wrap:anywhere}
 .tn-it small{font-weight:500;font-size:12px;color:var(--text-dim)}
-.tn-it.on{border-color:var(--gold)}
+.tn-rows{display:flex;flex-direction:column;gap:8px} .tn-grp{margin:10px 0 0;font:700 13px var(--font-body);color:var(--text)} .tn-grp span{color:var(--text-dim);font-weight:500}
+.tn-row{display:flex;gap:6px} .tn-row .tn-it{flex:1 1 0} .tn-row.on .tn-it{border-color:var(--gold)}
+.tn-cam{flex:0 0 48px;border:1px solid var(--hair);border-radius:12px;background:var(--panel-2);font-size:19px;cursor:pointer} .tn-cam:hover{border-color:var(--gold)}
+.tn-q{width:100%;box-sizing:border-box;min-height:42px;padding:9px 12px;border-radius:10px;border:1px solid var(--hair);background:var(--bg);color:var(--text);font:500 16px var(--font-body)}
+.tn-saved{margin:0;font-size:13.5px;font-weight:600;color:var(--text-dim)} .tn-saved.bad{color:#FF8A7A}
 .tn-edit textarea{font:500 17px/1.55 var(--font-body);letter-spacing:0;text-transform:none;color:var(--text);background:var(--bg);border:1px solid var(--hair);border-radius:10px;padding:13px 14px;resize:vertical;width:100%;box-sizing:border-box}
 .tn-seg{display:flex;gap:6px;flex-wrap:wrap}
 .tn-seg button{border:1px solid var(--hair);background:var(--panel-2);color:var(--text-dim);font:600 14px var(--font-body);padding:9px 14px;border-radius:10px;cursor:pointer}
@@ -5618,7 +5622,8 @@ body.tn-on{overflow:hidden}
 .tn-lvl{flex:0 0 60px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden} .tn-lvl i{display:block;height:100%;width:0;background:#4FD1A5}
 #tnShoot button{font-family:var(--font-body);color:#fff;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,20,.62);cursor:pointer;touch-action:manipulation}
 #tnShoot button:active{background:rgba(255,255,255,.3)} #tnShoot button:focus-visible{outline:3px solid #EEFF41;outline-offset:2px}
-.tn-speed{display:flex;align-items:center;gap:12px;font-size:14px} .tn-speed b{min-width:104px;text-align:center;font-variant-numeric:tabular-nums} .tn-speed button{width:46px;height:44px;border-radius:12px;font-size:22px}
+#tnShoot .tn-title{flex:0 1 auto;width:auto;min-width:0;max-width:260px;padding:0 12px;border-radius:12px;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-speed{display:flex;align-items:center;gap:10px;font-size:14px;max-width:100%} .tn-speed b{min-width:104px;text-align:center;font-variant-numeric:tabular-nums} .tn-speed button{flex:0 0 auto;width:46px;height:44px;border-radius:12px;font-size:22px}
 .tn-ctl{display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.8vw,14px)}
 .tn-ctl button{width:52px;height:52px;border-radius:14px;font-size:19px;line-height:1.1;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:0 0 auto}
 .tn-ctl small{font-size:10.5px;font-weight:600}
@@ -5631,4 +5636,5 @@ body.tn-on{overflow:hidden}
 @media (max-height:520px){.tn-bar{padding-top:10px;gap:6px}#tnShoot.hz .tn-bar{flex-flow:row wrap;justify-content:center;column-gap:18px}.tn-info{flex-basis:100%;justify-content:center}#tnShoot.hz .tn-set{max-height:55dvh;overflow:auto}}
 .tn-done{position:absolute;inset:0;background:rgba(10,12,14,.97);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;touch-action:auto}
 .tn-done>div{display:flex;flex-direction:column;gap:10px;width:min(420px,100%);max-height:100%} .tn-done video{max-width:100%;max-height:46dvh;border-radius:12px;background:#000;align-self:center} .tn-done small{color:#C9CED6;overflow-wrap:anywhere}
+#tnShoot .tn-pick{align-items:flex-start} .tn-pick .tn-pk{display:flex;flex-direction:column;gap:3px;text-align:left;overflow-wrap:anywhere}
 #tnShoot .tn-done button{padding:13px;border-radius:12px;font-weight:700;font-size:15px} #tnShoot .tn-done .sd-main{background:var(--gold);color:#111;border-color:transparent}

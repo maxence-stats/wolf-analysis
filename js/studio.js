@@ -647,7 +647,7 @@ async function load(){
   if (PHONE){   // miniatures et programmes : copie envoyée par le PC (lecture) ; réglages des shorts : ce téléphone
     let pub = null; try { pub = typeof wolfPublicCopy === 'function' ? await wolfPublicCopy('studio.json', 'at') : null; } catch(e){}
     let loc = {}; try { loc = JSON.parse(localStorage.getItem(TEL_KEY)) || {}; } catch(e){}
-    D = { version: 1, revision: 0, items: (pub && pub.items) || {}, custom: [], fav: loc.fav || [], progs: (pub && pub.progs) || {}, progTrash: [], short: loc.short || {}, trash: [], scripts: await telScripts(pub, loc.scripts), prises: loc.prises || {} };
+    D = { version: 1, revision: 0, items: (pub && pub.items) || {}, custom: [], fav: loc.fav || [], progs: (pub && pub.progs) || {}, progTrash: [], short: loc.short || {}, trash: [], scripts: await telScripts(pub, loc.scripts), prises: loc.prises || {}, suivi: loc.suivi || {} };
     serverOk = true; return;
   }
   try { const p = await fetch('/api/ia/ping', { cache: 'no-store' }); const j = await p.json(); serverOk = !!(j && j.ok && j.v >= 20); } catch(e){ serverOk = false; }
@@ -662,7 +662,7 @@ async function load(){
 function markDirty(){ if (!D) return; dirty = true; saveErr = null; status(); clearTimeout(saveTimer); saveTimer = setTimeout(save, 800); }
 async function save(keepalive){
   if (!serverOk || !D || conflict || !dirty) return;
-  if (PHONE){ try { localStorage.setItem(TEL_KEY, JSON.stringify({ short: D.short, fav: D.fav, scripts: telOnly(), prises: D.prises || {} })); lastSaved = new Date(); saveErr = null; } catch(e){ saveErr = 'mémoire du téléphone pleine'; } dirty = false; status(); return; }
+  if (PHONE){ try { localStorage.setItem(TEL_KEY, JSON.stringify({ short: D.short, fav: D.fav, scripts: telOnly(), prises: D.prises || {}, suivi: D.suivi || {} })); lastSaved = new Date(); saveErr = null; } catch(e){ saveErr = 'mémoire du téléphone pleine'; } dirty = false; status(); return; }
   if (saving){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); return; }
   saving = true; dirty = false; status();
   const deleted = pendingDeleted.slice();
@@ -678,7 +678,8 @@ async function save(keepalive){
   } catch(e){ saveErr = e.message || 'erreur'; dirty = true; if (!conflict){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000); } }
   saving = false; status();
 }
-function status(){ const el = $('sdStatus'); if (!el) return;
+function status(){ window.dispatchEvent(new Event('wolf:studio-status'));   // js/tournage.js : « Script enregistré »
+  const el = $('sdStatus'); if (!el) return;
   let t, c = '';
   if (PHONE && !saveErr){ t = '📱 Téléphone : réglages des shorts gardés sur ce téléphone · miniatures et programmes reçus du PC'; }
   else if (!serverOk){ t = '⚠ Serveur local absent : lance l’appli avec le raccourci « Wolf Analysis » (rien ne peut être enregistré)'; c = 'err'; }
@@ -2404,6 +2405,7 @@ async function phoneRefresh(){
   return JSON.stringify([D.items, D.progs, D.scripts]) !== before;
 }
 if (PHONE) document.addEventListener('visibilitychange', async () => {
+  if (document.hidden && dirty){ clearTimeout(saveTimer); save(); }   // appli quittée juste après avoir écrit : rien ne se perd
   if (document.hidden || !loaded || document.body.classList.contains('sd-shooting') || document.body.classList.contains('tn-on')) return;
   const pg = document.getElementById(PAGE_ID);
   if (await phoneRefresh() && pg && pg.classList.contains('active')) shell();
@@ -2420,7 +2422,7 @@ window.STUDIO_UI = { onShow, ensure: async () => { if (!loaded){ loaded = true; 
    openShort, minis: () => D ? D.items : null, openMini(id){ const it = D && D.items[id], i = it ? T.findIndex(t => t.id === it.tpl) : -1; if (i < 0) return; if (typeof switchPage === 'function') switchPage(PAGE_ID); ui.tab = 'thumb'; ui.cur = i; ui.st = Object.assign(newState(i), JSON.parse(JSON.stringify(it.state))); ui.itemId = id; shell(); window.scrollTo(0, 0); },
    // depuis « Ma vidéo » : nouvelle miniature, entreprise et date de publication déjà remplies (elle se relie au planning à l'enregistrement)
    async nouvelleMini(co, date){ if (typeof switchPage === 'function') switchPage(PAGE_ID); if (!loaded){ loaded = true; await load(); } ui.tab = 'thumb'; ui.itemId = null; ui.datePub = date || ''; if (co){ ui.cur = T.findIndex(t => t.id === 'focus'); ui.st = newState(ui.cur); ui.st.logo = [S_(co.sym, co.name, co.logoid)]; ui.st.nom = ''; } shell(); window.scrollTo(0, 0); },
-   _tour: { D: () => D, dirty: markDirty, phone: PHONE, err: () => tourErr },   // js/tournage.js
+   _tour: { D: () => D, dirty: markDirty, save: () => { clearTimeout(saveTimer); return save(); }, saved: () => ({ wait: dirty || saving, err: conflict ? 'modifié dans un autre onglet, recharge la page' : !serverOk ? 'serveur de l’appli absent' : saveErr, at: lastSaved }), phone: PHONE, err: () => tourErr },   // js/tournage.js
    prog: PROG, tab: t => { ui.tab = t; shell(); }, stickers: () => SHORT.stickers(),
   // js/publier.js : image JPEG complète d'une miniature (loup compris) pour le téléphone
   miniKey, miniJpeg: async it => { const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; await renderItemTo(cv, it); return cv.toDataURL('image/jpeg', 0.86).split(',')[1]; }, _T: T, _short: SHORT, _render: async (i, vi, st) => { const t = T[i], s = Object.assign(newState(i), st || {}, { vi: vi || 0 }), cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; render(cv, t, s, await prep(t, s)); return cv; } };

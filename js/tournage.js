@@ -12,7 +12,7 @@
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const H = () => window.STUDIO_UI && STUDIO_UI._tour;   // { D(), dirty(), phone, err() }
-const data = () => { const D = H() && H().D(); if (!D) return null; D.scripts = D.scripts || {}; D.prises = D.prises || {}; return D; };
+const data = () => { const D = H() && H().D(); if (!D) return null; D.scripts = D.scripts || {}; D.prises = D.prises || {}; D.suivi = D.suivi || {}; return D; };
 const now = () => new Date().toISOString();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const tc = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return String(m).padStart(2, '0') + ':' + r.toFixed(1).padStart(4, '0').replace('.', ','); };
@@ -40,21 +40,44 @@ function parse(txt){
 const blockDur = (b, wpm) => b.k === 'c' ? (b.pause || 0.35) : b.words * 60 / wpm + 0.25;
 const total = (blocks, wpm) => blocks.reduce((s, b) => s + blockDur(b, wpm), 0);
 
-/* ======================= PAGE : LES TEXTES ======================= */
-let cur = null, undo = null, msg = '';
+/* ======================= PAGE : MES SCRIPTS ======================= */
+// Rangement automatique : sans texte = idée ; avec texte = à tourner ; une prise enregistrée = tourné.
+// D.suivi[id] = { fait, refaire } (dates) : ce que l'utilisateur a changé à la main. À part du script, pour ne pas créer une « version du téléphone ».
+function etat(D, id){ const u = D.suivi[id] || {}, P = D.prises[id] || [], last = P.length ? P[P.length - 1].at : '', f = [u.fait || '', last].sort()[1];
+  return f && f > (u.refaire || '') ? 'fait' : parse(D.scripts[id].texte).some(b => b.k === 's') ? 'pret' : 'idee'; }
+const GROUPS = [['pret', '🎬 À tourner'], ['idee', '💡 Idées, texte à écrire'], ['fait', '✅ Déjà tournés']];
+let cur = null, undo = null, msg = '', q = '';
+const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const alive = D => Object.entries(D.scripts).filter(([, s]) => s && !s.del).sort((a, b) => String(b[1].updatedAt).localeCompare(String(a[1].updatedAt)));
-const itemTxt = x => `${x.fmt === 'h' ? 'Horizontal' : 'Vertical'} · ${durTxt(total(parse(x.texte), settings.wpm))}${x.tel ? ' · sur ce téléphone' : ''}`;
+const itemTxt = x => `${x.fmt === 'h' ? 'Horizontal' : 'Vertical'}${parse(x.texte).length ? ' · ' + durTxt(total(parse(x.texte), settings.wpm)) : ''}${x.tel ? ' · sur ce téléphone' : ''}`;
 function touch(id){ const D = data(), s = D.scripts[id]; if (H().phone && !s.tel){ s.base = s.updatedAt || ''; s.tel = true; } s.updatedAt = now(); H().dirty(); }
+function rows(D, L){
+  const k = norm(q).trim(), M = k ? L.filter(([, x]) => norm(x.titre + ' ' + x.texte).includes(k)) : L;
+  if (!L.length) return '<p class="sd-sub">Aucun script pour l’instant. Note une idée, tu écriras le texte plus tard.</p>';
+  if (!M.length) return '<p class="sd-sub">Aucun script ne contient ces mots.</p>';
+  return GROUPS.map(([g, name]) => { const G = M.filter(([id]) => etat(D, id) === g); if (!G.length) return '';
+    return `<h4 class="tn-grp">${name} <span>${G.length}</span></h4>` + G.map(([id, x]) => `<div class="tn-row${id === cur ? ' on' : ''}"><button type="button" class="tn-it" data-tn="open" data-id="${esc(id)}"><b>${esc(x.titre || 'Sans titre')}</b><small>${itemTxt(x)}</small></button>${g === 'idee' ? '' : `<button type="button" class="tn-cam" data-tn="shoot" data-id="${esc(id)}" aria-label="Tourner « ${esc(x.titre || 'Sans titre')} »" title="Tourner">🎥</button>`}</div>`).join(''); }).join('');
+}
+function drawRows(){ const D = data(), el = $('tnRows'); if (D && el) el.innerHTML = rows(D, alive(D)); markBtn(); }
+function markBtn(){ const D = data(), b = $('tnMark'); if (!b || !D.scripts[cur]) return; const g = etat(D, cur); b.hidden = g === 'idee'; b.dataset.tn = g === 'fait' ? 'refaire' : 'fait'; b.textContent = g === 'fait' ? '↺ Remettre à tourner' : '✅ Déjà tourné'; }
+// État de l'enregistrement, écrit sous le texte : l'utilisateur doit voir que son script est gardé
+function saved(){ const el = $('tnSaved'), z = H() && H().saved && H().saved(); if (!el || !z) return;
+  el.textContent = z.err ? '⚠ Pas encore enregistré : ' + z.err : z.wait ? 'Enregistrement…' : '✔ Script enregistré' + (z.at ? ' à ' + z.at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') + (H().phone ? ' sur ce téléphone' : '');
+  el.classList.toggle('bad', !!z.err); }
+window.addEventListener('wolf:studio-status', saved);
+const toEdit = () => { const el = document.querySelector('.tn-edit'); if (el && matchMedia('(max-width:800px)').matches) el.scrollIntoView({ block: 'start' }); };
 function view(el){
   el = el || $('sdBody'); if (!el) return;
   const D = data();
   if (!D){ el.innerHTML = '<div class="sd-card"><p>Tes textes sont enregistrés par le serveur de l’appli. Lance-la avec le raccourci « Wolf Analysis » pour les retrouver.</p></div>'; return; }
   const L = alive(D), bin = Object.entries(D.scripts).filter(([, s]) => s && s.del);
+  if (L.length <= 5) q = '';
   if (!cur || !D.scripts[cur] || D.scripts[cur].del) cur = L.length ? L[0][0] : null;
   const s = cur && D.scripts[cur], err = H().err && H().err();
   el.innerHTML = `<div class="tn-page"><div class="sd-card tn-list">
-      <button type="button" class="sd-chg tn-new" data-tn="new">＋ Nouveau texte</button>
-      ${L.map(([id, x]) => `<button type="button" class="tn-it${id === cur ? ' on' : ''}" data-tn="open" data-id="${esc(id)}"><b>${esc(x.titre || 'Sans titre')}</b><small>${itemTxt(x)}</small></button>`).join('') || '<p class="sd-sub">Aucun texte pour l’instant.</p>'}
+      <button type="button" class="sd-chg tn-new" data-tn="new">＋ Nouveau script</button>
+      ${L.length > 5 ? `<input id="tnQ" class="tn-q" type="search" value="${esc(q)}" placeholder="Chercher un script" aria-label="Chercher un script">` : ''}
+      <div id="tnRows" class="tn-rows">${rows(D, L)}</div>
       ${undo && D.scripts[undo] && D.scripts[undo].del ? `<p class="sd-sub">« ${esc(D.scripts[undo].titre || 'Sans titre')} » est dans la corbeille. <button type="button" class="sd-chg" data-tn="restore" data-id="${esc(undo)}">↶ Annuler</button></p>` : ''}
       ${bin.length ? `<details><summary>Corbeille (${bin.length})</summary>${bin.map(([id, x]) => `<p class="sd-sub">${esc(x.titre || 'Sans titre')} <button type="button" class="sd-chg" data-tn="restore" data-id="${esc(id)}">Remettre</button></p>`).join('')}</details>` : ''}
       ${H().phone && err ? `<p class="sd-sub">Textes du PC non reçus : ${esc(err)}.</p>` : ''}
@@ -67,12 +90,13 @@ function view(el){
       <div class="tn-ins"><span class="sd-sub">Ajouter une consigne (tu la vois, tu ne la lis pas) :</span>
         ${['[pause 2]', '[caméra arrière]', '[caméra avant]', '[loup : ]', '[image : ]', '[texte : ]'].map(c => `<button type="button" class="sd-chg" data-tn="ins" data-v="${esc(c)}">${esc(c.replace(/[[\]]/g, '').replace(' : ', ''))}</button>`).join('')}</div>
       <p class="sd-sub" id="tnDur"></p>
-      <div class="sd-btns"><button type="button" class="sd-main tn-go" data-tn="shoot">🎥 Tourner</button><button type="button" data-tn="del">Supprimer</button></div>
+      <div class="sd-btns"><button type="button" class="sd-main tn-go" data-tn="shoot">🎥 Tourner</button><button type="button" data-tn="save">💾 Enregistrer</button><button type="button" id="tnMark"></button><button type="button" data-tn="del">Supprimer</button></div>
+      <p class="tn-saved" id="tnSaved" role="status"></p>
       <p class="sd-warn" id="tnMsg" role="status">${esc(msg)}</p>
       ${prisesHtml(D)}
-    </div>` : `<div class="sd-card tn-edit"><h3>Tourne face caméra, avec ton texte sous l’objectif</h3><p class="sd-sub">Crée un texte, colle ce que tu veux dire, puis appuie sur Tourner.</p></div>`}
+    </div>` : `<div class="sd-card tn-edit"><h3>Prépare tes scripts, tourne-les plus tard</h3><p class="sd-sub">Crée un script, colle ce que tu veux dire : il reste enregistré ici. Le jour du tournage, appuie sur 🎥 et lis.</p></div>`}
   </div>`;
-  durLabel();
+  durLabel(); saved(); markBtn();
 }
 function prisesHtml(D){
   const P = D.prises[cur] || []; if (!P.length) return '';
@@ -87,26 +111,38 @@ function sheetText(s, p){
 async function copy(t){ try { await navigator.clipboard.writeText(t); return true; } catch(e){ const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
 function say(t){ msg = t; const el = $('tnMsg'); if (el) el.textContent = t; }
 
-document.addEventListener('input', e => { const D = data(); if (!D || !cur || !D.scripts[cur]) return;
-  if (e.target.id === 'tnTitre'){ D.scripts[cur].titre = e.target.value; touch(cur); const b = document.querySelector('.tn-it.on b'); if (b) b.textContent = e.target.value || 'Sans titre'; }
-  else if (e.target.id === 'tnTexte'){ D.scripts[cur].texte = e.target.value; touch(cur); durLabel(); const sm = document.querySelector('.tn-it.on small'); if (sm) sm.textContent = itemTxt(D.scripts[cur]); } });
+document.addEventListener('input', e => { if (e.target.id === 'tnQ'){ q = e.target.value; return drawRows(); }
+  const D = data(); if (!D || !cur || !D.scripts[cur]) return;
+  if (e.target.id === 'tnTitre'){ D.scripts[cur].titre = e.target.value; touch(cur); const b = document.querySelector('.tn-row.on b'); if (b) b.textContent = e.target.value || 'Sans titre'; }
+  else if (e.target.id === 'tnTexte'){ const g = etat(D, cur); D.scripts[cur].texte = e.target.value; touch(cur); durLabel(); if (etat(D, cur) !== g) drawRows(); else { const sm = document.querySelector('.tn-row.on small'); if (sm) sm.textContent = itemTxt(D.scripts[cur]); } } });
 document.addEventListener('click', async e => {
   const b = e.target.closest && e.target.closest('[data-tn]'); if (!b || b.closest('#tnShoot')) return;
   const a = b.dataset.tn, D = data(); if (!D) return; msg = '';
-  if (a === 'new'){ cur = 's' + Date.now().toString(36); D.scripts[cur] = { titre: '', texte: '', fmt: 'v', createdAt: now(), updatedAt: '' }; touch(cur); view(); const t = $('tnTitre'); if (t) t.focus(); }
-  else if (a === 'open'){ cur = b.dataset.id; view(); }
+  if (a === 'new'){ q = ''; cur = 's' + Date.now().toString(36); D.scripts[cur] = { titre: '', texte: '', fmt: 'v', createdAt: now(), updatedAt: '' }; touch(cur); view(); toEdit(); const t = $('tnTitre'); if (t) t.focus({ preventScroll: true }); }
+  else if (a === 'open'){ cur = b.dataset.id; view(); toEdit(); }
+  else if (a === 'save'){ H().save(); saved(); }
+  else if (a === 'fait' || a === 'refaire'){ D.suivi[cur] = Object.assign({}, D.suivi[cur], { [a]: now() }); H().dirty(); view(); }
   else if (a === 'fmt'){ D.scripts[cur].fmt = b.dataset.v; touch(cur); view(); }
   else if (a === 'del'){ undo = cur; D.scripts[cur].del = now(); touch(cur); cur = null; view(); }
   else if (a === 'restore'){ cur = b.dataset.id; delete D.scripts[cur].del; touch(cur); undo = null; view(); }
   else if (a === 'ins'){ const t = $('tnTexte'), v = b.dataset.v, i = t.selectionStart, pre = i && t.value[i - 1] !== '\n' ? '\n' : '';
     t.setRangeText(pre + v + '\n', i, t.selectionEnd, 'end'); if (v.endsWith(': ]')) t.selectionStart = t.selectionEnd = i + pre.length + v.length - 1; t.focus(); t.dispatchEvent(new Event('input', { bubbles: true })); }
   else if (a === 'sheet'){ const ok = await copy(sheetText(D.scripts[cur], D.prises[cur][+b.dataset.i])); say(ok ? 'Feuille de montage copiée : colle-la à Claude avec la vidéo.' : '⚠ Copie refusée par le navigateur.'); }
-  else if (a === 'shoot'){ if (!parse(D.scripts[cur].texte).length) return say('⚠ Écris ou colle ton texte avant de tourner.'); openShoot(); }
+  else if (a === 'shoot'){ if (b.dataset.id && b.dataset.id !== cur){ cur = b.dataset.id; view(); } if (!parse(D.scripts[cur].texte).length) return say('⚠ Écris ou colle ton texte avant de tourner. Ton idée est gardée.'); openShoot(); }
 });
 
 /* ======================= ÉCRAN DE TOURNAGE ======================= */
 let S = null;   // tout l'état du tournage en cours (null = écran fermé)
 const root = () => $('tnShoot');
+const blocksHtml = B => B.map((b, i) => b.k === 'c' ? `<p class="cue" data-b="${i}"><span>${esc(b.txt)}</span></p>` : `<p data-b="${i}">${esc(b.txt)}</p>`).join('') + '<p class="cue"><span>Fin du texte</span></p>';
+// Changer de script sans fermer la caméra : ceux du même format, à tourner d'abord
+function others(){ const D = data(), h = S.hz; return alive(D).filter(([id, x]) => (x.fmt === 'h') === h && id !== S.id && parse(x.texte).length).map(([id, x]) => [id, x, etat(D, id)]).filter(z => z[2] !== 'idee').sort((a, b) => (a[2] === 'fait') - (b[2] === 'fait')); }
+function swap(id){ const D = data(), s = D.scripts[id]; if (!S || S.state !== 'idle' || !s) return;
+  if (S.result) closeDone(); $('tnPick').hidden = true; cur = id;
+  Object.assign(S, { id, script: s, blocks: parse(s.texte), pos: 0, v: 0, run: false, idx: -1, hi: -1, tops: null, marks: [] });
+  $('tnTxt').innerHTML = blocksHtml(S.blocks); $('tnTime').textContent = '00:00'; labels(); status(S); }
+function pick(){ const L = others(), el = $('tnPick'); $('tnSet').hidden = true; S.run = false; labels();
+  el.innerHTML = `<div><b>Changer de script</b>${L.map(([id, x, g]) => `<button type="button" class="tn-pk" data-tn="swap" data-id="${esc(id)}"><b>${esc(x.titre || 'Sans titre')}</b><small>${g === 'fait' ? '✅ Déjà tourné · ' : ''}${durTxt(total(parse(x.texte), settings.wpm))}</small></button>`).join('') || `<small>Aucun autre script ${S.hz ? 'horizontal' : 'vertical'} prêt à tourner.</small>`}<button type="button" data-tn="unpick">Garder celui-ci</button></div>`; el.hidden = false; }
 function openShoot(){
   if (S) return;
   const D = data(), s = D.scripts[cur], hz = s.fmt === 'h';
@@ -114,7 +150,7 @@ function openShoot(){
     rec: null, state: 'idle', t0: 0, marks: [], last: 0, quiet: 0, switching: false, result: null, raf: 0, wake: null, seq: 0 };
   const el = document.createElement('div'); el.id = 'tnShoot'; el.className = hz ? 'hz' : 'vt';
   el.innerHTML = `<div class="tn-stage"><div class="tn-frame"><canvas id="tnCv" width="${S.W}" height="${S.H}"></canvas><div class="tn-guides" aria-hidden="true"></div></div></div>
-    <div class="tn-prompt" id="tnPrompt"><div class="tn-txt" id="tnTxt">${S.blocks.map((b, i) => b.k === 'c' ? `<p class="cue" data-b="${i}"><span>${esc(b.txt)}</span></p>` : `<p data-b="${i}">${esc(b.txt)}</p>`).join('')}<p class="cue"><span>Fin du texte</span></p></div><i class="tn-read" aria-hidden="true"></i></div>
+    <div class="tn-prompt" id="tnPrompt"><div class="tn-txt" id="tnTxt">${blocksHtml(S.blocks)}</div><i class="tn-read" aria-hidden="true"></i></div>
     <div class="tn-count" id="tnCount" aria-live="assertive"></div>
     <div class="tn-bar">
       <p class="tn-info"><span id="tnTime">00:00</span><span class="tn-lvl" title="Niveau du micro"><i id="tnLvl"></i></span><span id="tnInfo" role="status">Ouverture de la caméra…</span></p>
@@ -126,9 +162,9 @@ function openShoot(){
         ${hz ? '<div><span>Place du texte</span><button type="button" data-tn="pos" class="w" id="tnPos"></button></div>' : '<div><span>Repères YouTube</span><button type="button" data-tn="guides" class="w" id="tnGuides"></button></div>'}
         <div class="tn-dev"><label>Caméra<select id="tnCam"></select></label><label>Micro<select id="tnMic"></select></label></div>
       </div>
-      <div class="tn-speed"><button type="button" data-tn="wpm" data-v="-10" aria-label="Moins vite">−</button><b id="tnWpm"></b><button type="button" data-tn="wpm" data-v="10" aria-label="Plus vite">+</button></div>
+      <div class="tn-speed"><button type="button" class="tn-title" data-tn="pick" id="tnTitle" aria-label="Changer de script"></button><button type="button" data-tn="wpm" data-v="-10" aria-label="Moins vite">−</button><b id="tnWpm"></b><button type="button" data-tn="wpm" data-v="10" aria-label="Plus vite">+</button></div>
       <div class="tn-ctl"><button type="button" data-tn="set" aria-label="Réglages">⚙</button><button type="button" data-tn="redo" aria-label="Refaire la phrase">↶<small>Refaire</small></button><button type="button" data-tn="rec" class="tn-rec" id="tnRec" aria-label="Enregistrer"></button><button type="button" data-tn="run" id="tnRun"></button><button type="button" data-tn="flip" aria-label="Retourner la caméra">🔄<small>Caméra</small></button><button type="button" data-tn="quit" id="tnQuit" aria-label="Fermer">✕</button></div>
-    </div><div class="tn-done" id="tnDone" hidden></div>`;
+    </div><div class="tn-done" id="tnDone" hidden></div><div class="tn-done tn-pick" id="tnPick" hidden></div>`;
   document.body.appendChild(el); document.body.classList.add('tn-on');
   S.cv = $('tnCv'); S.cx = S.cv.getContext('2d', { alpha: false });
   labels(); layout(); bindDrag(); if (window.ResizeObserver) new ResizeObserver(barH).observe(el.querySelector('.tn-bar'));
@@ -243,7 +279,7 @@ function labels(){ if (!S) return; const set = (id, t) => { const e = $(id); if 
   set('tnWpm', settings.wpm + ' mots/min'); set('tnSize', settings.size); set('tnWidth', settings.width + ' %'); set('tnHaut', settings.haut + ' %'); $('tnHautL').hidden = S.hz && settings.pos !== 'haut'; set('tnCd', settings.cd + ' secondes'); set('tnPos', POS[settings.pos]); set('tnGuides', settings.guides ? 'Affichés' : 'Cachés');
   $('tnRun').innerHTML = (S.run ? '⏸' : '▶') + '<small>Texte</small>'; $('tnRun').setAttribute('aria-label', S.run ? 'Arrêter le texte' : 'Faire défiler le texte');
   const r = $('tnRec'), on = S.state === 'rec'; r.classList.toggle('on', on); r.disabled = S.state === 'saving'; r.setAttribute('aria-label', on ? 'Arrêter l’enregistrement' : S.state === 'count' ? 'Annuler le départ' : 'Enregistrer');
-  $('tnQuit').hidden = S.state !== 'idle'; }
+  $('tnQuit').hidden = S.state !== 'idle'; $('tnTitle').hidden = S.state !== 'idle'; set('tnTitle', '📄 ' + (S.script.titre || 'Sans titre') + ' ▾'); }
 
 /* --- enregistrement --- */
 async function record(){
@@ -281,9 +317,9 @@ function finish(me, rec, chunks){
   const url = URL.createObjectURL(blob); dl(url, file);   // toujours téléchargée : une prise n'est jamais perdue
   if (S !== me) return setTimeout(() => URL.revokeObjectURL(url), 60000);
   me.result = { blob, url, p }; status(me);
-  const el = $('tnDone'), files = [new File([blob], file, { type: blob.type })], can = navigator.canShare && navigator.canShare({ files });
+  const el = $('tnDone'), files = [new File([blob], file, { type: blob.type })], can = navigator.canShare && navigator.canShare({ files }), nx = others().find(z => z[2] === 'pret');
   el.innerHTML = `<div><video src="${url}" controls playsinline></video><b>Prise ${n} enregistrée, ${durTxt(p.dur)}</b><small>${esc(file)} · ${(blob.size / 1048576).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo, dans tes téléchargements${rec.audioError ? ' · ⚠ problème de son, réécoute-la' : ''}</small>
-    <button type="button" class="sd-main" data-tn="again">Refaire une prise</button>${can ? '<button type="button" data-tn="share">Partager la vidéo</button>' : ''}<button type="button" data-tn="dsheet">📋 Copier la feuille de montage</button><button type="button" data-tn="quit">Terminer</button></div>`;
+    <button type="button" class="sd-main" data-tn="again">Refaire une prise</button>${nx ? `<button type="button" data-tn="swap" data-id="${esc(nx[0])}">Script suivant : ${esc(nx[1].titre || 'Sans titre')}</button>` : ''}${can ? '<button type="button" data-tn="share">Partager la vidéo</button>' : ''}<button type="button" data-tn="dsheet">📋 Copier la feuille de montage</button><button type="button" data-tn="quit">Terminer</button></div>`;
   el.hidden = false;
 }
 function dl(url, name){ const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -297,6 +333,7 @@ function act(a, v, b){
   if (a === 'rec') record(); else if (a === 'run') setRun(!S.run); else if (a === 'redo') redo(); else if (a === 'flip') flip(); else if (a === 'quit') quit();
   else if (a === 'set') $('tnSet').hidden = !$('tnSet').hidden;
   else if (a === 'again') closeDone();
+  else if (a === 'pick'){ if (S.state === 'idle') pick(); } else if (a === 'unpick') $('tnPick').hidden = true; else if (a === 'swap') swap(b.dataset.id);
   else if (a === 'share') navigator.share({ files: [new File([S.result.blob], S.result.p.file, { type: S.result.blob.type })] }).catch(() => {});
   else if (a === 'dsheet') copy(sheetText(S.script, S.result.p)).then(ok => { b.textContent = ok ? '✔ Copiée : colle-la à Claude avec la vidéo' : '⚠ Copie refusée'; });
   else { if (a === 'wpm') settings.wpm = clamp(settings.wpm + v, 70, 260); if (a === 'size') settings.size = clamp(settings.size + v, 16, 80); if (a === 'width') settings.width = clamp(settings.width + v, 28, 100);
@@ -313,6 +350,7 @@ document.addEventListener('keydown', e => {
   const remote = ['Enter', 'AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown', 'MediaPlayPause', 'MediaPlay', 'Camera'].includes(e.key);   // télécommande : départ, puis texte arrêté / relancé
   const k = remote ? 'remote' : { ' ': 'run', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'redo', r: 'rec', R: 'rec', c: 'flip', C: 'flip', Escape: 'quit' }[e.key]; if (!k) return;
   e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat && k !== 'up' && k !== 'down') return;
+  if (!$('tnPick').hidden){ if (k === 'quit') $('tnPick').hidden = true; return; }
   if (!$('tnDone').hidden){ if (k === 'quit') quit(); return; }
   if (k === 'remote') S.state === 'idle' ? record() : S.state === 'rec' && setRun(!S.run); else if (k === 'up') act('wpm', 10); else if (k === 'down') act('wpm', -10); else act(k, 0);
 }, true);
@@ -320,5 +358,5 @@ window.addEventListener('resize', () => { if (S) layout(); });
 document.addEventListener('visibilitychange', () => { if (!S) return; if (document.hidden) mark('⚠ Appli quittée : image figée'); else { mark('Retour dans l’appli'); wakeOn(); } });
 window.addEventListener('beforeunload', e => { if (S && S.state !== 'idle'){ e.preventDefault(); e.returnValue = ''; } });
 
-window.TOURNAGE_UI = { view, _test: { parse, total, sheetText, state: () => S, settings } };
+window.TOURNAGE_UI = { view, _test: { parse, total, sheetText, etat, state: () => S, settings } };
 })();

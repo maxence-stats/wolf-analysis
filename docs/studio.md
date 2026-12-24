@@ -157,6 +157,9 @@ Onglet du Studio, demande : tourner en face caméra au téléphone (short 9:16) 
   dernière image figée un court instant, notée « couper ici ».
 - **Feuille de montage** : moment exact de chaque phrase, consigne, raté et changement de caméra (`D.prises[id]`, 30 au plus).
 - Short = `WOLF_MP4` (vrai MP4) ; horizontal = `MediaRecorder` (longues prises, sans tout garder en mémoire vive).
+- **Mes scripts** (demande du 2026-12-24 : préparer à l'avance, puis juste lire) : rangement automatique (`etat`) en « À tourner », « Idées » (pas de texte) et
+  « Déjà tournés » (une prise existe) ; changement à la main dans `D.suivi[id]` (`fait` / `refaire`), propre à chaque appareil. 🎥 sur chaque ligne = tourner tout de suite.
+  Écran de tournage : `📄 titre ▾` ou « Script suivant » change de script sans fermer la caméra (`swap`, même format seulement). « ✔ Script enregistré » = état réel (`saved`).
 - **Données** : `D.scripts` de studio.json ; supprimé = marqué `del` (corbeille). Vers le téléphone : `studio.json` → `tour`, CHIFFRÉ avec la clé du coffre
   (`studioCopy(key)`), rien sans clé. Un texte écrit ou modifié sur le téléphone (`tel`) y reste ; modifié des deux côtés = version du téléphone gardée à part
   (`telScripts`). Réglages d'écran par appareil : localStorage `wolfTournage` (hors `KEYS`, pas des données).
