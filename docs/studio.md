@@ -147,10 +147,12 @@ Page `pageVideo` : la fiche de la vidéo, les genres, les pubs et les chapitres 
 Onglet du Studio, demande : tourner en face caméra au téléphone (short 9:16) ou à l'ordinateur (masterclass 16:9), texte défilant contre l'objectif.
 - **Filmé = la caméra seule** (canvas 1080×1920 ou 1920×1080). Prompteur, boutons et repères YouTube ne sont jamais dans la vidéo. Effet miroir à
   l'écran seulement. Aucune animation au tournage : elles se posent au montage grâce à la feuille de montage.
+- **Encart (maquette A validée le 2026-12-24)** : le texte est sur un encart noir OPAQUE collé à la caméra (43 % de l'écran, réglable), phrase à lire en
+  jaune ; l'image de la caméra est réduite EN DESSOUS, jamais cachée. L'ancien bandeau transparent était illisible devant un mur blanc.
 - **Texte** : une phrase = un bloc, la ligne à lire est tout en haut. Vitesse en mots par minute (`blockDur`), réglable en tournant. Toucher le texte =
   arrêter / relancer, glisser = avancer / reculer. « Refaire » ramène au début de la phrase et note le raté, l'enregistrement continue.
 - **Consignes entre crochets** : `[pause 2]` ralentit le texte pendant 2 s ; `[caméra arrière]`, `[loup : …]`, `[image : …]`, `[texte : …]` sont affichées en
-  jaune. `[caméra arrière]` est un rappel, la caméra ne se retourne pas toute seule.
+  bleu. `[caméra arrière]` est un rappel, la caméra ne se retourne pas toute seule.
 - **Retourner la caméra en filmant** : image et son = deux flux séparés, une seule vidéo. Le téléphone ferme une caméra avant d'ouvrir l'autre :
   dernière image figée un court instant, notée « couper ici ».
 - **Feuille de montage** : moment exact de chaque phrase, consigne, raté et changement de caméra (`D.prises[id]`, 30 au plus).

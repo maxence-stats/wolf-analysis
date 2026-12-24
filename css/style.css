@@ -5595,23 +5595,25 @@ body.sd-shooting .sd-shootbar .sd-cd{position:fixed;top:calc(12px + env(safe-are
 body.tn-on{overflow:hidden}
 #tnShoot{position:fixed;inset:0;z-index:6500;background:#000;color:#fff;font-family:var(--font-body);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #tnShoot [hidden]{display:none!important}
-.tn-frame{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%}
-#tnShoot.vt .tn-frame{height:min(100dvh,177.78vw)} #tnShoot.hz .tn-frame{width:min(100vw,177.78dvh)}
+.tn-stage{position:absolute;left:0;right:0;top:calc(var(--tn-h) + env(safe-area-inset-top) + 8px);bottom:var(--tn-b,170px);display:flex;align-items:center;justify-content:center;container-type:size}
+.tn-frame{position:relative;overflow:hidden;border-radius:10px;background:#15181c}
+#tnShoot.vt .tn-frame{height:min(100cqh,177.78cqw);aspect-ratio:9/16} #tnShoot.hz .tn-frame{width:min(100cqw,177.78cqh);aspect-ratio:16/9}
+#tnShoot[data-pos=gauche] .tn-stage{left:calc(40% + 8px);top:8px} #tnShoot[data-pos=droite] .tn-stage{right:calc(40% + 8px);top:8px}
 .tn-frame canvas{width:100%;height:100%;display:block} .tn-frame canvas.mir{transform:scaleX(-1)}
 .tn-guides{display:none;position:absolute;inset:0;pointer-events:none}
 #tnShoot.g .tn-guides{display:block}
 .tn-guides::before{content:"";position:absolute;right:0;top:45%;bottom:0;width:17%;border-left:1px dashed rgba(255,255,255,.45)}
 .tn-guides::after{content:"";position:absolute;left:0;right:17%;bottom:0;height:20%;border-top:1px dashed rgba(255,255,255,.45)}
-.tn-prompt{position:absolute;top:env(safe-area-inset-top);left:0;right:0;height:36%;overflow:hidden;cursor:ns-resize;background:linear-gradient(rgba(0,0,0,.72) 60%,rgba(0,0,0,0));touch-action:none}
-#tnShoot[data-pos=gauche] .tn-prompt{right:auto;width:40%;height:calc(100% - 150px)}
-#tnShoot[data-pos=droite] .tn-prompt{left:auto;width:40%;height:calc(100% - 150px)}
+.tn-prompt{position:absolute;top:env(safe-area-inset-top);left:0;right:0;height:var(--tn-h);overflow:hidden;cursor:ns-resize;background:#0B0D10;border-bottom:1px solid #343a42;box-sizing:border-box;touch-action:none}
+#tnShoot[data-pos=gauche] .tn-prompt{right:auto;width:40%;height:calc(100% - var(--tn-b,150px))}
+#tnShoot[data-pos=droite] .tn-prompt{left:auto;width:40%;height:calc(100% - var(--tn-b,150px))}
 .tn-txt{position:relative;width:var(--tn-w);margin:0 auto;font-size:var(--tn-s);line-height:1.3;font-weight:700;text-align:center;will-change:transform}
 #tnShoot:not([data-pos=haut]) .tn-txt{width:92%}
-.tn-txt p{margin:0;padding:0 0 .38em;color:rgba(255,255,255,.72);overflow-wrap:break-word} .tn-txt p.on{color:#fff}
-.tn-txt .cue span{display:inline-block;font-size:.62em;line-height:1.25;background:#EEFF41;color:#111;border-radius:6px;padding:.22em .6em}
+.tn-txt p{margin:0;padding:0 0 .38em;color:#fff;overflow-wrap:break-word} .tn-txt p.on{color:#EEFF41}
+.tn-txt .cue span{display:inline-block;font-size:.62em;line-height:1.25;background:#2C3A4D;color:#CFE3FF;border-radius:6px;padding:.22em .6em}
 .tn-read{position:absolute;left:6px;top:calc(var(--tn-s) * .72);border:7px solid transparent;border-left-color:#EEFF41}
 .tn-count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 min(38vw,220px) var(--font-display);text-shadow:0 4px 30px #000;pointer-events:none}
-.tn-bar{position:absolute;left:0;right:0;bottom:0;padding:26px 12px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.78) 30%);display:flex;flex-direction:column;gap:10px;align-items:center}
+.tn-bar{position:absolute;left:0;right:0;bottom:0;padding:10px 12px calc(14px + env(safe-area-inset-bottom));background:#000;display:flex;flex-direction:column;gap:10px;align-items:center}
 .tn-info{display:flex;align-items:center;gap:10px;margin:0;font-size:13px;max-width:100%} .tn-info #tnTime{font:700 16px var(--font-body);font-variant-numeric:tabular-nums} .tn-info .bad{color:#FFC1B8;font-weight:700}
 .tn-lvl{flex:0 0 60px;height:6px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden} .tn-lvl i{display:block;height:100%;width:0;background:#4FD1A5}
 #tnShoot button{font-family:var(--font-body);color:#fff;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,20,.62);cursor:pointer;touch-action:manipulation}

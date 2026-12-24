@@ -21,7 +21,8 @@ const durTxt = s => { s = Math.round(s); return s < 60 ? s + ' s' : Math.floor(s
 /* ---------- réglages de l'appareil ---------- */
 const SET_KEY = 'wolfTournage', coarse = () => matchMedia('(pointer: coarse)').matches;
 const settings = (() => { let s = {}; try { s = JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch(e){}
-  return Object.assign({ wpm: 150, size: coarse() ? 26 : 38, width: coarse() ? 82 : 46, pos: 'haut', guides: true, cd: 5, cam: '', mic: '' }, s); })();
+  if (!s.haut){ delete s.size; s.haut = 43; }   // encart opaque du 2026-12-24 : texte plus gros au départ
+  return Object.assign({ wpm: 150, size: coarse() ? 30 : 42, width: coarse() ? 88 : 60, pos: 'haut', guides: true, cd: 5, cam: '', mic: '' }, s); })();
 const saveSet = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch(e){} };
 
 /* ---------- texte -> blocs : une phrase par bloc, une consigne [entre crochets] par bloc ---------- */
@@ -112,7 +113,7 @@ function openShoot(){
   S = { id: cur, script: s, hz, W: hz ? 1920 : 1080, H: hz ? 1080 : 1920, blocks: parse(s.texte), pos: 0, v: 0, run: false, idx: -1, facing: 'user', vid: null, vstream: null, mic: null,
     rec: null, state: 'idle', t0: 0, marks: [], last: 0, quiet: 0, switching: false, result: null, raf: 0, wake: null, seq: 0 };
   const el = document.createElement('div'); el.id = 'tnShoot'; el.className = hz ? 'hz' : 'vt';
-  el.innerHTML = `<div class="tn-frame" style="aspect-ratio:${S.W}/${S.H}"><canvas id="tnCv" width="${S.W}" height="${S.H}"></canvas><div class="tn-guides" aria-hidden="true"></div></div>
+  el.innerHTML = `<div class="tn-stage"><div class="tn-frame"><canvas id="tnCv" width="${S.W}" height="${S.H}"></canvas><div class="tn-guides" aria-hidden="true"></div></div></div>
     <div class="tn-prompt" id="tnPrompt"><div class="tn-txt" id="tnTxt">${S.blocks.map((b, i) => b.k === 'c' ? `<p class="cue" data-b="${i}"><span>${esc(b.txt)}</span></p>` : `<p data-b="${i}">${esc(b.txt)}</p>`).join('')}<p class="cue"><span>Fin du texte</span></p></div><i class="tn-read" aria-hidden="true"></i></div>
     <div class="tn-count" id="tnCount" aria-live="assertive"></div>
     <div class="tn-bar">
@@ -120,6 +121,7 @@ function openShoot(){
       <div class="tn-set" id="tnSet" hidden>
         <div><span>Taille</span><button type="button" data-tn="size" data-v="-2">−</button><b id="tnSize"></b><button type="button" data-tn="size" data-v="2">+</button></div>
         <div><span>Largeur du texte</span><button type="button" data-tn="width" data-v="-6">−</button><b id="tnWidth"></b><button type="button" data-tn="width" data-v="6">+</button></div>
+        <div id="tnHautL"><span>Hauteur de l’encart</span><button type="button" data-tn="haut" data-v="-4">−</button><b id="tnHaut"></b><button type="button" data-tn="haut" data-v="4">+</button></div>
         <div><span>Départ dans</span><button type="button" data-tn="cd" class="w" id="tnCd"></button></div>
         ${hz ? '<div><span>Place du texte</span><button type="button" data-tn="pos" class="w" id="tnPos"></button></div>' : '<div><span>Repères YouTube</span><button type="button" data-tn="guides" class="w" id="tnGuides"></button></div>'}
         <div class="tn-dev"><label>Caméra<select id="tnCam"></select></label><label>Micro<select id="tnMic"></select></label></div>
@@ -129,7 +131,7 @@ function openShoot(){
     </div><div class="tn-done" id="tnDone" hidden></div>`;
   document.body.appendChild(el); document.body.classList.add('tn-on');
   S.cv = $('tnCv'); S.cx = S.cv.getContext('2d', { alpha: false });
-  labels(); layout(); bindDrag();
+  labels(); layout(); bindDrag(); if (window.ResizeObserver) new ResizeObserver(barH).observe(el.querySelector('.tn-bar'));
   const me = S;
   (async () => { try { if (coarse() && !document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch(e){}
     try { if (coarse() && screen.orientation && screen.orientation.lock) await screen.orientation.lock(hz ? 'landscape' : 'portrait'); } catch(e){} if (S === me) layout(); })();
@@ -208,7 +210,9 @@ function tick(t){
   me.v += (goal - me.v) * Math.min(1, dt * 7); if (!me.run || me.pos >= end) me.v = 0;
   me.pos = clamp(me.pos + me.v * dt, 0, end);
   $('tnTxt').style.transform = `translateY(${(READ() - me.pos).toFixed(2)}px)`;
-  if (i !== me.idx){ const P = $('tnTxt').children; if (P[me.idx]) P[me.idx].classList.remove('on'); P[i].classList.add('on'); const a = me.idx >= 0 && me.idx < i ? me.idx + 1 : i; me.idx = i; if (me.state === 'rec') for (let j = a; j <= i; j++) markBlock(j); }
+  // le jaune passe à la phrase suivante dès qu'elle arrive en haut (un peu avant la fin du défilement de la précédente)
+  const hi = i < n - 1 && T[i + 1] - me.pos < settings.size * 0.8 ? i + 1 : i; if (hi !== me.hi){ const P = $('tnTxt').children; if (P[me.hi]) P[me.hi].classList.remove('on'); P[hi].classList.add('on'); me.hi = hi; }
+  if (i !== me.idx){ const a = me.idx >= 0 && me.idx < i ? me.idx + 1 : i; me.idx = i; if (me.state === 'rec') for (let j = a; j <= i; j++) markBlock(j); }
   if (me.state === 'rec'){ const s = (t - me.t0) / 1000; $('tnTime').textContent = tc(s).slice(0, 5); }
   if (me.an){ me.an.getFloatTimeDomainData(me.buf); let m = 0; for (const z of me.buf) m = Math.max(m, Math.abs(z)); $('tnLvl').style.width = Math.min(100, Math.sqrt(m) * 110) + '%';
     me.quiet = m < 0.004 ? me.quiet + dt : 0; if (me.quiet > 4 && !me.warned){ me.warned = true; info('⚠ Le micro ne capte rien : vérifie qu’il est allumé.', true); } else if (me.warned && !me.quiet){ me.warned = false; status(me); } }
@@ -218,7 +222,7 @@ function markBlock(i){ const b = S.blocks[i]; if (b) mark(b.k === 'c' ? '► ' +
 function setRun(on){ S.run = on; labels(); }
 // Phrase ratée : le texte revient au début de la phrase, on la redit ; l'enregistrement continue et le raté est noté.
 function redo(){ const T = tops(); let i = S.idx; if (S.pos - T[i] < settings.size && i > 0) i--; while (i > 0 && S.blocks[i].k === 'c') i--;
-  mark('✂ RATÉ : phrase redite ensuite, garder la dernière version'); S.pos = T[i]; S.v = 0; S.idx = -1; [...$('tnTxt').children].forEach(p => p.classList.remove('on')); }
+  mark('✂ RATÉ : phrase redite ensuite, garder la dernière version'); S.pos = T[i]; S.v = 0; S.idx = -1; }
 function bindDrag(){ const el = $('tnPrompt'); let y = null, moved = false, was = false;
   el.addEventListener('pointerdown', e => { y = e.clientY; moved = false; was = S.run; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', e => { if (y == null || !S) return; const d = e.clientY - y; if (!moved && Math.abs(d) < 8) return; if (!moved){ moved = true; S.run = false; } S.pos = clamp(S.pos - d, 0, tops()[S.blocks.length]); y = e.clientY; });
@@ -227,12 +231,16 @@ function bindDrag(){ const el = $('tnPrompt'); let y = null, moved = false, was 
   el.addEventListener('wheel', e => { e.preventDefault(); S.pos = clamp(S.pos + e.deltaY / 2, 0, tops()[S.blocks.length]); }, { passive: false }); }
 
 /* --- affichage --- */
-function layout(){ if (!S) return; const el = root(), p = $('tnPrompt'); el.dataset.pos = S.hz ? settings.pos : 'haut'; p.style.setProperty('--tn-w', settings.width + '%'); p.style.setProperty('--tn-s', settings.size + 'px'); el.classList.toggle('g', settings.guides && !S.hz);
+function layout(){ if (!S) return; const el = root(), p = $('tnPrompt'); el.dataset.pos = S.hz ? settings.pos : 'haut'; el.style.setProperty('--tn-h', settings.haut + '%');
+  barH();
+  p.style.setProperty('--tn-w', settings.width + '%'); p.style.setProperty('--tn-s', settings.size + 'px'); el.classList.toggle('g', settings.guides && !S.hz);
   const T = S.tops, i = Math.max(0, S.idx), f = T && T[i + 1] > T[i] ? (S.pos - T[i]) / (T[i + 1] - T[i]) : 0;   // on garde sa place dans le texte quand la taille change
   S.tops = null; const N = tops(); S.pos = N[i] + f * ((N[i + 1] || N[i]) - N[i]); }
+// L'image tient entre l'encart et les boutons, dont la hauteur change avec les messages (réglages ouverts : posés par-dessus)
+function barH(){ if (S && $('tnSet').hidden) root().style.setProperty('--tn-b', document.querySelector('#tnShoot .tn-bar').offsetHeight + 4 + 'px'); }
 const POS = { haut: 'En haut', gauche: 'À gauche', droite: 'À droite' };
 function labels(){ if (!S) return; const set = (id, t) => { const e = $(id); if (e) e.textContent = t; };
-  set('tnWpm', settings.wpm + ' mots/min'); set('tnSize', settings.size); set('tnWidth', settings.width + ' %'); set('tnCd', settings.cd + ' secondes'); set('tnPos', POS[settings.pos]); set('tnGuides', settings.guides ? 'Affichés' : 'Cachés');
+  set('tnWpm', settings.wpm + ' mots/min'); set('tnSize', settings.size); set('tnWidth', settings.width + ' %'); set('tnHaut', settings.haut + ' %'); $('tnHautL').hidden = S.hz && settings.pos !== 'haut'; set('tnCd', settings.cd + ' secondes'); set('tnPos', POS[settings.pos]); set('tnGuides', settings.guides ? 'Affichés' : 'Cachés');
   $('tnRun').innerHTML = (S.run ? '⏸' : '▶') + '<small>Texte</small>'; $('tnRun').setAttribute('aria-label', S.run ? 'Arrêter le texte' : 'Faire défiler le texte');
   const r = $('tnRec'), on = S.state === 'rec'; r.classList.toggle('on', on); r.disabled = S.state === 'saving'; r.setAttribute('aria-label', on ? 'Arrêter l’enregistrement' : S.state === 'count' ? 'Annuler le départ' : 'Enregistrer');
   $('tnQuit').hidden = S.state !== 'idle'; }
@@ -259,7 +267,7 @@ async function record(){
     rec.ondataavailable = ev => { if (ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onstop = () => finish(me, rec, chunks); rec.start(1000);
   } catch(e){ me.state = 'idle'; labels(); return info('⚠ Enregistrement impossible : ' + e.message, true); }
-  me.rec = rec; me.state = 'rec'; me.t0 = performance.now(); me.marks = []; me.idx = -1; [...$('tnTxt').children].forEach(p => p.classList.remove('on')); setRun(true);
+  me.rec = rec; me.state = 'rec'; me.t0 = performance.now(); me.marks = []; me.idx = -1; setRun(true);
 }
 function stop(){ if (!S || S.state !== 'rec') return; S.dur = (performance.now() - S.t0) / 1000; S.state = 'saving'; S.run = false; labels(); info('Préparation de la vidéo…'); S.rec.stop(); }
 const slug = s => String(s || 'sans-titre').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'sans-titre';
@@ -292,6 +300,7 @@ function act(a, v, b){
   else if (a === 'share') navigator.share({ files: [new File([S.result.blob], S.result.p.file, { type: S.result.blob.type })] }).catch(() => {});
   else if (a === 'dsheet') copy(sheetText(S.script, S.result.p)).then(ok => { b.textContent = ok ? '✔ Copiée : colle-la à Claude avec la vidéo' : '⚠ Copie refusée'; });
   else { if (a === 'wpm') settings.wpm = clamp(settings.wpm + v, 70, 260); if (a === 'size') settings.size = clamp(settings.size + v, 16, 80); if (a === 'width') settings.width = clamp(settings.width + v, 28, 100);
+    if (a === 'haut') settings.haut = clamp(settings.haut + v, 27, 59);
     if (a === 'cd') settings.cd = { 3: 5, 5: 10, 10: 3 }[settings.cd] || 5; if (a === 'pos') settings.pos = { haut: 'gauche', gauche: 'droite', droite: 'haut' }[settings.pos]; if (a === 'guides') settings.guides = !settings.guides;
     saveSet(); labels(); if (a !== 'wpm' && a !== 'cd') layout(); }
 }
