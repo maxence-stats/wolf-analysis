@@ -316,6 +316,16 @@ ul.cl{list-style:none;display:flex;flex-direction:column;gap:6px}
 .bul u{display:block;margin-top:7px;font-size:13.5px;font-weight:600;color:#7a5c0c;text-underline-offset:3px}
 @media (prefers-reduced-motion:no-preference){.sh .hero .wolf{animation:resp 4.5s ease-in-out infinite;transform-origin:50% 100%}.sh .hero .wolf.pop{animation:popw .45s cubic-bezier(.2,1.5,.4,1),resp 4.5s ease-in-out .45s infinite}.bul.in2{animation:bin .28s ease-out}}
 @keyframes resp{50%{transform:scale(1.018)}}@keyframes popw{from{transform:translateY(14px) scale(.9)}to{transform:none}}@keyframes bin{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:none}}
+/* simulateurs, 2e passe du 24 déc. 2026 : repères, manettes, exemple de la vidéo */
+.rep3{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:14px}
+.rep3 div{background:var(--s1);border:1px solid var(--line);border-radius:14px;padding:9px 11px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.rep3 span{font-size:13px;line-height:1.25;color:var(--soft)}.rep3 b{font-family:var(--fd);font-size:17px;line-height:1.2;color:#fff;margin-top:auto}
+.rep3 b.loss,.lev b.loss{color:var(--loss)!important}.rep3 b.gain,.lev b.gain{color:var(--gain)!important}.rep3 b.gold,.lev b.gold{color:var(--gs)!important}
+.lev{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.lev .card2{text-align:left;gap:4px}.lev button.card2{border-color:rgba(212,175,55,.55)}.lev button.card2::after{content:'Appliquer';align-self:flex-start;margin-top:auto;padding-top:6px;color:var(--g);font-size:14px;font-weight:600}
+.lev b{font-size:19px!important}.h2c{font-family:var(--fd);font-weight:700;font-size:20px;line-height:1.2;color:#fff;margin:0 0 10px}
+.lev>:last-child:nth-child(odd):not(:only-child){grid-column:1/-1}
+.exv{align-self:flex-start;border-style:dashed}.exv.on{border-style:solid}
 .exw{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
 .exb{width:100%;max-width:440px;max-height:88%;overflow:auto;background:var(--s1);border:1px solid var(--line2);border-radius:26px 26px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
 .exb .hd{display:flex;align-items:center;gap:14px}.exb .hd img{height:92px;width:auto}.exb h2{font-size:22px;font-weight:600;line-height:1.2;margin:0}
@@ -637,16 +647,16 @@ const C = {
   sims: [
     { id: 'inflation', ic: 'img/sims/inflation.webp', chap: 2, titre: 'Inflation', q: 'Que vaudra mon épargne dans 10 ou 20 ans ?' },
     { id: 'frais', ic: 'img/sims/frais.webp', chap: 2, titre: 'Frais', q: 'Combien me coûtent mes frais sur 20 ans ?' },
-    { id: 'composes', ic: 'img/sims/composes.webp', chap: 2, titre: 'Intérêts composés', q: 'Combien devient un versement régulier ?' },
+    { id: 'composes', ic: 'img/sims/composes.webp', chap: 2, titre: 'Intérêts composés', q: 'Que devient mon effort, et que coûte l\'attente ?' },
     { id: 'livret', ic: 'img/sims/livret.webp', chap: 3, titre: 'Livret ou investi', q: 'Quel écart entre Livret A et marché sur ma durée ?' },
-    { id: 'precaution', ic: 'img/sims/precaution.webp', chap: 4, titre: 'Épargne de précaution', q: 'Combien garder de côté pour moi ?' },
-    { id: 'effort', ic: 'img/sims/effort.webp', chap: 4, titre: 'Effort par projet', q: 'Combien verser par mois pour remplir un tiroir à temps ?' },
+    { id: 'precaution', ic: 'img/sims/precaution.webp', chap: 4, titre: 'Épargne de précaution', q: 'Combien garder de côté, et en combien de temps ?' },
+    { id: 'effort', ic: 'img/sims/effort.webp', chap: 4, titre: 'Effort par projet', q: 'Est-ce que mon tiroir sera plein à temps ?' },
     { id: 'allocation', ic: 'img/sims/allocation.webp', chap: 5, titre: 'Allocation par échéance', q: 'Quelle part risquée pour un tiroir ?' },
-    { id: 'pire', ic: 'img/sims/pire.webp', chap: 5, titre: 'Pire année', q: 'Combien je peux perdre sur une mauvaise année ?' },
-    { id: 'enveloppes', ic: 'img/sims/enveloppes.webp', chap: 8, titre: 'Enveloppes', q: 'Quel impôt sur mes gains selon l\'enveloppe ?' },
+    { id: 'pire', ic: 'img/sims/pire.webp', chap: 5, titre: 'Krach', q: 'Est-ce que je tiendrais pendant un krach ?' },
+    { id: 'enveloppes', ic: 'img/sims/enveloppes.webp', chap: 8, titre: 'Enveloppes', q: 'Quel impôt sur mes gains, selon l\'enveloppe et son âge ?' },
     { id: 'versements', ic: 'img/sims/versements.webp', chap: 9, titre: 'D\'un coup ou étalé', q: 'Investir tout d\'un coup ou en plusieurs fois ?' },
     { id: 'reequilibrage', ic: 'img/sims/reequilibrage.webp', chap: 9, titre: 'Rééquilibrage', q: 'Que faire quand mon allocation dérive ?' },
-    { id: 'retraits', ic: 'img/sims/retraits.webp', chap: 10, titre: 'Retraits', q: 'Combien de temps dure mon capital si je retire chaque mois ?' }
+    { id: 'retraits', ic: 'img/sims/retraits.webp', chap: 10, titre: 'Retraits', q: 'Combien retirer chaque année sans tomber à sec ?' }
   ],
   /* Copilote IA : un prompt par chapitre, débloqué avec le tampon. Les {mots} sont remplacés par les réponses de l'élève. */
   copilote: { cadre: '', situation: '', prompts: [] },
@@ -996,10 +1006,9 @@ const C = {
   /* ---------- simulateurs : calculs ---------- */
   const H = C.hyp;
   const mensuel = r => Math.pow(1 + r / 100, 1 / 12) - 1;
-  function projette(cap, pm, r, ans) { /* valeur fin d'année, versements mensuels */
-    const rm = mensuel(r), out = [cap]; let v = cap;
-    for (let a = 1; a <= ans; a++) { for (let m = 0; m < 12; m++) v = v * (1 + rm) + pm; out.push(v); }
-    return out;
+  function projette(cap, pm, r, ans) { /* valeur fin d'année : le capital au taux annuel, les versements chaque mois au taux / 12 (comme en vidéo 2.3) */
+    r = Math.max(-99, r); const k = r / 1200;
+    return Array.from({ length: ans + 1 }, (_, a) => cap * Math.pow(1 + r / 100, a) + pm * (k ? (Math.pow(1 + k, 12 * a) - 1) / k : 12 * a));
   }
   const versees = (cap, pm, ans) => Array.from({ length: ans + 1 }, (_, a) => cap + pm * 12 * a);
   const partRisquee = ans => Math.min(100, Math.max(0, Math.round(ans)) * 10);
@@ -1025,15 +1034,15 @@ const C = {
     precaution: 'l-parapluie.jpg', effort: 'l-escalier.jpg', allocation: 'l-balance.jpg', pire: 'l-panique.jpg', enveloppes: 'l-enveloppes.jpg',
     versements: 'l-montagnes.jpg', reequilibrage: 'l-risque.jpg', retraits: { loss: 'l-orage.jpg', gain: 'l-hamac.jpg', gold: 'l-hamac.jpg' } };
   /* Ce que dit le loup, et l'explication de chaque simulateur : i intro, t réactions, s à quoi ça sert, u comment l'utiliser, r à retenir */
-  const INFO = {"inflation": {"i": "Je te montre ce que ton argent pourra vraiment acheter plus tard.", "t": {"loss": "Aïe. Ton compte monte, mais les prix montent plus vite.", "gain": "Là, oui ! Ton argent grandit plus vite que les prix."}, "s": "À voir si ton épargne garde sa valeur. Les prix montent chaque année : avec la même somme, tu achètes un peu moins.", "u": "Mets ton épargne, ce qu'elle te rapporte, et une inflation. Pour une longue durée, environ 3 % est une hypothèse prudente.", "r": "Ce qui compte, c'est ce que tu gagnes moins l'inflation. En dessous de zéro, tu perds sans le voir."}, "frais": {"i": "Je te montre ce que tes frais te coûtent, année après année.", "t": {"loss": "Tout ça part en frais, sans que tu le voies passer.", "gain": "Ton contrat est déjà le moins cher des deux. Bien joué."}, "s": "À comparer ton contrat actuel avec un contrat moins cher, avec le même argent et la même durée.", "u": "À gauche, tes frais par an : ils sont sur ton relevé annuel, ligne « frais de gestion ». À droite, les frais d'un autre contrat.", "r": "Les frais se prennent chaque année sur tout ton capital, gains compris. Plus le temps passe, plus ils pèsent."}, "composes": {"i": "Je te montre la boule de neige : tes gains rapportent à leur tour.", "t": {"gold": "Regarde la fin de la courbe : c'est le temps qui travaille."}, "s": "À voir ce que devient une somme quand tu verses un peu chaque mois et que tu laisses les gains investis.", "u": "Mets ce que tu as déjà, ton versement et la durée. Bouge surtout la durée : c'est elle qui change tout.", "r": "Au début, c'est ton effort qui fait monter la courbe. Ensuite, ce sont les intérêts."}, "livret": {"i": "Je compare : laisser sur le Livret A, ou investir.", "t": {"gain": "L'écart se creuse avec les années. Mais le marché bouge, lui.", "loss": "Avec ces chiffres, c'est le livret qui fait mieux."}, "s": "À voir l'écart entre un Livret A et un placement sur les marchés, sur ta durée à toi.", "u": "Mets ton capital, ton versement et ta durée. Les deux rendements se changent dans « Plus de réglages ».", "r": "Le Livret A ne baisse jamais. Le marché, si, certaines années. C'est pour ça qu'on range son argent par tiroirs."}, "precaution": {"i": "Je calcule ton matelas : l'argent qui te protège des coups durs.", "t": {"gold": "C'est ton premier tiroir. On investit seulement après."}, "s": "À savoir combien garder disponible tout de suite, pour une panne, un arrêt de travail ou une facture imprévue.", "u": "Mets tes dépenses d'un mois, puis le nombre de mois que tu veux couvrir. 3 à 6 mois est une proposition si tes revenus sont stables, plus si tu es indépendant.", "r": "Cet argent n'est pas là pour rapporter. Il est là pour que tu ne vendes jamais tes placements au mauvais moment."}, "effort": {"i": "Je te dis combien verser chaque mois pour ton projet.", "t": {"gold": "Plus tu commences tôt, moins tu verses."}, "s": "À transformer un projet daté en un versement par mois.", "u": "Mets le montant visé et dans combien d'années. La part risquée est une proposition de la méthode : tu peux la changer.", "r": "Plus la part risquée est haute, moins tu verses, mais plus le montant final peut varier."}, "allocation": {"i": "Je t'aide à doser le risque selon la date de ton projet.", "t": {"gold": "Plus la date approche, plus on met à l'abri."}, "s": "À choisir quelle part d'un tiroir investir, et quelle part garder en sécurité.", "u": "Mets le montant et l'échéance. La méthode propose 10 % de risqué par année devant toi. Tu suis, ou tu règles toi-même.", "r": "L'année où tu as besoin de l'argent, il doit être à l'abri."}, "pire": {"i": "Je te montre une mauvaise année, pour que tu ne sois pas surpris.", "t": {"loss": "Ça pique. Demande-toi si tu tiendrais sans vendre."}, "s": "À te préparer avant que ça arrive. Les grandes baisses passées des marchés ont dépassé 30 %, parfois 50 %.", "u": "Mets ta part risquée et choisis la baisse. La courbe montre le temps pour revenir au départ, si le rendement suit.", "r": "Si ce chiffre t'empêche de dormir, ta part risquée est trop haute pour toi."}, "enveloppes": {"i": "Je compare l'impôt sur tes gains selon le compte utilisé.", "t": {"gain": "Même gain, moins d'impôt : tout dépend du compte."}, "s": "À voir ce qu'il te reste d'un même gain dans un PEA, une assurance-vie ou un compte-titres.", "u": "Mets ton gain : ce que tu retires, moins ce que tu as versé. Seul ou en couple ne change que l'assurance-vie, où une partie des gains échappe à l'impôt sur le revenu après 8 ans.", "r": "Règles 2026, en ordre d'idée : elles changent. Pour ton cas précis, vois un fiscaliste."}, "versements": {"i": "Choisis une date du passé : je rejoue l'histoire avec ton argent.", "t": {"gain": "Au final, ça a monté. Regarde quand même le pire moment.", "loss": "Depuis cette date, il faut encore attendre."}, "s": "À comparer trois façons d'entrer : tout d'un coup, moitié-moitié, ou étalé.", "u": "Choisis un indice et une date de départ, puis ta façon d'investir. Essaie une date juste avant un krach.", "r": "Étaler ne rapporte pas toujours plus, mais ça aide à tenir quand ça baisse juste après."}, "reequilibrage": {"i": "Je te dis combien déplacer pour revenir à ton équilibre.", "t": {"gold": "Une fois par an suffit, à ton point annuel.", "gain": "Tu es sur ta cible. Rien à faire."}, "s": "À remettre ton portefeuille d'aplomb. La partie qui monte prend plus de place : ton risque change sans que tu l'aies décidé.", "u": "Mets ce que valent tes deux parts aujourd'hui, puis ta cible. Tu as deux solutions : déplacer, ou verser au bon endroit.", "r": "On rééquilibre pour garder le risque choisi, pas pour deviner la suite."}, "retraits": {"i": "Je te montre jusqu'à quel âge ton capital peut te verser un revenu.", "t": {"gain": "Ça tient. Tu peux respirer.", "gold": "C'est juste. Baisse un peu le retrait pour voir.", "loss": "Trop gourmand : le capital se vide trop tôt."}, "s": "À savoir combien retirer chaque mois sans vider ton capital trop tôt.", "u": "Mets ton âge de départ, ton capital et ton retrait. Le bouton propose le montant qui tient jusqu'à l'âge visé.", "r": "Le rendement est lissé ici. Dans la vraie vie, un krach juste après ton départ compte beaucoup : garde de la marge."}};
-  const dit = r => { const x = INFO[R.id]; return (BT && x.t[r.ton]) || x.i; };
+  const INFO = {"inflation": {"i": "Je te montre ce que ton argent pourra vraiment acheter plus tard.", "t": {"loss": "Aïe. Voilà ton chiffre déclic : c'est ce que tu perds sans rien voir.", "gain": "Là, oui ! Ton argent grandit plus vite que les prix."}, "s": "À trouver ton chiffre déclic : ce que ton épargne perd chaque année à cause des prix qui montent.", "u": "Mets ton épargne, ce qu'elle rapporte et la durée. L'inflation est à environ 3 %, comme dans la vidéo. Tu peux la changer.", "r": "Ton rendement moins l'inflation : c'est ton vrai rendement. En dessous de zéro, tu perds.", "ex": {"l": "Les chiffres de la vidéo 2.1", "set": {"r": 1.7, "inf": 3, "ans": 15}}}, "frais": {"i": "Je te montre ce que tes frais te coûtent, année après année.", "t": {"loss": "Le rendement varie. Les frais, eux, sont garantis.", "gain": "Ton contrat est déjà le moins cher des deux. Bien joué."}, "s": "À comparer ton contrat avec un autre, avec le même argent et la même durée.", "u": "Tes frais par an sont sur ton relevé annuel, dans tes conditions ou dans le DIC. Si on te prend aussi un pourcentage sur chaque versement, ajoute-le dans « Plus de réglages ».", "r": "Un point de frais en moins, sur 20 ans, ça change tout. Tu les paies même les années où tu perds.", "ex": {"l": "L'exemple de la vidéo 2.2", "set": {"cap": 30000, "pm": 0, "fa": 2, "fb": 0.5, "r": 6, "ans": 20, "fe": 0}}}, "composes": {"i": "Je te montre la boule de neige, et ce que ça coûte d'attendre.", "t": {"gold": "Le temps compte plus que le montant. Le meilleur moment, c'est maintenant."}, "s": "À voir ce que devient ton effort de chaque mois, et ce que tu perds si tu commences plus tard.", "u": "Mets ton versement et la durée. Puis change « Et si tu attends » : la deuxième courbe montre le retard.", "r": "Trois leviers, dans l'ordre : le temps, la régularité, le montant. Choisis un effort que tu tiens même les mauvais mois.", "ex": {"l": "L'exemple de la vidéo 2.3", "set": {"cap": 0, "pm": 200, "ans": 20, "att": 5, "r": 6}}}, "livret": {"i": "Je compare : laisser sur le Livret A, ou investir.", "t": {"gain": "Plus de rendement, mais du risque. Regarde la date où tu en as besoin.", "loss": "Avec ces chiffres, c'est le livret qui fait mieux.", "court": "Moins de 5 ans ? Trop court pour prendre ce risque."}, "s": "À voir le rendement et le risque en même temps, selon la date où tu as besoin de l'argent.", "u": "Mets ton capital et dans combien d'années tu en as besoin. Le risque affiché vient de l'histoire des marchés depuis 1970 (vidéo 3.2).", "r": "Aucun placement n'est bon ou mauvais. Il est adapté à ton projet, ou il ne l'est pas.", "ex": {"l": "Avec 53 000 €, comme en vidéo 3.1", "set": {"cap": 53000, "pm": 0}}}, "precaution": {"i": "Je calcule ton matelas : l'argent qui te protège des coups durs.", "t": {"gold": "Remplis ce tiroir d'abord. On investit seulement après.", "gain": "Matelas plein. Tes autres tiroirs peuvent travailler.", "trop": "Bien rempli, mais trop. Le surplus dort, il peut aller dans un autre tiroir."}, "s": "À savoir combien garder disponible tout de suite, et en combien de temps tu y arrives.", "u": "Mets tes dépenses d'un mois, puis le nombre de mois. Repère : 3 mois si tes revenus sont stables, 6 si tu as des enfants à charge ou si tu es indépendant.", "r": "Jamais en bourse. Sur un Livret A ou un LDDS : sûr, disponible, simple. Trop peu, tu es fragile. Trop, ton argent dort.", "ex": {"l": "L'exemple de la vidéo 4.2", "set": {"dep": 2500, "mois": 4}}}, "effort": {"i": "Je te dis si ton tiroir sera plein à temps, et quoi changer.", "t": {"loss": "Il en manque. Touche une des trois manettes, elle se règle toute seule.", "gain": "Ton tiroir sera plein à temps. Garde le cap."}, "s": "À vérifier qu'un projet daté est atteignable, avec ce que tu y mets.", "u": "Mets le montant, la date, ce que tu as déjà et ton effort du mois. S'il en manque, touche une des trois manettes pour l'appliquer.", "r": "Trois manettes : la date, l'effort de chaque mois, l'argent mis au départ. Un tiroir trop plein peut en aider un autre.", "ex": {"l": "L'exemple de la vidéo 4.4", "set": {"cible": 40000, "ans": 5, "deja": 22000, "pm": 100, "rp": 50}}}, "allocation": {"i": "Je t'aide à doser le risque selon la date de ton projet.", "t": {"gold": "C'est la règle : 10 % de risqué par année devant toi.", "moins": "Plus prudent que la règle. C'est ton choix, et il se défend.", "plus": "Plus risqué que la règle. Vérifie que tu tiendrais un krach."}, "s": "À choisir la part risquée d'un tiroir, et à voir l'écart avec ta situation d'aujourd'hui.", "u": "Mets le montant et l'échéance : la règle se place toute seule. Tu la gardes, ou tu choisis plus prudent ou plus de risque.", "r": "Le pire krach, c'est celui de la veille. Chaque année, on sécurise un cran, que le marché monte ou baisse.", "ex": {"l": "L'exemple de la vidéo 5.1", "set": {"mt": 20000, "ans": 5, "rp": 50, "act": 0}}}, "pire": {"i": "Je te montre un krach sur ton argent, pour que tu ne sois pas surpris.", "t": {"temps": "Ça pique. Mais avec ce temps devant toi, tu peux tenir sans vendre.", "court": "Trop court ! Tu devrais vendre avant la remontée."}, "s": "À voir si tu tiendrais. Le vrai risque, c'est de devoir vendre au mauvais moment, ou de vendre par peur.", "u": "Mets tes deux parts, choisis le krach, puis la date où tu as besoin de l'argent. Compare « 1 an » et « 15 ans ».", "r": "Une baisse de 50 % demande 100 % de hausse pour revenir. Le meilleur portefeuille, c'est celui que tu gardes pendant un krach.", "ex": {"l": "L'exemple des vidéos 5.1 et 9.2", "set": {"mt": 100000, "se": 0, "choc": 30, "ans": 15}}}, "enveloppes": {"i": "Je compare l'impôt sur tes gains selon le compte, et son âge.", "t": {"gain": "Même gain, moins d'impôt. Voilà pourquoi on ouvre tôt.", "gold": "Trop tôt : les avantages ne sont pas encore là.", "tot": "Trop tôt : les avantages ne sont pas encore là.", "cinq": "Le PEA a ses 5 ans. L'assurance-vie attend ses 8 ans."}, "s": "À voir ce qu'il te reste d'un même gain en PEA, en assurance-vie ou en compte-titres.", "u": "Mets ton gain (ce que tu retires moins ce que tu as versé) et l'âge de l'enveloppe. Seul ou en couple ne change que l'assurance-vie.", "r": "Prends date maintenant, même avec peu. Rien n'est bloqué : c'est l'avantage qui arrive à 5 ou 8 ans. Règles 2026, elles changent.", "ex": {"l": "L'exemple de la vidéo 8.1", "set": {"g": 50000, "ans": 8, "qui": "Seul", "gros": "Non"}}}, "versements": {"i": "Choisis une date du passé : je rejoue l'histoire avec ton argent.", "t": {"gain": "Ça finit bien. Mais aurais-tu tenu au pire moment ?", "loss": "Pas encore revenu. C'est là que la peur fait vendre."}, "s": "À comparer trois façons d'entrer : tout d'un coup, étalé, ou une part tout de suite et le reste ensuite.", "u": "Choisis ta façon d'entrer et une date. Regarde surtout le pire moment : c'est là que tu risques de vendre.", "r": "D'un coup gagne souvent. Étaler aide à tenir. Si tu entres en plusieurs fois, un an maximum : après, ton argent dort.", "ex": {"l": "La crise de la vidéo 9.2", "set": {"ix": "MSCI World", "y": 2007, "m": 10, "im": 0, "k": 12, "mt": 60000, "d": 5}}}, "reequilibrage": {"i": "Je te dis combien déplacer pour revenir à ta règle.", "t": {"gold": "On suit la règle, sans émotion.", "haut": "Ça a monté : tu prends un peu de gains et tu les mets à l'abri.", "bas": "Ça a baissé : tu rachètes moins cher. Sans émotion.", "sous": "Petit écart. Tu peux attendre ton point annuel.", "gain": "Tu es sur ta règle. Rien à faire."}, "s": "À garder le risque que tu as choisi, quand le marché le fait bouger tout seul.", "u": "Teste une hausse ou une baisse, ou mets tes vrais montants. Commence toujours par la solution 1, la plus douce.", "r": "Une fois par an suffit, ou quand l'écart dépasse 5 points. Plus tu le fais, plus tu paies de frais.", "ex": {"l": "L'exemple de la vidéo 9.4", "set": {"mode": "Tester", "mt": 100000, "cible": 70, "va": 20}}}, "retraits": {"i": "Je rejoue ta retraite dans les vraies années de bourse.", "t": {"gain": "Ton capital tient. Tu peux respirer.", "gold": "Il tient, mais il a bien fondu. Garde de la marge.", "loss": "À sec. Baisse ton retrait et regarde la courbe changer."}, "s": "À trouver un taux de retrait qui tient, même si tu pars juste avant un krach.", "u": "Choisis ton taux, puis ton année de départ : n'importe laquelle de 1970 à 2015. Ajoute l'argent à l'abri et le garde-fou pour voir ce qu'ils changent.", "r": "La règle des 4 % a échoué dans certains cas. La proposition de la méthode est 3 %, pour garder de la marge.", "ex": {"l": "L'exemple de la vidéo 10.3", "set": {"cap": 300000, "t": 3, "y": 2000, "res": 3, "gf": "Non"}}}};
+  const dit = r => { const x = INFO[R.id]; return (BT && (x.t[r.mot] || x.t[r.ton])) || x.i; };
   const expli = d => { const x = INFO[d.id]; return '<div class="exw" data-a="expl"><div class="exb" role="dialog" aria-label="Explication"><div class="hd"><img src="' + C.img.humeur.ok + '" alt=""><h2>' + d.titre + '</h2></div>' + [['À quoi ça sert', x.s], ['Comment l\'utiliser', x.u], ['À retenir', x.r]].map(z => '<div><h3>' + z[0] + '</h3><p>' + z[1] + '</p></div>').join('') + '<button type="button" class="btn" data-a="expl">J\'ai compris</button></div></div>'; };
   const SIM = {
     inflation: {
-      f: [{ k: 'cap', l: 'Ton épargne', min: 1000, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'ans', l: 'Dans', min: 1, max: 40, pas: 1, u: 'ans' },
+      f: [{ k: 'cap', l: 'Ton épargne', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'ans', l: 'Dans', min: 1, max: 40, pas: 1, u: 'ans' },
         { k: 'r', l: 'Ce qu\'elle te rapporte', min: 0, max: 10, pas: 0.1, u: '%' }, { k: 'inf', l: 'L\'inflation', min: 0, max: 8, pas: 0.1, u: '%' }],
       init: () => { const l = carto().filter(x => avecRdt(x.type)), t = l.reduce((a, x) => a + x.montant, 0), rr = t ? l.reduce((a, x) => a + x.montant * (x.rdt == null ? H.livretA : x.rdt), 0) / t : H.livretA;
-        return { cap: t || 50000, ans: 20, r: Math.round(rr * 10) / 10, inf: H.inflation }; },
+        return { cap: t || 50000, ans: 15, r: Math.round(rr * 10) / 10, inf: H.inflation }; },
       ui(v) {
         const l = carto().filter(x => avecRdt(x.type) && x.montant > 0), t = l.reduce((a, x) => a + x.montant, 0);
         const mes = l.length ? '<div class="chips2">' + (l.length > 1 ? chip('Tout · ' + court(t), { cap: t, r: Math.round(l.reduce((a, x) => a + x.montant * (x.rdt == null ? H.livretA : x.rdt), 0) / t * 10) / 10 }) : '') +
@@ -1045,214 +1054,249 @@ const C = {
       },
       calc(v) {
         const nom = Array.from({ length: v.ans + 1 }, (_, t) => v.cap * Math.pow(1 + v.r / 100, t));
-        const reel = nom.map((x, t) => x / Math.pow(1 + v.inf / 100, t)), fin = reel[v.ans], d = fin - v.cap, rr = 100 * ((1 + v.r / 100) / (1 + v.inf / 100) - 1);
-        return { tag: 'Dans ' + v.ans + ' ans, tes ' + eur(v.cap) + ' vaudront', big: eur(fin), ton: d < 0 ? 'loss' : 'gain',
+        const reel = nom.map((x, t) => x / Math.pow(1 + v.inf / 100, t)), fin = reel[v.ans], d = fin - v.cap;
+        return { tag: 'Dans ' + anst(v.ans) + ', tes ' + eur(v.cap) + ' vaudront', big: eur(fin), ton: d < 0 ? 'loss' : 'gain',
           delta: [signe(d), 'de pouvoir d\'achat'],
-          titre: d < 0 ? 'Ton compte monte, ton pouvoir d\'achat baisse' : 'Ton placement bat l\'inflation',
-          txt: 'Le compte affichera ' + eur(nom[v.ans]) + '. Mais avec les prix de dans ' + v.ans + ' ans, ça n\'achètera que ce que ' + eur(fin) + ' achètent aujourd\'hui.',
+          mini: [[d < 0 ? 'Tu perds par an' : 'Tu gagnes par an', eur(Math.abs(d) / v.ans), d < 0 ? 'loss' : 'gain'], ['Pour ne rien perdre', pct(v.inf) + ' par an', 'gold'], ['Une baguette à 1 €', deux(Math.pow(1 + v.inf / 100, v.ans)), '']],
+          titre: d < 0 ? 'Ton compte monte, ton pouvoir d\'achat baisse' : 'Ton placement bat l\'inflation', txt: '',
           chart: { noArea: 1, s: [{ n: 'Ce que ça achète vraiment', v: reel, t: 'main' }, { n: 'Affiché sur ton compte', v: nom, t: 'alt', c: 'gold' }],
             gap: nom[v.ans] - fin > v.cap * 0.03 ? { a: 1, b: 0, t: 'Mangé par l\'inflation' } : null } };
       }
     },
     frais: {
-      f: [{ k: 'fa', l: 'Frais par an', min: 0.2, max: 4, pas: 0.1, u: '%' }, { k: 'fb', l: 'Frais par an', min: 0, max: 2, pas: 0.05, u: '%' },
-        { k: 'cap', l: 'Ce que tu as déjà', min: 0, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'pm', l: 'Ajouté par mois', min: 0, max: 3000, pas: 50, u: '€', eur: 1 },
-        { k: 'ans', l: 'Pendant', min: 1, max: 40, pas: 1, u: 'ans' }, { k: 'r', l: 'Rendement avant frais', min: 1, max: 10, pas: 0.5, u: '%', adv: 1 }],
-      init: () => ({ cap: capInv() || 20000, pm: epM() || 200, fa: fraisInfo(carto()).moy != null ? Math.round(fraisInfo(carto()).moy * 100) / 100 : 2, fb: 0.3, r: H.marche, ans: 20 }),
+      f: [{ k: 'fa', l: 'Frais par an', min: 0, max: 4, pas: 0.05, u: '%' }, { k: 'fb', l: 'Frais par an', min: 0, max: 2, pas: 0.01, u: '%' },
+        { k: 'cap', l: 'Ce que tu as déjà', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'pm', l: 'Ajouté par mois', min: 0, max: 2000, pas: 50, u: '€', eur: 1 },
+        { k: 'ans', l: 'Pendant', min: 1, max: 40, pas: 1, u: 'ans' }, { k: 'r', l: 'Rendement avant frais', min: 0, max: 10, pas: 0.5, u: '%', adv: 1 }, { k: 'fe', l: 'Frais sur tes versements', min: 0, max: 5, pas: 0.05, u: '%', adv: 1 }],
+      init: () => ({ cap: capInv() || 30000, pm: epM() || 0, fa: fraisInfo(carto()).moy != null ? Math.round(fraisInfo(carto()).moy * 100) / 100 : 1.37, fb: 0.33, r: H.marche, ans: 20, fe: 0 }),
       ui(v, r) {
-        return '<div class="duo"><div class="card2 c-loss"><div class="ch">Ton contrat</div>' + rng('fa', 'loss') + '<div class="res2" id="xa">' + r.xa + '</div></div>' +
-          '<div class="card2 c-gain"><div class="ch">Autre contrat</div>' + rng('fb', 'gain') + '<div class="res2" id="xb">' + r.xb + '</div></div></div>' +
+        return '<div class="duo"><div class="card2 c-loss"><div class="ch">Ton contrat</div>' + rng('fa', 'loss') + '<div class="chips2">' + chip('Fonds géré · 1,37 %', { fa: 1.37 }) + '</div><div class="res2" id="xa">' + r.xa + '</div></div>' +
+          '<div class="card2 c-gain"><div class="ch">Autre contrat</div>' + rng('fb', 'gain') + '<div class="chips2">' + chip('ETF · 0,33 %', { fb: 0.33 }) + '</div><div class="res2" id="xb">' + r.xb + '</div></div></div>' +
           '<div class="card2"><div class="dials">' + rng('cap') + rng('pm') + rng('ans', '', 1) + '</div></div>';
       },
       calc(v) {
-        const a = projette(v.cap, v.pm, v.r - v.fa, v.ans), b = projette(v.cap, v.pm, v.r - v.fb, v.ans), d = b[v.ans] - a[v.ans];
-        return { tag: d > 0 ? 'En ' + v.ans + ' ans, tes frais te coûtent' : 'En ' + v.ans + ' ans, ton contrat t\'évite', big: eur(Math.abs(d)), ton: d > 0 ? 'loss' : 'gain', delta: null,
-          xa: '<span>Au bout de ' + v.ans + ' ans</span><b>' + eur(a[v.ans]) + '</b>', xb: '<span>Au bout de ' + v.ans + ' ans</span><b>' + eur(b[v.ans]) + '</b>',
-          titre: 'L\'écart se creuse chaque année', txt: 'Les frais se prennent chaque année sur tout ton capital, gains compris : plus le temps passe, plus ils coûtent cher.',
+        const p = v.pm * (1 - Math.min(100, v.fe) / 100), a = projette(v.cap, p, v.r - v.fa, v.ans), b = projette(v.cap, v.pm, v.r - v.fb, v.ans), d = b[v.ans] - a[v.ans];
+        const un = projette(v.cap, p, v.r - Math.max(0, v.fa - 1), v.ans)[v.ans] - a[v.ans], fin = 'Au bout de ' + anst(v.ans);
+        return { tag: d > 0 ? 'En ' + anst(v.ans) + ', tes frais te coûtent' : 'En ' + anst(v.ans) + ', ton contrat t\'évite', big: eur(Math.abs(d)), ton: d > 0 ? 'loss' : 'gain', delta: null,
+          mini: [[v.fa >= 1 ? '1 point de frais en moins' : 'Sans aucun frais', '+' + eur(un), 'gain'], ['Soit, par an', eur(Math.abs(d) / v.ans), '']],
+          xa: '<span>' + fin + '</span><b>' + eur(a[v.ans]) + '</b>', xb: '<span>' + fin + '</span><b>' + eur(b[v.ans]) + '</b>',
+          titre: 'L\'écart se creuse chaque année', txt: '',
           chart: { col: 'gain', noArea: 1, s: [{ n: 'Autre contrat', v: b, t: 'main' }, { n: 'Ton contrat', v: a, t: 'alt' }], gap: d > 0 ? { a: 0, b: 1, t: 'Parti en frais' } : null } };
       }
     },
     composes: {
-      f: [{ k: 'cap', l: 'Capital de départ', min: 0, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'pm', l: 'Versement par mois', min: 0, max: 3000, pas: 50, u: '€', eur: 1 },
-        { k: 'ans', l: 'Durée', min: 1, max: 40, pas: 1, u: 'ans', w: 1 }, { k: 'r', l: 'Rendement par an', min: 0, max: 10, pas: 0.5, u: '%', adv: 1 }],
-      init: () => ({ cap: capInv() || 10000, pm: epM() || 200, r: H.marche, ans: 25 }),
+      f: [{ k: 'cap', l: 'Ce que tu as déjà', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'pm', l: 'Versement par mois', min: 0, max: 2000, pas: 50, u: '€', eur: 1 },
+        { k: 'ans', l: 'Pendant', min: 1, max: 40, pas: 1, u: 'ans' }, { k: 'att', l: 'Et si tu attends', min: 0, max: 20, pas: 1, u: 'ans', c: 'loss' }, { k: 'r', l: 'Rendement par an', min: 0, max: 10, pas: 0.5, u: '%', adv: 1 }],
+      init: () => ({ cap: capInv() || 0, pm: epM() || 200, r: H.marche, ans: 20, att: 5 }),
       calc(v) {
-        const t = projette(v.cap, v.pm, v.r, v.ans), vv = versees(v.cap, v.pm, v.ans), f = t[v.ans], ve = vv[v.ans];
-        const k = t.findIndex((x, i) => i > 0 && x - vv[i] > vv[i]);
-        return { de: ['Tu verses en tout', eur(ve)], tag: 'Tu as au bout de ' + v.ans + ' ans', big: eur(f), ton: 'gold',
-          delta: [signe(f - ve), 'd\'intérêts'], titre: 'La boule de neige des intérêts composés',
-          txt: k > 0 ? 'À partir de l\'année ' + k + ', les intérêts accumulés dépassent tout ce que tu as versé.' : 'Plus la durée est longue, plus les intérêts font le travail.',
-          chart: { s: [{ n: 'Ton capital', v: t, t: 'main' }, { n: 'Ce que tu as versé', v: vv, t: 'ref' }], marks: k > 0 ? [{ i: k, s: 0, t: 'Année ' + k + ' : les intérêts dépassent tes versements', ton: 'gold' }] : [] } };
+        const t = projette(v.cap, v.pm, v.r, v.ans), vv = versees(v.cap, v.pm, v.ans), f = t[v.ans], ve = vv[v.ans], w = Math.min(v.att, v.ans);
+        const late = Array.from({ length: w }, () => v.cap).concat(projette(v.cap, v.pm, v.r, v.ans - w)), k = t.findIndex((x, i) => i > 0 && x - vv[i] > vv[i]), perdu = f - late[v.ans];
+        return { de: ['Tu verses en tout', eur(ve)], tag: 'Au bout de ' + anst(v.ans) + ', tu as', big: eur(f), ton: 'gold',
+          delta: [signe(f - ve), 'd\'intérêts'],
+          mini: w ? [['Attendre ' + anst(w) + ' te coûte', eur(perdu), 'loss'], ['Pour seulement', eur(v.pm * 12 * w) + ' versés en moins', '']] : null,
+          titre: w ? 'Commencer maintenant, ou dans ' + anst(w) : 'La boule de neige des intérêts composés', txt: '',
+          chart: { s: [{ n: 'Tu commences maintenant', v: t, t: 'main' }].concat(w ? [{ n: 'Dans ' + anst(w), v: late, t: 'alt' }] : [], [{ n: 'Ce que tu as versé', v: vv, t: 'ref' }]), marks: k > 0 ? [{ i: k, s: 0, t: 'Année ' + k + ' : les intérêts dépassent tes versements', ton: 'gold' }] : [] } };
       }
     },
     livret: {
-      f: [{ k: 'cap', l: 'Capital de départ', min: 0, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'pm', l: 'Versement par mois', min: 0, max: 3000, pas: 50, u: '€', eur: 1 },
-        { k: 'ans', l: 'Durée', min: 1, max: 40, pas: 1, u: 'ans', w: 1 }, { k: 'liv', l: 'Livret A', min: 0, max: 4, pas: 0.1, u: '%', c: 'loss', adv: 1 }, { k: 'r', l: 'Marché (hypothèse)', min: 2, max: 10, pas: 0.5, u: '%', c: 'gain', adv: 1 }],
-      init: () => ({ cap: capInv() || 20000, pm: epM() || 200, liv: H.livretA, r: H.marche, ans: 15 }),
+      f: [{ k: 'cap', l: 'Capital de départ', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'pm', l: 'Versement par mois', min: 0, max: 2000, pas: 50, u: '€', eur: 1 },
+        { k: 'ans', l: 'Tu en as besoin dans', min: 1, max: 40, pas: 1, u: 'ans', w: 1 }, { k: 'liv', l: 'Livret A', min: 0, max: 4, pas: 0.1, u: '%', c: 'loss', adv: 1 }, { k: 'r', l: 'Marché (hypothèse)', min: 0, max: 10, pas: 0.5, u: '%', c: 'gain', adv: 1 }],
+      init: () => ({ cap: capInv() || 20000, pm: epM() || 0, liv: H.livretA, r: H.marche, ans: 15 }),
       note: () => H.livretSrc + ' : ' + pct(H.livretA) + '. Le marché monte en moyenne, avec des années en baisse en route.',
       calc(v) {
-        const a = projette(v.cap, v.pm, v.liv, v.ans), b = projette(v.cap, v.pm, v.r, v.ans);
-        return { de: ['Sur Livret A', eur(a[v.ans])], tag: 'Investi à ' + pct(v.r) + ' par an', big: eur(b[v.ans]), ton: b[v.ans] >= a[v.ans] ? 'gain' : 'loss',
-          delta: [signe(b[v.ans] - a[v.ans]), 'd\'écart en ' + v.ans + ' ans'], titre: 'Livret A ou marché : l\'écart se creuse avec le temps',
-          txt: 'Le Livret A ne baisse jamais ; le marché, oui, certaines années. D\'où les tiroirs.',
-          chart: { s: [{ n: 'Marché', v: b, t: 'main' }, { n: 'Livret A', v: a, t: 'alt' }] } };
+        const a = projette(v.cap, v.pm, v.liv, v.ans), b = projette(v.cap, v.pm, v.r, v.ans), n = v.ans, e = b[n] - a[n];
+        const rq = n < 5 ? ['Plus de 31 %', 'loss'] : n < 10 ? ['31 %', 'loss'] : n < 15 ? ['14 %', 'gold'] : n < 20 ? ['7 %', 'gold'] : ['0 cas', 'gain'];
+        return { de: ['Sur Livret A', eur(a[n])], tag: 'Investi à ' + pct(v.r) + ' par an', big: eur(b[n]), ton: e >= 0 ? 'gain' : 'loss', mot: n < 5 ? 'court' : 0,
+          delta: [signe(e), 'd\'écart en ' + anst(n)], titre: 'Le rendement se paie avec du risque',
+          cartes2: [{ h: 'Livret A', b: 'Aucun risque', p: 'Garanti, disponible tout de suite. Mais il rapporte peu.' }, { h: 'Investi', b: rq[0], c: rq[1], p: n >= 20 ? 'de finir en perte depuis 1970. Le passé ne garantit rien.' : 'de risque d\'être en perte à la fin, d\'après l\'histoire depuis 1970.' }],
+          txt: '', chart: { s: [{ n: 'Marché', v: b, t: 'main' }, { n: 'Livret A', v: a, t: 'alt' }] } };
       }
     },
     precaution: {
-      f: [{ k: 'dep', l: 'Tes dépenses par mois', min: 500, max: 10000, pas: 100, u: '€', eur: 1 }, { k: 'mois', l: 'Nombre de mois de côté', o: [3, 6, 9, 12], u: 'mois' }],
-      init: () => ({ dep: Math.round(depM() || 2500), mois: ({ 'Fonctionnaire': 3, 'Salarié': 6, 'Retraité': 6, 'Indépendant': 12, 'Chef d\'entreprise': 12 })[profEff().statut] || 6 }),
-      note: () => 'Une proposition, pas une règle : 3 à 6 mois si tes revenus sont stables, plus si tu es indépendant. C\'est toi qui règles le nombre de mois.',
+      f: [{ k: 'dep', l: 'Tes dépenses par mois', min: 0, max: 6000, pas: 100, u: '€', eur: 1 }, { k: 'mois', l: 'Mois à couvrir', min: 1, max: 12, pas: 1, u: 'mois' },
+        { k: 'deja', l: 'Tu as déjà', min: 0, max: 50000, pas: 500, u: '€', eur: 1 }, { k: 'pm', l: 'Tu ajoutes par mois', min: 0, max: 1000, pas: 25, u: '€', eur: 1 }],
+      init: () => ({ dep: Math.round(depM() || 2500), mois: ['Indépendant', 'Chef d\'entreprise'].includes(profEff().statut) ? 6 : 3, deja: livrets() || 0, pm: epM() || 200 }),
+      ui: () => '<div class="card2"><div class="dials">' + rng('dep') + rng('mois') + '</div><div class="chips2">' + chip('Revenus stables · 3 mois', { mois: 3 }) + chip('Enfants à charge ou indépendant · 6 mois', { mois: 6 }) + '</div></div><div class="card2"><div class="dials">' + rng('deja') + rng('pm') + '</div></div>',
       calc(v) {
-        const need = v.dep * v.mois, has = livrets();
-        return { de: ['Tes dépenses', eur(v.dep) + ' / mois'], tag: 'Ton matelas de sécurité', big: eur(need), ton: 'gold',
-          delta: has ? (has >= need ? [signe(has - need), 'déjà couvert sur tes livrets'] : [signe(has - need), 'manquent sur tes livrets']) : ['', 'disponible tout de suite, sans risque'],
-          titre: has ? (has >= need ? 'Ton matelas est déjà là' : 'Ton matelas n\'est pas encore plein') : 'Ton premier tiroir',
-          txt: 'Le seul tiroir 100 % sécurisé. Le reste commence une fois ce matelas plein.',
-          bars: [{ l: 'Il te faut', v: need, c: 'var(--gs)' }].concat(has ? [{ l: 'Tu as sur tes livrets', v: has, c: has >= need ? 'var(--gain)' : 'var(--loss)' }] : []) };
+        const need = v.dep * v.mois, man = need - v.deja, n = man <= 0 ? 0 : v.pm > 0 ? Math.ceil(man / v.pm) : null, tient = v.dep ? v.deja / v.dep : 0, trop = need > 0 && v.deja > need * 1.5;
+        const N = n == null ? 12 : Math.min(600, Math.max(n, 1));
+        return { tag: 'Ton matelas de sécurité', big: eur(need), ton: man <= 0 ? 'gain' : 'gold', mot: trop ? 'trop' : 0,
+          delta: man > 0 ? [signe(-man), 'manquent encore'] : trop ? ['+' + eur(-man), 'dorment au-delà du matelas'] : ['', 'il est déjà plein'],
+          mini: [['Aujourd\'hui, tu tiens', tient >= 1 ? nb(tient) + ' mois' : 'moins d\'un mois', tient >= v.mois ? 'gain' : 'loss'], ['Matelas plein', n === 0 ? 'maintenant' : n == null ? 'jamais sans verser' : 'dans ' + dureeTxt(n), n == null ? 'loss' : 'gold']],
+          titre: man <= 0 ? 'Ton premier tiroir est plein' : 'Ton premier tiroir se remplit', txt: '',
+          bars: man <= 0 ? [{ l: 'Il te faut', v: need, c: 'var(--gs)' }, { l: 'Tu as', v: v.deja, c: 'var(--gain)' }] : null,
+          chart: man <= 0 ? null : { x: 'mois', s: [{ n: 'Ton matelas', v: Array.from({ length: N + 1 }, (_, i) => Math.min(need, v.deja + v.pm * i)), t: 'main' }, { n: 'Objectif', v: Array.from({ length: N + 1 }, () => need), t: 'ref' }] } };
       }
     },
     effort: {
-      f: [{ k: 'cible', l: 'Montant visé', min: 1000, max: 300000, pas: 1000, u: '€', eur: 1 }, { k: 'ans', l: 'Dans', min: 1, max: 30, pas: 1, u: 'ans' },
-        { k: 'rp', l: 'Part risquée de ce tiroir', min: 0, max: 100, pas: 5, u: '%', w: 1, prop: v => ({ v: partRisquee(v.ans), l: 'Proposition de la méthode · ' + partRisquee(v.ans) + ' %' }) },
-        { k: 'deja', l: 'Déjà de côté', min: 0, max: 200000, pas: 500, u: '€', eur: 1, adv: 1 }],
-      init: () => ({ cible: 30000, ans: 5, rp: 50, deja: 0 }),
+      f: [{ k: 'cible', l: 'Il te faut', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'ans', l: 'Dans', min: 1, max: 30, pas: 1, u: 'ans' },
+        { k: 'deja', l: 'Tu y mets déjà', min: 0, max: 100000, pas: 500, u: '€', eur: 1 }, { k: 'pm', l: 'Puis, par mois', min: 0, max: 1000, pas: 25, u: '€', eur: 1 },
+        { k: 'rp', l: 'Part risquée de ce tiroir', min: 0, max: 100, pas: 5, u: '%', w: 1, adv: 1, prop: v => ({ v: partRisquee(v.ans), l: 'Proposition de la méthode · ' + partRisquee(v.ans) + ' %' }) }],
+      init: () => ({ cible: 40000, ans: 5, rp: 50, deja: 22000, pm: 100 }),
       calc(v) {
-        const rp = Math.min(100, v.rp) / 100, r = rp * H.marche + (1 - rp) * H.livretA, rm = mensuel(r), N = Math.max(1, v.ans * 12);
-        const reste = v.cible - v.deja * Math.pow(1 + rm, N), pm = Math.max(0, rm > 0 ? reste * rm / (Math.pow(1 + rm, N) - 1) : reste / N);
-        const t = projette(v.deja, pm, r, v.ans), pr = partRisquee(v.ans);
-        return { de: ['Ton objectif', eur(v.cible) + ' dans ' + v.ans + (v.ans > 1 ? ' ans' : ' an')], tag: 'À verser chaque mois', big: eur(pm), ton: 'gold',
-          phrase: 'Avec <b class="g">' + Math.round(rp * 100) + ' %</b> en risqué, rendement moyen supposé : ' + pct(r) + ' par an.',
-          titre: 'Ton tiroir se remplit, versement après versement', txt: 'Plus la part risquée est haute, moins tu verses, mais plus le montant final peut varier.',
+        const rp = Math.min(100, v.rp) / 100, r = rp * H.marche + (1 - rp) * H.livretA, F = projette(0, 1, r, v.ans)[v.ans], G = Math.pow(1 + r / 100, v.ans);
+        const t = projette(v.deja, v.pm, r, v.ans), fin = t[v.ans], man = v.cible - fin, verse = v.deja + v.pm * 12 * v.ans, ok = man <= 0.5;
+        let n = v.ans; while (!ok && n < 100 && projette(v.deja, v.pm, r, n)[n] < v.cible) n++;
+        const pm = Math.max(0, Math.ceil((v.cible - v.deja * G) / F / 5) * 5), dj = Math.max(0, Math.ceil((v.cible - v.pm * F) / G / 100) * 100);
+        return { tag: 'Dans ' + anst(v.ans) + ', ce tiroir contiendra', big: eur(fin), ton: ok ? 'gain' : 'loss',
+          delta: ok ? ['+' + eur(-man), 'de plus que ton objectif'] : [signe(-man), 'pour atteindre ' + eur(v.cible)],
+          phrase: 'Tu auras versé <b class="g">' + eur(verse) + '</b>. Rendement moyen supposé : ' + pct(r) + ' par an.',
+          h2c: ok ? 'Tu as de la marge' : 'Tes trois manettes',
+          cartes2: ok ? [{ h: 'Verser moins', b: eur(pm) + ' / mois', p: 'suffisent. Le reste peut aller dans un autre tiroir.', set: { pm } }]
+            : [{ h: 'Repousser la date', b: n >= 100 ? 'Trop loin' : '+ ' + anst(n - v.ans), p: n >= 100 ? 'Il faut bouger une autre manette.' : 'Tu y arrives dans ' + anst(n) + '.', set: n >= 100 ? null : { ans: n } },
+              { h: 'Augmenter l\'effort', b: eur(pm) + ' / mois', p: 'au lieu de ' + eur(v.pm) + '.', set: { pm } }, { h: 'Mettre plus au départ', b: eur(dj), p: 'au lieu de ' + eur(v.deja) + ', en prenant sur un projet moins prioritaire.', set: { deja: dj } }],
+          titre: 'Ton tiroir face à ton objectif', txt: '',
           chart: { s: [{ n: 'Ton tiroir', v: t, t: 'main' }, { n: 'Objectif', v: t.map(() => v.cible), t: 'ref' }] } };
       }
     },
     allocation: {
-      f: [{ k: 'mt', l: 'Montant du tiroir', min: 1000, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'ans', l: 'Échéance dans', min: 1, max: 15, pas: 1, u: 'ans' },
-        { k: 'rp', l: 'Ta part risquée', min: 0, max: 100, pas: 5, u: '%', w: 1, prop: v => ({ v: partRisquee(v.ans), l: 'Proposition de la méthode · ' + partRisquee(v.ans) + ' %' }) }],
-      init: () => ({ mt: 20000, ans: 8, rp: 80 }),
+      f: [{ k: 'mt', l: 'Montant du tiroir', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'ans', l: 'Échéance dans', min: 1, max: 20, pas: 1, u: 'ans' },
+        { k: 'rp', l: 'Part risquée que tu vises', min: 0, max: 100, pas: 5, u: '%', w: 1 }, { k: 'act', l: 'Part risquée aujourd\'hui', min: 0, max: 100, pas: 5, u: '%', w: 1 }],
+      init: () => ({ mt: 20000, ans: 5, rp: 50, act: 0 }),
+      ui(v) { const p = partRisquee(v.ans); return '<div class="card2"><div class="dials">' + rng('mt') + rng('ans') + '</div></div><div class="card2 c-gold">' + rng('rp', 'gold') + '<div class="chips2" id="regle">' + reglesA(p) + '</div></div><div class="card2">' + rng('act') + '</div>'; },
       calc(v) {
-        const p = Math.min(100, v.rp), pr = partRisquee(v.ans), n = Math.max(1, Math.round(v.ans));
-        return { de: ['Ton tiroir', eur(v.mt)], tag: 'En risqué aujourd\'hui', big: eur(v.mt * p / 100), ton: 'gold',
-          delta: [p + ' %', 'risqué · ' + eur(v.mt * (100 - p) / 100) + ' en sécurisé'],
-          phrase: p === pr ? '' : 'La méthode propose <b class="g">' + pr + ' %</b> pour une échéance à ' + n + ' ans. Toi, tu choisis <b>' + p + ' %</b>.',
-          titre: 'La proposition de la méthode, année après année', txt: 'L\'année où tu as besoin de l\'argent, il est à l\'abri. Tu peux suivre ce chemin ou garder ton propre réglage.',
-          chart: { pct: 1, x: 'ans avant', rev: 1, s: [{ n: 'Proposition de la méthode', v: Array.from({ length: n + 1 }, (_, t) => partRisquee(n - t)), t: 'main' }, { n: 'Ton choix aujourd\'hui', v: Array.from({ length: n + 1 }, () => p), t: 'ref' }] } };
+        const p = Math.min(100, v.rp), pr = partRisquee(v.ans), n = v.ans, ec = v.mt * (p - Math.min(100, v.act)) / 100;
+        const ch = k => p <= pr ? Math.min(p, partRisquee(k)) : p * partRisquee(k) / (pr || 1), fin = ch(1);
+        return { tag: 'À mettre en risqué', big: eur(v.mt * p / 100), ton: 'gold', mot: p > pr ? 'plus' : p < pr ? 'moins' : 0,
+          delta: [eur(v.mt * (100 - p) / 100), 'à garder en sécurisé'],
+          mini: [['Écart avec aujourd\'hui', Math.abs(ec) < 1 ? 'aucun' : eur(Math.abs(ec)), Math.abs(ec) < 1 ? 'gain' : 'gold'], [ec >= 0 ? 'À faire' : 'Trop risqué', Math.abs(ec) < 1 ? 'tu es bon' : ec > 0 ? 'investir peu à peu' : 'à sécuriser', ec < -1 ? 'loss' : '']],
+          titre: 'Chaque année, un cran de moins', h2c: 'Et si un krach arrive juste avant ?',
+          cartes2: [{ h: 'Tu as sécurisé', b: signe(-v.mt * fin * 0.3 / 100), c: 'gain', p: 'Il ne te reste que ' + pct(fin, 0) + ' de risqué la dernière année.' }, { h: 'Tu as attendu la veille', b: signe(-v.mt * p * 0.3 / 100), c: 'loss', p: 'Le même krach de 30 %, avec ' + pct(p, 0) + ' encore en risqué.' }],
+          txt: '', chart: { pct: 1, x: 'ans avant', rev: 1, s: [{ n: 'Ta part risquée', v: Array.from({ length: n + 1 }, (_, t) => ch(n - t)), t: 'main' }].concat(p !== pr ? [{ n: 'La règle des 10 %', v: Array.from({ length: n + 1 }, (_, t) => partRisquee(n - t)), t: 'ref' }] : []) } };
       }
     },
     pire: {
-      f: [{ k: 'mt', l: 'Ta part risquée', min: 1000, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'choc', l: 'La baisse', o: [20, 35, 50], u: '%' },
-        { k: 'r', l: 'Rendement ensuite', min: 2, max: 10, pas: 0.5, u: '%', adv: 1 }],
-      init: () => ({ mt: 50000, choc: 35, r: H.marche }),
-      note: () => 'Les grandes baisses passées des marchés actions ont dépassé 30 %, parfois 50 %.',
+      f: [{ k: 'mt', l: 'Ta part risquée', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'se', l: 'Ta part sécurisée', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'choc', l: 'Le krach', min: 5, max: 90, pas: 1, u: '%', w: 1 },
+        { k: 'ans', l: 'Tu as besoin de l\'argent dans', min: 1, max: 30, pas: 1, u: 'ans', w: 1 }, { k: 'r', l: 'Rendement ensuite', min: 0, max: 10, pas: 0.5, u: '%', adv: 1 }],
+      init: () => ({ mt: 50000, se: 25000, choc: 30, ans: 15, r: H.marche }),
+      note: () => 'Le krach est supposé arriver la première année, puis le rendement est régulier. En vrai, ce n\'est jamais aussi lisse.',
+      ui: () => '<div class="card2"><div class="dials">' + rng('mt') + rng('se') + '</div></div><div class="card2 c-loss">' + rng('choc', 'loss') + '<div class="chips2">' + chip('Le test · 30 %', { choc: 30 }) + chip('Covid, CAC 40 · 37 %', { choc: 37 }) + chip('2008, Monde · 50 %', { choc: 50 }) + '</div></div><div class="card2">' + rng('ans') + '<div class="chips2">' + chip('Dans 1 an', { ans: 1 }) + chip('Dans 15 ans', { ans: 15 }) + '</div></div>',
       calc(v) {
-        const bas = v.mt * (1 - v.choc / 100), rec = Math.log(1 / (1 - v.choc / 100)) / Math.log(1 + v.r / 100), k = 1 + Math.ceil(rec), n = Math.min(30, k + 2);
-        const s = [v.mt]; for (let t = 1; t <= n; t++) s.push(t === 1 ? bas : s[t - 1] * (1 + v.r / 100));
-        return { de: ['Ta part risquée', eur(v.mt)], tag: 'L\'année de la baisse', big: eur(bas), ton: 'loss',
-          delta: [signe(bas - v.mt), 'sur le papier'], titre: 'Environ ' + Math.ceil(rec) + ' ans pour revenir au départ',
-          txt: 'Tant que tu ne vends pas, la perte reste sur le papier.',
-          chart: { col: 'gold', s: [{ n: 'Ta part risquée', v: s, t: 'main' }], base: v.mt, baseN: 'Départ', marks: [{ i: 1, s: 0, t: 'Baisse de ' + v.choc + ' %', ton: 'loss' }, { i: Math.min(k, n), s: 0, t: 'Retour au départ', ton: 'gain' }] } };
+        const c = Math.min(99, v.choc) / 100, bas = v.mt * (1 - c), rec = v.r > 0 ? Math.log(1 / (1 - c)) / Math.log(1 + v.r / 100) : null, k = rec == null ? null : 1 + Math.ceil(rec), n = Math.max(v.ans, 2), s = [v.mt];
+        for (let t = 1; t <= n; t++) s.push(t === 1 ? bas : s[t - 1] * (1 + v.r / 100));
+        const fin = s[v.ans], d = fin - v.mt, tot = v.mt + v.se;
+        return { tag: 'Pendant le krach, ta part risquée tombe à', big: eur(bas), ton: 'loss', mot: d >= 0 ? 'temps' : 'court',
+          delta: [signe(bas - v.mt), 'tant que tu ne vends pas, c\'est sur le papier'],
+          mini: [['Sur ton total', '−' + pct(tot ? 100 * (v.mt - bas) / tot : 0, 0), 'loss'], ['À ta date, dans ' + anst(v.ans), eur(fin), d >= 0 ? 'gain' : 'loss'], ['Hausse pour revenir', '+' + pct(100 * (1 / (1 - c) - 1), 0), 'gold']],
+          h2c: 'La même baisse, deux réactions', cartes2: [{ h: 'Tu vends par peur', b: signe(bas - v.mt), c: 'loss', p: 'La perte devient réelle, et tu rates le rebond.' }, { h: 'Tu tiens ' + anst(v.ans), b: signe(d), c: d >= 0 ? 'gain' : 'loss', p: d >= 0 ? 'Le temps a effacé la baisse.' : 'Trop court : tu dois vendre avant la remontée.' }],
+          titre: k == null ? 'Sans rendement, pas de remontée' : 'Environ ' + anst(Math.ceil(rec)) + ' pour revenir au départ', txt: '',
+          chart: { col: 'gold', s: [{ n: 'Tu tiens', v: s, t: 'main' }, { n: 'Tu vends au plus bas', v: s.map((x, i) => i ? bas : v.mt), t: 'alt' }], base: v.mt, baseN: 'Départ', marks: k != null && k <= n ? [{ i: k, s: 0, t: 'Retour au départ', ton: 'gain' }] : [] } };
       }
     },
     enveloppes: {
-      f: [{ k: 'g', l: 'Ton gain quand tu retires', min: 1000, max: 200000, pas: 1000, u: '€', eur: 1, w: 1 }, { k: 'qui', l: 'Abattement assurance-vie', o: ['Seul', 'En couple'] }],
-      init: () => ({ g: 20000, qui: isC() && ['Mariés', 'Pacsés'].includes(S.stc) ? 'En couple' : 'Seul' }),
-      note: () => 'Règles 2026, ordre d\'idée seulement : elles changent. Pour ton cas précis, un fiscaliste. Le PER dépend de ta tranche d\'impôt.',
+      f: [{ k: 'g', l: 'Ton gain quand tu retires', min: 0, max: 200000, pas: 1000, u: '€', eur: 1, w: 1 }, { k: 'ans', l: 'Ouverte depuis', min: 1, max: 15, pas: 1, u: 'ans', w: 1 }, { k: 'qui', l: 'Tu retires', o: ['Seul', 'En couple'] }, { k: 'gros', l: 'Plus de 150 000 € versés en assurance-vie', o: ['Non', 'Oui'], adv: 1 }],
+      init: () => ({ g: 50000, ans: 8, qui: isC() && ['Mariés', 'Pacsés'].includes(S.stc) ? 'En couple' : 'Seul', gros: 'Non' }),
+      ui: () => '<div class="card2">' + rng('g') + '</div><div class="card2">' + rng('ans') + '<div class="chips2">' + chip('2 ans', { ans: 2 }) + chip('5 ans · PEA', { ans: 5 }) + chip('8 ans · assurance-vie', { ans: 8 }) + '</div></div><div class="card2"><span class="dlab2">Abattement assurance-vie</span><div class="chips2">' + chip('Seul', { qui: 'Seul' }) + chip('En couple', { qui: 'En couple' }) + '</div></div>',
+      note: () => 'Règles 2026, ordre d\'idée seulement : elles changent. Pour ton cas précis, un fiscaliste. Au-delà de 150 000 € versés, calcul simplifié. Le PER dépend de ta tranche d\'impôt.',
       calc(v) {
-        const F = C.fisc, ab = F.abatAV[v.qui === 'En couple' ? 'À deux' : 'Seul'], avIR = Math.max(0, v.g - ab) * F.irAV / 100;
-        const l = [{ l: 'PEA, après 5 ans', i: v.g * F.ps / 100, d: pct(F.ps) + ' de prélèvements sociaux' },
-          { l: 'Assurance-vie, après 8 ans', i: v.g * F.psAV / 100 + avIR, d: pct(F.psAV) + ' + ' + pct(F.irAV) + ' au-delà de ' + eur(ab) + ' de gains par an' },
-          { l: 'Compte-titres', i: v.g * F.pfu / 100, d: 'Flat tax ' + pct(F.pfu) },
-          { l: 'PEA, avant 5 ans', i: v.g * F.pfu / 100, d: 'Flat tax ' + pct(F.pfu) }];
-        const best = Math.min.apply(null, l.map(x => x.i));
-        return { de: ['Ton gain', eur(v.g)], tag: 'Impôt en moins avec la bonne enveloppe', big: eur(l[2].i - best), ton: 'gain',
-          titre: 'Ce qu\'il te reste sur ' + eur(v.g) + ' de gains', txt: 'Le gain, c\'est ce que tu retires moins ce que tu as versé.',
+        const F = C.fisc, ab = F.abatAV[v.qui === 'En couple' ? 'À deux' : 'Seul'], tx = v.gros === 'Oui' ? 12.8 : F.irAV, a8 = v.ans >= 8, a5 = v.ans >= 5;
+        const l = [{ l: 'PEA', i: v.g * (a5 ? F.ps : F.pfu) / 100, d: a5 ? pct(F.ps) + ' de prélèvements sociaux' : pct(F.pfu) + ', et le plan se ferme' },
+          { l: 'Assurance-vie', i: a8 ? v.g * F.psAV / 100 + Math.max(0, v.g - ab) * tx / 100 : v.g * (F.psAV + 12.8) / 100, d: a8 ? pct(F.psAV) + ', puis ' + pct(tx) + ' au-delà de ' + eur(ab) : pct(F.psAV + 12.8) + ' avant 8 ans' },
+          { l: 'Compte-titres', i: v.g * F.pfu / 100, d: pct(F.pfu) + ', quelle que soit la durée' }];
+        const best = Math.min.apply(null, l.map(x => x.i)), b = l.find(x => x.i === best), e = l[2].i - best;
+        return { tag: e < 1 ? 'Aucune différence' : 'D\'impôt en moins qu\'en compte-titres', big: eur(e), ton: v.ans < 5 ? 'gold' : 'gain', mot: a8 ? 0 : a5 ? 'cinq' : 'tot',
+          delta: ['', 'grâce à : ' + b.l.toLowerCase().replace('pea', 'PEA')],
+          mini: [['PEA', a5 ? 'avantage actif' : 'encore ' + anst(5 - v.ans), a5 ? 'gain' : 'gold'], ['Assurance-vie', a8 ? 'avantage actif' : 'encore ' + anst(8 - v.ans), a8 ? 'gain' : 'gold']],
+          titre: 'Ce qu\'il te reste sur ' + eur(v.g) + ' de gains', txt: '',
           bars: l.map(x => ({ l: x.l, sub: 'Impôt ' + eur(x.i) + ' · ' + x.d, v: v.g - x.i, c: x.i === best ? 'var(--gs)' : 'var(--line2)' })) };
       }
     },
     versements: {
-      f: [{ k: 'mt', l: 'Somme que tu investis', min: 1000, max: 300000, pas: 1000, u: '€', eur: 1, w: 1 },
+      f: [{ k: 'mt', l: 'Somme que tu investis', min: 0, max: 200000, pas: 1000, u: '€', eur: 1, w: 1 },
         { k: 'y', l: 'Année de départ', min: 1986, max: 2026, pas: 1, u: '' },
         { k: 'ix', l: 'L\'indice', o: Object.keys(IDX) },
-        { k: 'im', l: 'Investi tout de suite', min: 0, max: 100, pas: 5, u: '%', w: 1 },
-        { k: 'k', l: 'Le reste étalé sur', min: 1, max: 120, pas: 1, u: 'mois', w: 1 }],
-      init: () => ({ ix: 'S&P 500', y: 2007, m: 10, im: 50, k: 6, mt: 10000 }),
+        { k: 'im', l: 'Tout de suite', min: 0, max: 100, pas: 5, u: '%' },
+        { k: 'k', l: 'Le reste sur', min: 1, max: 24, pas: 1, u: 'mois' }],
+      init: () => ({ ix: 'MSCI World', y: 2007, m: 10, im: 30, k: 12, mt: 60000, d: 5 }),
       ui(v) {
         const I = IDX[v.ix], f = SIM.versements.f[1], last = I.y0 + Math.floor((I.m0 - 1 + I.c.length - 1) / 12);
         f.min = I.y0; f.max = last;
         if (v.y < I.y0 || (v.y === I.y0 && v.m < I.m0)) { v.y = I.y0; v.m = I.m0; }
-        const rep = reperes(v.ix);
-        return '<div class="card2">' + rng('mt') + '<div class="chips2">' + [1000, 10000, 50000, 100000].map(x => chip(court(x), { mt: x })).join('') + '</div></div>' +
-          '<div class="card2"><span class="dlab2">L\'indice</span><div class="chips2">' + Object.keys(IDX).map(k => chip(k, { ix: k })).join('') + '</div></div>' +
-          '<div class="card2"><span class="dlab2">Date de départ</span><div class="duo">' +
+        return '<div class="card2">' + rng('mt') + '</div><div class="card2"><span class="dlab2">Ta façon d\'entrer</span><div class="chips2">' + chip('D\'un coup', { im: 100, k: 1 }) + chip('Étalé sur 12 mois', { im: 0, k: 12 }) + chip('30 %, puis 12 mois', { im: 30, k: 12 }) + '</div><div class="dials">' + rng('im') + rng('k') + '</div></div>' +
+          '<div class="card2"><span class="dlab2">Tu commences</span><div class="chips2">' + chip('Avant la crise · oct. 2007', { y: 2007, m: 10 }) + chip('Moment normal · janv. 2016', { y: 2016, m: 1 }) + chip('Avant le Covid · janv. 2020', { y: 2020, m: 1 }) + '</div><div class="duo">' +
           '<label class="sel"><span>Mois</span><select data-sel="m" aria-label="Mois de départ">' + MOIS.map((x, i) => '<option value="' + (i + 1) + '"' + (v.m === i + 1 ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label>' +
           '<label class="sel"><span>Année</span><select data-sel="y" aria-label="Année de départ">' + Array.from({ length: last - I.y0 + 1 }, (_, i) => I.y0 + i).map(y => '<option' + (v.y === y ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label></div>' +
-          '<span class="dlab2" style="margin-top:4px">Repères sur le ' + v.ix + '</span><div class="chips2 rep">' + rep.map(x => chip('<i class="' + x.t + '"></i>' + x.l + ' · ' + MC[x.m - 1] + ' ' + x.y, { y: x.y, m: x.m })).join('') + '</div></div>' +
-          '<div class="card2"><span class="dlab2">Ta façon d\'entrer</span><div class="chips2">' + chip('D\'un coup', { im: 100, k: 1 }) + chip('Moitié-moitié, 6 mois', { im: 50, k: 6 }) + chip('Étalé, 12 mois', { im: 0, k: 12 }) + '</div></div>' +
-          '<div class="card2">' + rng('im') + '</div><div class="card2">' + rng('k') + '</div>';
+          '<span class="dlab2">Et tu regardes</span><div class="chips2">' + chip('5 ans après', { d: 5 }) + chip('10 ans après', { d: 10 }) + chip('Aujourd\'hui', { d: 99 }) + '</div></div>' +
+          '<div class="card2"><span class="dlab2">L\'indice</span><div class="chips2">' + ['MSCI World', 'S&P 500', 'CAC 40', 'Stoxx 600', 'Nasdaq 100'].filter(k => IDX[k]).map(k => chip(k, { ix: k })).join('') + '</div></div>';
       },
       calc(v) {
-        const I = IDX[v.ix], i0 = Math.max(0, (v.y - I.y0) * 12 + (v.m - I.m0)), P = I.c.slice(i0), n = P.length - 1;
+        const I = IDX[v.ix], i0 = Math.min(I.c.length - 2, Math.max(0, (v.y - I.y0) * 12 + (v.m - I.m0))), P = I.c.slice(i0, i0 + v.d * 12 + 1), n = P.length - 1, plein = n === v.d * 12;
         const serie = (km, im) => { im = Math.min(100, Math.max(0, im)); km = Math.max(1, Math.min(Math.round(km), n + 1)); const A0 = v.mt * im / 100, reste = v.mt - A0, d0 = im > 0 ? 1 : 0; let parts = A0 / P[0], cash = reste; return P.map((p, m) => { if (m >= d0 && m < km + d0 && cash > 0) { const x = Math.min(cash, reste / km); parts += x / p; cash -= x; } return parts * p + Math.max(0, cash); }); };
         const uni = (k, im) => im >= 100 || (im <= 0 && k <= 1) ? [1, 100] : [Math.round(k), Math.max(0, im)];
         const nomK = (k, im) => im >= 100 ? 'D\'un coup' : im > 0 ? pct(im, 0) + ' puis ' + dureeTxt(k) : 'Étalé ' + dureeTxt(k);
-        const me = uni(v.k, v.im);
-        const s = serie(...me), fin = s[n], gain = fin - v.mt, pc = 100 * gain / v.mt, ans = n / 12, an = ans >= 1 ? 100 * (Math.pow(fin / v.mt, 1 / ans) - 1) : null;
-        const low = Math.min(...s), il = s.indexOf(low), back = s.findIndex((x, i) => i > il && x >= v.mt);
+        const me = uni(v.k, v.im), s = serie(...me), fin = s[n], gain = fin - v.mt, pc = v.mt ? 100 * gain / v.mt : 0;
+        const low = Math.min(...s), il = s.indexOf(low), back = s.findIndex((x, i) => i > il && x >= v.mt), sous = low < v.mt * 0.995;
         const refP = me[1] >= 100 ? [12, 0] : [1, 100], ref = serie(...refP);
-        const ks = [me].concat([[1, 100], [6, 50], [12, 0]].filter(x => x[0] !== me[0] || x[1] !== me[1]));
-        const quand = MOIS[v.m - 1] + ' ' + v.y, dm = (i) => MOIS[(v.m - 1 + i) % 12] + ' ' + (v.y + Math.floor((v.m - 1 + i) / 12));
-        return { de: ['Tu investis ' + eur(v.mt) + ' en ' + quand, me[1] >= 100 ? 'd\'un coup' : me[1] > 0 ? eur(v.mt * me[1] / 100) + ' tout de suite, le reste sur ' + dureeTxt(me[0]) : 'étalé sur ' + dureeTxt(me[0])], tag: 'Aujourd\'hui, tu aurais', big: eur(fin), ton: gain >= 0 ? 'gain' : 'loss',
-          delta: [(pc >= 0 ? '+' : '−') + pct(Math.abs(pc), 0), signe(gain) + (an != null ? ' · ' + (an >= 0 ? '+' : '−') + pct(Math.abs(an)) + ' par an' : '')],
-          phrase: (low < v.mt * 0.995 ? 'Au pire moment (' + dm(il) + '), ton placement valait <b style="color:var(--loss)">' + eur(low) + '</b>, soit ' + pct(100 * (low / v.mt - 1), 0) + '. ' + (back > 0 ? 'Retour à ta mise en <b>' + dm(back) + '</b>.' : 'Pas encore revenu à ta mise.') : 'Ton placement n\'est jamais passé sous ta mise.') + ' Durée : ' + (ans >= 1 ? Math.round(ans) + ' ans' : n + ' mois') + ', ' + v.ix + ', hors dividendes.',
-          titre: 'Selon ta façon d\'investir',
-          cartes: ks.map(k => { const x = serie(...k)[n]; return { l: nomK(...k), v: x, p: 100 * (x / v.mt - 1), on: k === me }; }),
-          txt: 'Cours mensuels TradingView, hors dividendes, en devise de l\'indice. MSCI World : ETF iShares converti en euros. Les performances passées ne préjugent pas des performances futures.',
-          chart: { x: 'mois', xl: i => String(v.y + Math.floor((v.m - 1 + i) / 12)), zstep: 12, zlab: 'Année', base: v.mt, baseN: 'Ta mise', s: [{ n: nomK(...me), v: s, t: 'main' }, { n: nomK(...refP), v: ref, t: 'ref' }],
-            marks: low < v.mt * 0.995 ? [{ i: il, s: 0, t: 'Pire moment · ' + dm(il), ton: 'loss' }] : [] } };
+        const ks = [me].concat([[1, 100], [12, 0], [12, 30]].filter(x => x[0] !== me[0] || x[1] !== me[1])).slice(0, 4);
+        const m0 = i0 + I.m0 - 1, dm = i => MOIS[(m0 + i) % 12] + ' ' + (I.y0 + Math.floor((m0 + i) / 12));
+        return { de: ['Tu investis ' + eur(v.mt) + ' en ' + dm(0), nomK(...me).toLowerCase()], tag: plein ? v.d + ' ans après, tu as' : 'Aujourd\'hui, tu as', big: eur(fin), ton: gain >= 0 ? 'gain' : 'loss',
+          delta: [(pc >= 0 ? '+' : '−') + pct(Math.abs(pc), 0), signe(gain) + ', si tu n\'as jamais vendu'],
+          mini: sous ? [['Au pire, ' + dm(il), eur(low), 'loss'], ['Si tu vends là', signe(low - v.mt), 'loss'], ['Retour à ta mise', back > 0 ? dm(back) : 'pas encore', '']] : [['Sous ta mise', 'jamais', 'gain']],
+          titre: 'Ton argent, mois par mois',
+          cartes: ks.map(k => { const x = serie(...k)[n]; return { l: nomK(...k), v: x, p: v.mt ? 100 * (x / v.mt - 1) : 0, on: k === me }; }),
+          txt: 'Cours de fin de mois, hors dividendes, en devise de l\'indice (TradingView). MSCI World : ETF iShares converti en euros. Les performances passées ne préjugent pas des performances futures.',
+          chart: { x: 'mois', xl: i => String(I.y0 + Math.floor((m0 + i) / 12)), zstep: 12, zlab: 'Année', base: v.mt, baseN: 'Ta mise', s: [{ n: nomK(...me), v: s, t: 'main' }, { n: nomK(...refP), v: ref, t: 'ref' }],
+            marks: sous ? [{ i: il, s: 0, t: 'Pire moment · ' + dm(il), ton: 'loss' }] : [] } };
       }
     },
     reequilibrage: {
-      f: [{ k: 'ri', l: 'Ta part risquée vaut', min: 0, max: 500000, pas: 1000, u: '€', eur: 1 }, { k: 'se', l: 'Ta part sécurisée vaut', min: 0, max: 500000, pas: 1000, u: '€', eur: 1 },
-        { k: 'cible', l: 'Ta cible en risqué', min: 0, max: 100, pas: 5, u: '%', w: 1 }],
-      init: () => ({ cible: 70, ri: 85000, se: 20000 }),
+      f: [{ k: 'mode', l: 'Mode', o: ['Tester', 'Mes montants'] }, { k: 'mt', l: 'Ton tiroir', min: 0, max: 300000, pas: 1000, u: '€', eur: 1 }, { k: 'cible', l: 'Ta règle, en risqué', min: 0, max: 100, pas: 5, u: '%' }, { k: 'va', l: 'Le marché a fait', min: -60, max: 60, pas: 1, u: '%', w: 1 },
+        { k: 'ri', l: 'Ta part risquée vaut', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 }, { k: 'se', l: 'Ta part sécurisée vaut', min: 0, max: 200000, pas: 1000, u: '€', eur: 1 },
+        { k: 'pm', l: 'Ce que tu verses par mois', min: 0, max: 2000, pas: 50, u: '€', eur: 1 }, { k: 'seuil', l: 'Ton seuil pour agir (points)', min: 1, max: 20, pas: 1, u: 'points', adv: 1 }],
+      init: () => ({ mode: 'Tester', mt: 100000, cible: 70, va: 20, ri: 84000, se: 30000, pm: epM() || 300, seuil: 5 }),
+      ui(v) {
+        return '<div class="chips2">' + chip('Tester une hausse ou une baisse', { mode: 'Tester' }) + chip('Mes vrais montants', { mode: 'Mes montants' }) + '</div>' +
+          (v.mode === 'Tester' ? '<div class="card2"><div class="dials">' + rng('mt') + rng('cible') + '</div>' + rng('va') + '<div class="chips2">' + chip('Baisse · −15 %', { va: -15 }) + chip('Krach · −30 %', { va: -30 }) + chip('Hausse · +20 %', { va: 20 }) + '</div></div>'
+            : '<div class="card2"><div class="dials">' + rng('ri') + rng('se') + '</div>' + rng('cible') + '</div>') + '<div class="card2">' + rng('pm') + '</div>';
+      },
       calc(v) {
-        const tot = v.ri + v.se || 1, cur = 100 * v.ri / tot, d = tot * v.cible / 100 - v.ri, trop = d < 0;
-        const ajout = v.cible <= 0 || v.cible >= 100 ? null : trop ? v.ri * 100 / v.cible - tot : v.se * 100 / (100 - v.cible) - tot;
-        const ok = Math.abs(cur - v.cible) < 1;
-        return { de: ['Aujourd\'hui', pct(cur, 0) + ' en risqué, au lieu de ' + pct(v.cible, 0)], tag: ok ? 'Tu es sur ta cible' : trop ? 'À passer du risqué vers le sécurisé' : 'À passer du sécurisé vers le risqué', big: ok ? '0 €' : eur(Math.abs(d)), ton: ok ? 'gain' : 'gold',
-          titre: ok ? 'Rien à faire cette année' : 'Deux façons de revenir à ta cible',
-          cartes2: ok ? null : [{ h: 'Déplacer', b: eur(Math.abs(d)), p: trop ? 'Tu vends ' + eur(-d) + ' de risqué et tu les places en sécurisé.' : 'Tu prends ' + eur(d) + ' du sécurisé et tu les investis en risqué.' },
-            { h: 'Sans rien vendre', b: ajout == null ? '—' : eur(ajout), p: ajout == null ? '' : 'Tu verses ' + eur(ajout) + ' uniquement sur le ' + (trop ? 'sécurisé' : 'risqué') + ', au fil de tes prochains versements.' }],
-          txt: 'Le faire une fois par an suffit, par exemple au point annuel.',
-          split: [{ l: 'Aujourd\'hui', p: cur }, { l: 'Après rééquilibrage', p: v.cible }] };
+        const T = v.mode === 'Tester', c = Math.min(100, v.cible), ri = T ? v.mt * c / 100 * Math.max(0, 1 + v.va / 100) : v.ri, se = T ? v.mt * (1 - c / 100) : v.se;
+        const tot = ri + se || 1, cur = 100 * ri / tot, d = tot * c / 100 - ri, trop = d < 0, ec = Math.abs(cur - c), ok = ec < 0.5, sous = ec < v.seuil;
+        const aj = c <= 0 || c >= 100 ? null : trop ? ri * 100 / c - tot : se * 100 / (100 - c) - tot, mo = aj != null && v.pm > 0 ? Math.ceil(aj / v.pm) : null;
+        return { de: ['Ta part risquée est à', pct(cur, 0) + ', au lieu de ' + pct(c, 0)], tag: ok ? 'Tu es sur ta règle' : trop ? 'À vendre, pour remettre en sécurité' : 'À racheter en risqué, pendant que c\'est bas', big: ok ? '0 €' : eur(Math.abs(d)), ton: ok ? 'gain' : 'gold', mot: ok ? 0 : sous ? 'sous' : trop ? 'haut' : 'bas',
+          delta: ok ? null : [nb(ec) + ' points', sous ? 'd\'écart : sous ton seuil de ' + v.seuil + ', tu peux attendre' : 'd\'écart : au-dessus de ton seuil de ' + v.seuil],
+          h2c: ok ? null : 'Du plus doux au plus fort',
+          cartes2: ok ? null : [{ h: '1. Tes versements', b: aj == null ? 'Impossible' : eur(aj), p: aj == null ? '' : 'à verser seulement en ' + (trop ? 'sécurisé' : 'risqué') + (mo ? ', soit ' + dureeTxt(mo) + '.' : '.') }, { h: '2. Dans l\'enveloppe', b: eur(Math.abs(d)), p: 'à déplacer dans ton PEA ou ton assurance-vie : pas d\'impôt tant que l\'argent y reste.' },
+            trop ? { h: '3. Sur un compte-titres', b: eur(Math.abs(d)), p: 'à vendre, avec ' + pct(C.fisc.pfu) + ' d\'impôt sur le gain.' } : null].filter(Boolean),
+          titre: 'Si tu ne touches à rien', txt: '',
+          chart: { pct: 1, s: [{ n: 'Ta part risquée', v: Array.from({ length: 11 }, (_, t) => { const a = ri * Math.pow(1 + H.marche / 100, t), b = se * Math.pow(1 + H.livretA / 100, t); return 100 * a / (a + b || 1); }), t: 'main' }, { n: 'Ta règle', v: Array.from({ length: 11 }, () => c), t: 'ref' }] } };
       }
     },
     retraits: {
-      f: [{ k: 'age', l: 'Départ à la retraite à', min: 50, max: 75, pas: 1, u: 'ans' }, { k: 'cap', l: 'Ton capital à ce moment-là', min: 10000, max: 1500000, pas: 5000, u: '€', eur: 1 },
-        { k: 'ret', l: 'Ce que tu retires par mois', min: 100, max: 10000, pas: 50, u: '€', eur: 1, w: 1, prop: v => { const x = retraitMax(v); return { v: x, l: 'Pour tenir jusqu\'à ' + v.fin + ' ans · ' + eur(x) + ' / mois' }; } },
-        { k: 'fin', l: 'Il doit tenir jusqu\'à', min: 70, max: 105, pas: 1, u: 'ans', adv: 1 }, { k: 'r', l: 'Rendement par an', min: 0, max: 8, pas: 0.5, u: '%', adv: 1 }, { k: 'idx', l: 'Le retrait suit l\'inflation', o: ['Oui', 'Non'], adv: 1 }],
-      init: () => ({ age: profEff().retraite || 64, cap: 300000, ret: 1500, fin: 90, r: 4, idx: 'Oui' }),
+      f: [{ k: 'cap', l: 'Ton capital à l\'arrivée', min: 0, max: 1000000, pas: 5000, u: '€', eur: 1, w: 1 }, { k: 't', l: 'Tu retires chaque année', min: 1, max: 8, pas: 0.1, u: '%', w: 1 },
+        { k: 'y', l: 'Tu pars en', min: 1970, max: 2015, pas: 1, u: '', w: 1 }, { k: 'res', l: 'À l\'abri', min: 0, max: 6, pas: 1, u: 'ans' }, { k: 'gf', l: 'Garde-fou', o: ['Oui', 'Non'] }],
+      init: () => ({ cap: 300000, t: 3, y: 2000, res: 3, gf: 'Non' }),
+      ui: v => '<div class="card2">' + rng('cap') + rng('t') + '<div class="chips2">' + [2.5, 3, 3.5, 4].map(x => chip(pct(x), { t: x })).join('') + '</div></div><div class="card2">' + rng('y') + '<div class="chips2">' + [1973, 1990, 2000, 2008].map(y => chip(String(y), { y })).join('') + '</div></div><div class="card2"><div class="dials">' + rng('res') +
+        '<div class="dial"><span class="dlab">Garde-fou</span><div class="chips2">' + chip('Oui', { gf: 'Oui' }) + chip('Non', { gf: 'Non' }) + '</div></div></div><p class="aide">Garde-fou : après une mauvaise année, tu retires 10 % de moins.</p></div>',
       calc(v) {
-        const x = vieRetraite(v), s = x.s, tient = x.tient, fin = v.age + x.mois / 12, finA = Math.floor(fin);
-        const ok = tient || fin >= v.fin;
-        return { de: ['Dès ' + v.age + ' ans, tu retires', eur(v.ret) + ' / mois'], tag: tient ? 'Ton capital tient' : 'Ton capital tient jusqu\'à', big: tient ? (Math.max(v.fin, v.age + 1) + 10) + ' ans et +' : finA + ' ans', ton: ok ? 'gain' : fin >= v.fin - 8 ? 'gold' : 'loss',
-          delta: tient ? ['', 'les gains couvrent tes retraits'] : [Math.floor(x.mois / 12) + ' ans', 'de retraits' + (v.idx === 'Oui' ? ', augmentés de ' + pct(H.inflation) + ' par an' : '')],
-          phrase: ok ? 'Objectif tenu : ton capital dure au-delà de <b class="g">' + v.fin + ' ans</b>.' : 'Il manque <b style="color:var(--loss)">' + (v.fin - finA) + ' ans</b> pour tenir jusqu\'à ' + v.fin + ' ans. Pour y arriver, retire <b class="g">' + eur(retraitMax(v)) + '</b> par mois.',
-          titre: 'Ton capital, à partir de ' + v.age + ' ans', txt: 'Capital placé à ' + pct(v.r) + ' par an pendant que tu retires.',
-          chart: { xl: i => String(v.age + i), x: 'ans', zlab: 'Âge', s: [{ n: 'Ton capital', v: s, t: 'main' }], marks: tient ? [] : [{ i: s.length - 1, s: 0, t: 'Capital épuisé à ' + finA + ' ans', ton: 'loss' }] } };
+        const x = vieR(v, v.y, v.t), s = x.s, n = s.length - 1, W = v.cap * v.t / 100, tests = Array.from({ length: 27 }, (_, i) => vieR(v, 1970 + i, v.t)), sec = tests.filter(q => q.sec).length, autre = v.t === 4 ? 3 : 4, q = vieR(v, v.y, autre), fin = s[n];
+        return { de: ['Tu retires', eur(W / 12) + ' / mois'], tag: x.sec ? 'Départ en ' + v.y + ', ton capital est' : 'Départ en ' + v.y + ', après ' + anst(n) + ' il reste', big: x.sec ? 'à sec en ' + x.sec : eur(fin), ton: x.sec ? 'loss' : fin < v.cap / 2 ? 'gold' : 'gain',
+          delta: x.sec ? [anst(x.sec - v.y), 'seulement'] : ['', 'en euros d\'aujourd\'hui, une fois tous tes retraits payés'],
+          mini: [['Sur 27 départs, 1970 à 1996', sec ? sec + ' à sec' : 'aucun à sec', sec ? 'loss' : 'gain'], ['Mis à l\'abri', eur(Math.min(v.cap, v.res * W)), 'gold']],
+          titre: 'Ton capital, année après année', txt: 'MSCI World dividendes réinvestis (en dollars), inflation américaine, 0,3 % de frais par an, retraits relevés de l\'inflation. Montants en euros constants. L\'argent à l\'abri suit juste l\'inflation. 30 ans au maximum. Les performances passées ne préjugent pas des performances futures.',
+          chart: { xl: i => String(v.y + i), x: 'ans', zlab: 'Année', base: v.cap, baseN: 'Départ', s: [{ n: 'À ' + pct(v.t) + ' par an', v: s, t: 'main' }, { n: 'À ' + pct(autre), v: Array.from({ length: n + 1 }, (_, i) => q.s[i] || 0), t: 'ref' }], marks: x.sec ? [{ i: n, s: 0, t: 'À sec en ' + x.sec, ton: 'loss' }] : [] } };
       }
     }
   };
-  function vieRetraite(v, ret0) {
-    const rm = mensuel(v.r), N = Math.max(1, (Math.max(v.fin, v.age + 1) - v.age + 10) * 12), s = [v.cap]; let c = v.cap, ret = ret0 == null ? v.ret : ret0, m = 0;
-    while (c > 0 && m < N) { c = c * (1 + rm) - ret; m++; if (m % 12 === 0) { s.push(Math.max(0, c)); if (v.idx === 'Oui') ret *= 1 + H.inflation / 100; } }
-    if (c <= 0 && m % 12) s.push(0);
-    return { s, mois: m, tient: c > 0 };
+  /* Retraits : même calcul que la présentation de la vidéo 10.3, avec réserve et garde-fou réglables. Montants en euros constants. */
+  const HR = [-1.98,19.56,23.55,-14.51,-24.48,34.5,14.71,5.0,18.22,12.67,27.72,-3.3,11.27,23.28,5.77,41.77,42.8,16.76,23.95,17.19,-16.52,18.97,-4.66,23.13,5.58,21.32,14.0,16.23,24.8,25.34,-12.92,-16.52,-19.54,33.76,15.25,10.02,20.65,9.57,-40.33,30.79,12.34,-5.02,16.54,27.37,5.5,-0.32,8.15,23.07,-8.2,28.4,16.5,22.35,-17.73,24.42,19.19,21.6], HI = [5.6,3.3,3.4,8.7,12.3,6.9,4.9,6.7,9.0,13.3,12.5,8.9,3.8,3.8,3.9,3.8,1.1,4.4,4.4,4.6,6.1,3.1,2.9,2.7,2.7,2.5,3.3,1.7,1.6,2.7,3.4,1.6,2.4,1.9,3.3,3.4,2.5,4.1,0.1,2.7,1.5,3.0,1.7,1.5,0.8,0.7,2.1,2.1,1.9,2.3,1.4,7.0,6.5,3.4,2.9,2.7];
+  function vieR(v, y0, taux) {
+    const W = v.cap * taux / 100, Rs = Math.min(v.cap, v.res * W), o = [v.cap]; let cash = Rs, inv = v.cap - Rs, bonne = true;
+    for (let k = 0; k < 30 && y0 + k - 1970 < HR.length; k++) {
+      const j = y0 + k - 1970, w = v.gf === 'Oui' && !bonne ? W * 0.9 : W;
+      if (Rs && !bonne && cash >= w) cash -= w; else if (Rs) { const z = Math.min(w + Math.max(0, Rs - cash), inv); inv -= z; cash += z - w; } else inv -= w;
+      if (inv + cash <= 0 && W > 0) { o.push(0); return { s: o, sec: y0 + k }; }
+      inv *= (1 + HR[j] / 100 - 0.003) / (1 + HI[j] / 100); bonne = HR[j] >= 0; o.push(Math.max(0, inv + cash));
+    }
+    return { s: o, sec: null };
   }
-  function retraitMax(v) { /* retrait mensuel le plus haut qui tient jusqu'à l'âge visé */
-    let a = 0, b = v.cap / 12; const need = (v.fin - v.age) * 12;
-    for (let k = 0; k < 40; k++) { const x = (a + b) / 2, r = vieRetraite(Object.assign({}, v, { fin: v.fin }), x); if (r.tient || r.mois >= need) a = x; else b = x; }
-    return Math.floor(a / 10) * 10;
+  const anst = n => n + (n > 1 ? ' ans' : ' an'), nb = x => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 }), deux = x => x.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  /* Part risquée : la règle, plus prudent (20 points de moins, comme en 5.1), plus de risque */
+  const reglesA = p => [['La règle', p], ['Plus prudent', Math.max(0, p - 20)], ['Plus de risque', Math.min(100, p + 20)]].filter((x, i, a) => a.findIndex(y => y[1] === x[1]) === i).map(x => chip(x[0] + ' · ' + x[1] + ' %', { rp: x[1] })).join('');
+  /* Quand la date change et que l'élève suivait la règle, la part risquée suit toute seule */
+  function suivre(k, x) {
+    const suit = (R.id === 'allocation' || R.id === 'effort') && k === 'ans' && SV.rp === partRisquee(SV.ans); SV[k] = x;
+    if (R.id === 'allocation' && k === 'ans') { if (suit) SV.rp = partRisquee(x); const e = document.getElementById('regle'); if (e) e.innerHTML = reglesA(partRisquee(x)); } else if (suit) SV.rp = partRisquee(x);
+    const g = document.getElementById('r-rp'), t = document.getElementById('s-rp'); if (suit && g) { g.value = SV.rp; g.style.setProperty('--p', SV.rp + '%'); t.value = SV.rp; t.style.width = String(SV.rp).length + 2 + 'ch'; }
   }
 
   /* ---------- dessins : courbe dorée, barres ---------- */
@@ -1591,6 +1635,7 @@ const C = {
       };
       return shell(back('outils') + head('Simulateur ' + (C.sims.indexOf(d) + 1) + ' · ' + d.titre, d.q),
         '<section class="sh"><div class="hero">' + (d.ic ? '<img class="hic" src="' + d.ic + '" alt="">' : '') + '<img class="wolf" id="wolf" src="' + loupDe(m, r) + '" alt=""></div><button type="button" class="bul" data-a="expl"><span id="bul">' + dit(r) + '</span><u>Comment ça marche ?</u></button><div class="ro" id="ro" aria-live="polite">' + simHero(r) + '</div></section>' +
+        '<button type="button" class="c2 exv' + (chipOn(INFO[d.id].ex.set) ? ' on' : '') + '" data-a="sset" data-set="' + esc(JSON.stringify(INFO[d.id].ex.set)) + '">' + INFO[d.id].ex.l + '</button>' +
         (m.ui ? '<div class="ctl">' + m.ui(SV, r) + (ADV ? '<div class="dials">' + m.f.filter(f => f.adv).map(dial).join('') + '</div>' : '') + '</div>' : '<div class="dials">' + m.f.filter(f => !f.adv || ADV).map(dial).join('') + '</div>') + (m.f.some(f => f.adv) ? '<button type="button" class="adv" data-a="adv">' + (ADV ? 'Moins de réglages' : 'Plus de réglages') + '</button>' : '') + '<div id="sc">' + simChart(r, m) + '</div>' + regUI(R.id),
         '<div class="note">' + C.textes.hypothese + ' <button type="button" class="g" data-a="simReset" style="font-size:13px;text-decoration:underline">Remettre mes chiffres</button></div>') + (Z ? simZoom(r, d) : '') + (EX ? expli(d) : '');
     },
@@ -1957,7 +2002,7 @@ const C = {
   const valIn = (f, v) => f.eur ? grp(v) : f.u === '%' ? String(Math.round(v * 100) / 100).replace('.', ',') : String(Math.round(v * 100) / 100);
   const pctOf = (f, v, mx) => { const mi = Math.min(f.min, v); return 100 * (Math.min(mx, v) - mi) / ((mx - mi) || 1); };
   /* Curseurs sans limite : arrivé au bout, l'échelle double. Seules les parts en % s'arrêtent à 100. */
-  const borne = f => f.k === 'y' ? f.max : f.u === '%' ? 100 : f.k === 'age' || f.k === 'fin' ? 120 : f.u === 'ans' ? 100 : f.u === 'mois' ? 1200 : 1e9;
+  const borne = f => f.k === 'y' ? f.max : f.u === '%' ? 100 : f.k === 'res' ? 10 : f.u === 'ans' ? 100 : f.u === 'mois' ? 1200 : 1e9;
   const echelle = (f, v) => v < f.max ? f.max : Math.min(borne(f), v * 2);
   const saisie = (f, x) => { x = Math.min(borne(f), x); return f.u === 'ans' || f.u === 'mois' ? Math.max(f.k === 'ans' || f.k === 'k' ? 1 : 0, Math.round(x)) : x; };
   function rng(k, c, w) {
@@ -1975,13 +2020,15 @@ const C = {
   function simHero(r) {
     return (r.de ? '<span class="tg">' + r.de[0] + '</span><span class="fv">' + r.de[1] + '</span>' : '') +
       '<span class="tg">' + r.tag + '</span><span class="bg ' + r.ton + '" id="big" style="font-size:min(clamp(46px,15vw,64px),calc(min(100vw,440px)*.88/' + (Math.max(6, r.big.length) * .6).toFixed(1) + '))">' + r.big + '</span>' +
-      (r.delta ? '<span class="dl">' + (r.delta[0] ? '<b class="' + (/^−/.test(r.delta[0]) ? 'loss' : /^\+/.test(r.delta[0]) ? 'gain' : r.ton) + '">' + r.delta[0] + '</b>' : '') + '<span>' + r.delta[1] + '</span></span>' : '') + (r.phrase ? '<p class="ph">' + r.phrase.replace(/ (?=[%:?!])/g, '\u00a0') + '</p>' : '');
+      (r.delta ? '<span class="dl">' + (r.delta[0] ? '<b class="' + (/^−/.test(r.delta[0]) ? 'loss' : /^\+/.test(r.delta[0]) ? 'gain' : r.ton) + '">' + r.delta[0] + '</b>' : '') + '<span>' + r.delta[1] + '</span></span>' : '') + (r.phrase ? '<p class="ph">' + r.phrase.replace(/ (?=[%:?!])/g, '\u00a0') + '</p>' : '') +
+      (r.mini ? '<div class="rep3">' + r.mini.map(x => '<div><span>' + x[0] + '</span><b class="' + (x[2] || '') + '">' + x[1] + '</b></div>').join('') + '</div>' : '');
   }
   function simChart(r, m) {
     const vis = r.chart ? '<button type="button" class="cc" data-a="zoom" aria-label="Agrandir le graphique"><span class="row" style="align-items:flex-start"><h2 class="grow">' + r.titre + '</h2><span class="zi" aria-hidden="true">⤢</span></span>' + lchart(r.chart, r.ton) + legende(r.chart, r.ton) + '</button>'
-      : '<div class="cc"><h2>' + r.titre + '</h2>' + (r.cartes2 ? '<div class="duo">' + r.cartes2.map(c => '<div class="card2 sol"><div class="ch">' + c.h + '</div><b>' + c.b + '</b><p>' + c.p + '</p></div>').join('') + '</div>' : '') + (r.bars ? barres(r.bars) : '') + (r.split ? split(r.split) : '') + '</div>';
+      : '<div class="cc"><h2>' + r.titre + '</h2>' + (r.bars ? barres(r.bars) : '') + (r.split ? split(r.split) : '') + '</div>';
     const cartes = r.cartes ? '<div class="quad">' + r.cartes.map(c => '<div class="card2 q' + (c.on ? ' on' : '') + '"><span>' + c.l + '</span><b>' + eur(c.v) + '</b>' + (c.p != null ? '<em class="' + (c.p >= 0 ? 'up' : 'down') + '">' + (c.p >= 0 ? '+' : '−') + pct(Math.abs(c.p), 0) + '</em>' : '') + '</div>').join('') + '</div>' : '';
-    return cartes + vis + (['versements', 'retraits'].includes(R.id) ? '<p class="sx" style="margin-top:12px">' + r.txt + '</p>' : '') + (m.note && ADV ? '<p class="sx n" style="margin-top:8px">' + m.note() + '</p>' : '');
+    const lev = r.cartes2 ? (r.h2c ? '<h2 class="h2c">' + r.h2c + '</h2>' : '') + '<div class="lev">' + r.cartes2.map(c => { const t = c.set ? 'button' : 'div'; return '<' + t + (c.set ? ' type="button" data-a="sset" data-set="' + esc(JSON.stringify(c.set)) + '"' : '') + ' class="card2 sol"><div class="ch">' + c.h + '</div><b class="' + (c.c || '') + '">' + c.b + '</b><p>' + c.p + '</p></' + t + '>'; }).join('') + '</div>' : '';
+    return lev + cartes + vis + (r.txt ? '<p class="sx" style="margin-top:12px">' + r.txt + '</p>' : '') + (m.note && ADV ? '<p class="sx n" style="margin-top:8px">' + m.note() + '</p>' : '');
   }
   function simZoom(r, d) {
     const ch = r.chart; if (!ch) return '';
@@ -2006,7 +2053,7 @@ const C = {
   /* Réglages gardés d'une ancienne version : on ne reprend que ce qui est encore valable. */
   function propre(id) {
     const m = SIM[id], v = m.init(), old = U.sv[id] || {};
-    m.f.forEach(f => { const x = old[f.k]; if (x == null) return; if (f.o ? f.o.includes(x) : typeof x === 'number' && isFinite(x) && x >= 0) v[f.k] = x; });
+    m.f.forEach(f => { const x = old[f.k]; if (x == null) return; if (f.o ? f.o.includes(x) : typeof x === 'number' && isFinite(x) && (x >= 0 || f.min < 0)) v[f.k] = x; });
     Object.keys(old).forEach(k => { if (!m.f.some(f => f.k === k) && k in v && typeof old[k] === typeof v[k]) v[k] = old[k]; });
     try { const r = m.calc(v); if (!r || /NaN|undefined/.test(r.big)) throw 0; } catch (e) { delete U.sv[id]; save(); return m.init(); }
     return v;
@@ -2310,7 +2357,7 @@ const C = {
     pmOk() { const p = U.pil, k = pDus()[0]; let t = 0; p.l.forEach(x => { const m = PM2 ? PM2[x.id] || 0 : x.m || 0; x.v = Math.round((x.v + m) * 100) / 100; t += m; }); p.mois[k] = { t, x: PM2 ? 1 : 0 }; p.verse += t; pHist(moisC(k)); PM2 = null; save(); go('pilote'); toast(moisFR(k) + ' validé'); },
     tmP(d) { S.tm = +d.k ? (S.tm || 0) + +d.k : 0; PM2 = null; save(); render(); },
     rgAdd() { const r = SIM[R.id].calc(SV); regs(R.id).push({ v: copie(SV), big: r.big, de: [].concat(r.de || []).join(', ').replace(/<[^>]+>/g, '') || r.tag || '' }); save(); render(); },
-    rgVoir(d) { SV = copie(regs(R.id)[+d.i].v); simSave(); render(); }, rgDel(d) { regs(R.id).splice(+d.i, 1); save(); render(); },
+    rgVoir(d) { SV = Object.assign(SIM[R.id].init(), copie(regs(R.id)[+d.i].v)); simSave(); render(); }, rgDel(d) { regs(R.id).splice(+d.i, 1); save(); render(); },
     rgOk(d) { regs(R.id).forEach((x, i) => { x.ok = i === +d.i ? !x.ok : false; }); save(); render(); }
   };
   function suiviInput(e) { const t = e.target, ds = t.dataset;
@@ -2334,10 +2381,10 @@ const C = {
     if (nvInput(e)) return;
     const sk = e.target.dataset.s;
     const rk = e.target.dataset.r;
-    if (rk && R.n === 'sim') { const f = SIM[R.id].f.find(x => x.k === rk), v = +e.target.value; SV[rk] = v; BT = true; e.target.style.setProperty('--p', pctOf(f, v, +e.target.max) + '%');
+    if (rk && R.n === 'sim') { const f = SIM[R.id].f.find(x => x.k === rk), v = +e.target.value; suivre(rk, v); BT = true; e.target.style.setProperty('--p', pctOf(f, v, +e.target.max) + '%');
       const t = document.getElementById('s-' + rk); t.value = valIn(f, v); t.style.width = Math.max(3, t.value.length + 1) + 'ch'; simSave(); simMaj(); return; }
     if (sk && R.n === 'sim') { let x = num(e.target.value); const f = SIM[R.id].f.find(y => y.k === sk); e.target.style.width = Math.max(3, e.target.value.length + 1) + 'ch';
-      if (x != null && x >= 0) { x = saisie(f, x); SV[sk] = x; BT = true; const rg = document.getElementById('r-' + sk); rg.min = Math.min(f.min, x); rg.max = echelle(f, x); rg.value = x; rg.style.setProperty('--p', pctOf(f, x, +rg.max) + '%'); simSave(); simMaj(); } return; }
+      if (x != null && (x >= 0 || f.min < 0)) { x = saisie(f, x); suivre(sk, x); BT = true; const rg = document.getElementById('r-' + sk); rg.min = Math.min(f.min, x); rg.max = echelle(f, x); rg.value = x; rg.style.setProperty('--p', pctOf(f, x, +rg.max) + '%'); simSave(); simMaj(); } return; }
     const ds = e.target.dataset;
     if (ds.pn != null) { const t = R.n === 'micro' ? D : PM, v = e.target.value; if (ds.pn === 'a') t.na = v; else if (ds.pn === 'b') t.nb = v; else t.nc = v; majCta(R.n === 'micro' ? valide('mode') : !!t.mode && (t.mode === 'seul' || !!(t.nb || '').trim())); return; }
     if (R.n === 'micro' && (ds.bl != null || ds.ba != null || ds.bal != null || ds.bep != null || ds.bpn != null)) {
